@@ -270,6 +270,12 @@ class LedgerStore:
             )
             self._conn.commit()
 
+    def has_batch(self, batch_id: str) -> bool:
+        with self._lock:
+            return self._conn.execute(
+                "SELECT 1 FROM experiment_batches WHERE batch_id=?", (batch_id,),
+            ).fetchone() is not None
+
     def update_batch_progress(self, batch_id: str, status: str, progress_url: Optional[str] = None) -> None:
         with self._lock:
             self._conn.execute(

@@ -1274,6 +1274,54 @@ CURATED_RA_D1_CAMPAIGNS: list[dict[str, Any]] = [
 ]
 
 
+# Reserve fields were verified on BRAIN and checked against the Guangzhou ledger on 2026-11-28.
+NORMAL_RESERVE_CAMPAIGNS: list[dict[str, Any]] = [
+    {
+        "campaign_id": "USA_M31_ACCOUNTING_RESERVE_NORM",
+        "region": "USA",
+        "universe": "TOP3000",
+        "dataset_id": "model31",
+        "queue_type": "NORMAL",
+        "field_type": "MATRIX",
+        "default_neut": "SUBINDUSTRY",
+        "alt_neuts": ["INDUSTRY"],
+        "template_packs": ["core_50_50", "admin_ts_regime"],
+        "fields": [
+            "auditor_switch_indicator_prev_year",
+            "exclusion_factor_score_change_1q",
+            "exclusion_factor_score_previous_quarter",
+            "mdl31_ab1_acc_chg_1_day",
+            "mdl31_ab1_cf_chg_1_fy",
+            "mdl31_ab1_bv_share_prior_qtr",
+            "mdl31_ab1_dse_prior_qtr",
+            "mdl31_ab1_dps_last_y",
+        ],
+    },
+    {
+        "campaign_id": "ASI_MF_ALT_RESERVE_NORM",
+        "region": "ASI",
+        "universe": "MINVOL1M",
+        "dataset_id": "multifactor_return_pred",
+        "queue_type": "NORMAL",
+        "field_type": "MATRIX",
+        "max_trade": "ON",
+        "default_neut": "SUBINDUSTRY",
+        "alt_neuts": ["COUNTRY"],
+        "template_packs": ["core_50_50", "admin_ts_regime"],
+        "fields": [
+            "alt2_short_term_hedge_signal_20d_q1",
+            "alt2_short_term_hedge_signal_20d_q5",
+            "alt2_short_term_hedge_signal_60d_q1",
+            "alt2_short_term_hedge_signal_60d_q5",
+            "alt3_short_term_hedge_signal_20d_q1",
+            "alt_fundamental_pred_120d_q5",
+            "alt_fundamental_pred_60d_q1",
+            "alt_fundamental_pred_60d_q5",
+        ],
+    },
+]
+
+
 # 8 clean 5:5 Stage-1/Stage-2 RA templates (4 ADMIN_ORIGINAL : 4 TOP100_2026Q4).
 # v4: 4 pure symmetric (+/-) pairs covering:
 #   1) 1-op zero-smoothing industry zscore (Guangzhou historical Sh=3.26/Fit=2.77 champion!)
@@ -1530,6 +1578,18 @@ def build_ra_campaign_specs(
     return specs
 
 
+def build_normal_reserve_specs(regions: list[str], template_ratio: str) -> list[dict[str, Any]]:
+    campaigns = [campaign for campaign in NORMAL_RESERVE_CAMPAIGNS if campaign["region"] in regions]
+    if not campaigns:
+        return []
+    specs = build_ra_campaign_specs(
+        campaigns=campaigns, include_dual_branch=False, template_ratio=template_ratio,
+    )
+    for spec in specs:
+        spec["stage12_mode"] = "QUICK"
+    return specs
+
+
 def interleave_specs_by_campaign_waves(
     specs: list[dict[str, Any]],
     *,
@@ -1583,13 +1643,14 @@ def should_early_stop_dataset(
     ledger: LedgerStore,
     *,
     region: str,
+    universe: str,
     dataset_id: str,
     min_completed: int = 48,
     min_pos_sharpe: float = 0.80,
     min_hit_rate: float = 0.02,
     strong_pos_sharpe: float = 1.25,
 ) -> tuple[bool, dict[str, Any]]:
-    """Check SQLite POSITIVE-Sharpe performance for (region, dataset_id) to auto-stop dead directions.
+    """Check positive-Sharpe performance in the exact region, universe, and dataset.
 
     Strictly checks positive Sharpe (not ABS(sharpe)) because high short-borrow-cost regions like CHN
     produce negative Sharpe (-1.5..-2.5) on BOTH +x and -x for zero-alpha noise signals!
@@ -1602,9 +1663,10 @@ def should_early_stop_dataset(
             SUM(CASE WHEN COALESCE(sharpe, -999.0) >= ? THEN 1 ELSE 0 END) AS pos_hits_strong,
             MAX(sharpe) AS max_pos_sh
         FROM sim_tasks
-        WHERE region = ? AND dataset_id = ? AND status IN ('COMPLETED_FULL', 'COMPLETED_QUICK')
+        WHERE region = ? AND universe = ? AND delay = 1 AND dataset_id = ?
+            AND status IN ('COMPLETED_FULL', 'COMPLETED_QUICK')
         """,
-        (min_pos_sharpe, strong_pos_sharpe, region.upper(), dataset_id),
+        (min_pos_sharpe, strong_pos_sharpe, region.upper(), universe.upper(), dataset_id),
     ).fetchone()
     completed = int(row["completed"] or 0)
     pos_hits_08 = int(row["pos_hits_08"] or 0)
@@ -1727,43 +1789,25 @@ def parse_region_caps(spec_str: Optional[str]) -> dict[str, int]:
     return caps
 
 
-def collect_balanced_runnable_window(
+def collect_region_runnable_window(
     queues_by_region: dict[str, deque[dict[str, Any]]],
     region_order: list[str],
     *,
-    region_caps: dict[str, int],
-    default_per_region: int,
     window_size: int,
     prepare_fn: Any,
 ) -> list[dict[str, Any]]:
-    """Build a multi-region runnable window by round-robin pulling *after* dedup/early-stop filtering.
-
-    Prevents single-region starvation when one region has many already-completed prefix specs
-    (which return runnable=[] during dedup) while another region has unrun specs at the front.
-    """
-    window: list[dict[str, Any]] = []
+    """Use the first region with runnable work and leave later regions queued."""
     target_n = max(1, int(window_size))
-    active_regions = [r for r in region_order if queues_by_region.get(r)]
-    while len(window) < target_n and active_regions:
-        next_active: list[str] = []
-        for reg in active_regions:
-            q = queues_by_region[reg]
-            if not q:
-                continue
-            take_n = max(1, int(region_caps.get(reg, default_per_region)))
-            taken = 0
-            while taken < take_n and len(window) < target_n and q:
-                spec = q.popleft()
-                prepared = prepare_fn(spec)
-                if prepared is not None:
-                    window.append(prepared)
-                    taken += 1
-            if q:
-                next_active.append(reg)
-            if len(window) >= target_n:
-                break
-        active_regions = next_active
-    return window
+    for region in region_order:
+        queue = queues_by_region.get(region)
+        window: list[dict[str, Any]] = []
+        while queue and len(window) < target_n:
+            prepared = prepare_fn(queue.popleft())
+            if prepared is not None:
+                window.append(prepared)
+        if window:
+            return window
+    return []
 
 
 def should_stop_rolling_window(
@@ -1793,6 +1837,71 @@ def should_stop_rolling_window(
     return (normal_done + completed_in_win) >= threshold
 
 
+def load_normal_spec(path: Path, regions: list[str], batch_size: int) -> dict[str, Any]:
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(spec, dict) or spec.get("batch_id") != path.stem:
+        raise ValueError("filename must match batch_id")
+    if spec.get("queue_type") != "NORMAL" or spec.get("region") not in regions:
+        raise ValueError("expected NORMAL and an enabled region")
+    mode = spec.get("simulation_mode")
+    if mode not in ("QUICK", "FULL") or (path.stem.startswith("S3-") and mode != "FULL"):
+        raise ValueError("invalid simulation mode")
+    if spec.get("source_side", "MIXED_4_4") not in ("ADMIN_ORIGINAL", "TOP100_2026Q4", "MIXED_4_4"):
+        raise ValueError("invalid source_side")
+    universe = spec.get("universe")
+    dataset = spec.get("dataset_id")
+    settings = spec.get("settings")
+    items = spec.get("items")
+    if not isinstance(universe, str) or not universe or not isinstance(dataset, str) or not dataset:
+        raise ValueError("universe and dataset_id are required")
+    if not isinstance(settings, dict) or not isinstance(items, list) or not 1 <= len(items) <= min(batch_size, 8):
+        raise ValueError("expected settings and one multi-sim batch")
+    coordinates = {"region": spec["region"], "universe": universe, "delay": 1}
+    if any(settings.get(key) != value for key, value in coordinates.items()):
+        raise ValueError("settings must match the batch's D1 coordinates")
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("expression"), str) or item.get("is_ppa"):
+            raise ValueError("expected a regular Alpha expression")
+        overrides = item.get("settings_override", {})
+        if not isinstance(overrides, dict) or any(overrides.get(key, value) != value for key, value in coordinates.items()):
+            raise ValueError("settings_override changes the batch coordinates")
+    return spec
+
+
+def load_alpha0_spec(path: Path, regions: list[str], batch_size: int) -> dict[str, Any]:
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(spec, dict) or spec.get("batch_id") != path.stem:
+        raise ValueError("filename must match batch_id")
+    if spec.get("queue_type") != "UNUSED_ALPHA0" or spec.get("region") not in regions:
+        raise ValueError("expected UNUSED_ALPHA0 and an enabled region")
+    mode = spec.get("simulation_mode")
+    if mode not in ("QUICK", "FULL") or (path.stem.startswith("S3-") and mode != "FULL"):
+        raise ValueError("invalid simulation mode")
+    if spec.get("source_side", "MIXED_4_4") not in ("ADMIN_ORIGINAL", "TOP100_2026Q4", "MIXED_4_4"):
+        raise ValueError("invalid source_side")
+    universe = spec.get("universe")
+    dataset = spec.get("dataset_id")
+    settings = spec.get("settings")
+    items = spec.get("items")
+    fac = spec.get("field_alpha_counts")
+    if not isinstance(universe, str) or not universe or not isinstance(dataset, str) or not dataset:
+        raise ValueError("universe and dataset_id are required")
+    if not isinstance(settings, dict) or not isinstance(items, list) or not 1 <= len(items) <= min(batch_size, 8):
+        raise ValueError("expected settings and one multi-sim batch")
+    if not isinstance(fac, dict) or not fac or any(int(v) != 0 for v in fac.values()):
+        raise ValueError("UNUSED_ALPHA0 spec requires non-empty field_alpha_counts with all values == 0")
+    coordinates = {"region": spec["region"], "universe": universe, "delay": 1}
+    if any(settings.get(key) != value for key, value in coordinates.items()):
+        raise ValueError("settings must match the batch's D1 coordinates")
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("expression"), str) or item.get("is_ppa"):
+            raise ValueError("expected a regular Alpha expression")
+        overrides = item.get("settings_override", {})
+        if not isinstance(overrides, dict) or any(overrides.get(key, value) != value for key, value in coordinates.items()):
+            raise ValueError("settings_override changes the batch coordinates")
+    return spec
+
+
 def run_ra_production_loop(
     *,
     regions: Optional[list[str]] = None,
@@ -1815,8 +1924,11 @@ def run_ra_production_loop(
     early_stop_min_pos_sharpe: float = 0.80,
     include_stage23_refiner: bool = True,
     pruning_config: PruningConfig = PruningConfig(),
+    normal_spec_dir: Optional[Path] = None,
+    alpha0_spec_dir: Optional[Path] = None,
+    external_only: bool = False,
 ) -> dict[str, Any]:
-    """Run low-memory D1 RA continuous rolling multi-region pipeline (zero wave barrier, 2-4 concurrent threads)."""
+    """Run low-memory D1 RA batches for one region at a time."""
     ledger = LedgerStore()
     quota = QuotaTracker(ledger)
     auth = BrainAuthSession(quota_observer=quota.observe_response)
@@ -1831,34 +1943,42 @@ def run_ra_production_loop(
         max_per_region=max_per_region,
         region_caps=clean_region_caps,
         post_stagger_sec=post_stagger_sec,
-        max_post_429_retries=4,
+        max_post_429_retries=0,
         poll_interval_sec=4.0,
         poll_timeout_sec=720.0,
         stall_timeout_sec=360.0,
     )
     evaluator = D1RAEvaluator()
 
-    selected_campaigns = list(CURATED_RA_D1_CAMPAIGNS)
     ordered_regs = [r.strip().upper() for r in regions if r.strip()] if regions else list(HIGH_BASE_MULTI_MARKET_ORDER)
     reg_rank = {r: i for i, r in enumerate(ordered_regs)}
-    if regions:
-        selected_campaigns = [c for c in selected_campaigns if c["region"].upper() in reg_rank]
+    if external_only:
+        specs: list[dict[str, Any]] = []
+        reserve_specs: list[dict[str, Any]] = []
+    else:
+        selected_campaigns = [c for c in CURATED_RA_D1_CAMPAIGNS if c["region"].upper() in reg_rank]
         selected_campaigns.sort(key=lambda c: reg_rank[c["region"].upper()])
 
-    stage1_specs = build_ra_campaign_specs(campaigns=selected_campaigns, template_ratio=template_ratio)
-    refiner_specs: list[dict[str, Any]] = []
-    if include_stage23_refiner:
-        refiner_specs = [
-            s for s in build_all_stage23_refiner_specs()
-            if (not regions) or (str(s["region"]).upper() in reg_rank)
-        ]
+        stage1_specs = build_ra_campaign_specs(
+            campaigns=selected_campaigns, template_ratio=template_ratio,
+        ) if selected_campaigns else []
+        refiner_specs: list[dict[str, Any]] = []
+        if include_stage23_refiner:
+            refiner_specs = [
+                s for s in build_all_stage23_refiner_specs()
+                if str(s["region"]).upper() in reg_rank
+            ]
 
-    # Put Stage-2/3 targeted refinement specs FIRST so proven winners climb 1.0->1.3-1.4->1.6+ immediately!
-    specs = refiner_specs + stage1_specs
-    if only_free_alpha0:
-        specs = [s for s in specs if s.get("queue_type") == "UNUSED_ALPHA0"]
-    if round_robin_waves > 0:
-        specs = interleave_specs_by_campaign_waves(specs, max_slots=max_slots, waves_per_turn=round_robin_waves)
+        # Put Stage-2/3 targeted refinement specs FIRST so proven winners climb 1.0->1.3-1.4->1.6+ immediately!
+        specs = refiner_specs + stage1_specs
+        if only_free_alpha0:
+            specs = [s for s in specs if s.get("queue_type") == "UNUSED_ALPHA0"]
+        if round_robin_waves > 0:
+            specs = interleave_specs_by_campaign_waves(specs, max_slots=max_slots, waves_per_turn=round_robin_waves)
+
+        reserve_specs = [] if only_free_alpha0 else build_normal_reserve_specs(ordered_regs, template_ratio)
+        # Append after interleaving so each region exhausts its primary NORMAL specs first.
+        specs.extend(reserve_specs)
 
     # Build alpha0 map for validation (handles fields, custom_base_exprs, and Stage-2/3 free refiner specs)
     alpha0_map: dict[str, int] = {
@@ -1892,10 +2012,11 @@ def run_ra_production_loop(
     total_completed = 0
     gate1_hits = 0
     gate3_hits = 0
-    early_stopped_keys: set[tuple[str, str]] = set()
+    early_stopped_keys: set[tuple[str, str, str]] = set()
 
     print(
         f"[RA-DAEMON] [TRACK:{track_name}] Started Continuous Rolling D1-Only RA runner | regions={regions or 'HIGH_BASE_ALL'} | specs={len(specs)} | "
+        f"reserve_specs={len(reserve_specs)} | region_policy=SINGLE_REGION | "
         f"slots={max_slots} (max_per_region={max_per_region}, region_caps={clean_region_caps or 'default'}) | "
         f"batch={batch_size} | stagger={post_stagger_sec}s | mode={simulation_mode} | daily_target={daily_target} | "
         f"alpha0_after_normal={alpha0_switch_threshold} | early_stop_sims={early_stop_min_sims}",
@@ -1903,31 +2024,31 @@ def run_ra_production_loop(
     )
 
     try:
-        # Strictly separate NORMAL vs UNUSED_ALPHA0 queues per region (NO concurrent mixing:
-        # finish 4,000 normal first, then Alphas=0; balance runnable batches across regions AFTER dedup!).
+        # The quota policy drains NORMAL before letting any Alpha0 batches run.
         normal_by_reg: dict[str, deque[dict[str, Any]]] = {}
         alpha0_by_reg: dict[str, deque[dict[str, Any]]] = {}
-        reg_cycle: list[str] = []
         for s in specs:
             r = str(s["region"]).upper()
-            if r not in reg_cycle:
-                reg_cycle.append(r)
-                normal_by_reg[r] = deque()
-                alpha0_by_reg[r] = deque()
             if s.get("queue_type") == "UNUSED_ALPHA0":
-                alpha0_by_reg[r].append(s)
+                alpha0_by_reg.setdefault(r, deque()).append(s)
             else:
-                normal_by_reg[r].append(s)
+                normal_by_reg.setdefault(r, deque()).append(s)
+
+        built_in_batch_ids = {s["batch_id"] for s in specs}
+        seen_spec_files: set[Path] = set()
+        seen_alpha0_spec_files: set[Path] = set()
 
         def _prepare_spec_if_runnable(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
             reg = str(spec["region"]).upper()
+            universe = str(spec["universe"]).upper()
             ds = str(spec.get("dataset_id") or "")
-            ds_key = (reg, ds)
+            ds_key = (reg, universe, ds)
             if ds_key in early_stopped_keys:
                 return None
             stop_now, ds_stats = should_early_stop_dataset(
                 ledger,
                 region=reg,
+                universe=universe,
                 dataset_id=ds,
                 min_completed=early_stop_min_sims,
                 min_pos_sharpe=early_stop_min_pos_sharpe,
@@ -1935,31 +2056,74 @@ def run_ra_production_loop(
             if stop_now:
                 early_stopped_keys.add(ds_key)
                 print(
-                    f"[EARLY-STOP] [TRACK:{track_name}] Demoting weak direction {reg}/{ds}: "
+                    f"[EARLY-STOP] [TRACK:{track_name}] Demoting weak direction {reg}/{ds}: universe={universe} "
                     f"completed={ds_stats['completed']} pos_hits(sh>={early_stop_min_pos_sharpe})={ds_stats['hits_08']} "
                     f"max_pos_sh={ds_stats['max_pos_sh']} -> pivoting to next dataset/market!",
                     flush=True,
                 )
                 return None
             is_stage3_spec = str(spec.get("batch_id") or "").startswith("S3-")
-            effective_mode = "FULL" if is_stage3_spec else (stage12_simulation_mode or simulation_mode).upper()
+            external = spec.get("external", False)
+            effective_mode = spec["simulation_mode"] if external else (
+                "FULL" if is_stage3_spec else spec.get("stage12_mode") or stage12_simulation_mode or simulation_mode
+            ).upper()
+            spec_fac = spec.get("field_alpha_counts")
+            merged_alpha0 = {**alpha0_map, **{str(k): int(v) for k, v in spec_fac.items()}} if isinstance(spec_fac, dict) else alpha0_map
             bid, runnable, _ = runner.prepare_batch_tasks(
                 spec,
                 simulation_mode=effective_mode,
-                field_alpha_counts=alpha0_map if spec["queue_type"] == "UNUSED_ALPHA0" else None,
+                field_alpha_counts=merged_alpha0 if spec["queue_type"] == "UNUSED_ALPHA0" else None,
+                resume_queued=external,
             )
             if runnable:
-                return {"batch_id": bid, "region": reg, "dataset_id": ds, "tasks": runnable}
+                return {
+                    "batch_id": bid, "region": reg, "dataset_id": ds, "tasks": runnable,
+                    "external_spec": spec if external else None,
+                }
             return None
 
         # Process in rolling super-windows of 16 specs (up to 128 alphas)
         window_size = max(8, max_slots * 4)
-        while any(normal_by_reg.values()) or any(alpha0_by_reg.values()):
+        last_region = None
+        while normal_spec_dir is not None or alpha0_spec_dir is not None or any(normal_by_reg.values()) or any(alpha0_by_reg.values()):
+            if normal_spec_dir is not None:
+                for path in sorted(normal_spec_dir.glob("*.json")):
+                    if path in seen_spec_files:
+                        continue
+                    seen_spec_files.add(path)
+                    try:
+                        spec = load_normal_spec(path, ordered_regs, batch_size)
+                        if spec["batch_id"] in built_in_batch_ids:
+                            raise ValueError("batch_id conflicts with the built-in queue")
+                    except (OSError, ValueError) as exc:
+                        print(f"[RA-INBOX] Ignored {path.name}: {exc}", flush=True)
+                        continue
+                    spec["external"] = True
+                    normal_by_reg.setdefault(spec["region"], deque()).append(spec)
+                    print(f"[RA-INBOX] Loaded {spec['batch_id']} ({len(spec['items'])} NORMAL {spec['simulation_mode']})", flush=True)
+            if alpha0_spec_dir is not None:
+                for path in sorted(alpha0_spec_dir.glob("*.json")):
+                    if path in seen_alpha0_spec_files:
+                        continue
+                    seen_alpha0_spec_files.add(path)
+                    try:
+                        spec = load_alpha0_spec(path, ordered_regs, batch_size)
+                        if spec["batch_id"] in built_in_batch_ids:
+                            raise ValueError("batch_id conflicts with the built-in queue")
+                    except (OSError, ValueError) as exc:
+                        print(f"[RA-ALPHA0-INBOX] Ignored {path.name}: {exc}", flush=True)
+                        continue
+                    spec["external"] = True
+                    for k, v in spec["field_alpha_counts"].items():
+                        alpha0_map[str(k)] = int(v)
+                    alpha0_by_reg.setdefault(spec["region"], deque()).append(spec)
+                    print(f"[RA-ALPHA0-INBOX] Loaded {spec['batch_id']} ({len(spec['items'])} UNUSED_ALPHA0 {spec['simulation_mode']})", flush=True)
             est_day = current_est_platform_date()
             day_stats = ledger.compute_daily_summary(est_day)
             day_done = int(day_stats.get("full_valid_completed_count", 0)) + int(day_stats.get("quick_screened_count", 0))
             normal_done = int(day_stats.get("normal_completed", 0))
-            last_rem = quota.last_snapshot.remaining_val if (quota.last_snapshot and quota.last_snapshot.endpoint == "/simulations") else None
+            snapshot = quota.last_snapshot
+            last_rem = snapshot.remaining_val if snapshot and snapshot.endpoint == "/simulations" and snapshot.est_platform_date == est_day else None
             has_pending_normal = any(bool(q) for q in normal_by_reg.values())
             has_pending_alpha0 = any(bool(q) for q in alpha0_by_reg.values())
             q_mode, q_reason = resolve_quota_queue_policy(
@@ -1993,17 +2157,23 @@ def run_ra_production_loop(
             win_limit = window_size if max_batches is None else min(window_size, max(0, max_batches - batches_executed))
             if win_limit <= 0:
                 break
-            prepared_window = collect_balanced_runnable_window(
+            prepared_window = collect_region_runnable_window(
                 active_queues,
-                reg_cycle,
-                region_caps=clean_region_caps,
-                default_per_region=max_per_region,
+                ordered_regs,
                 window_size=win_limit,
                 prepare_fn=_prepare_spec_if_runnable,
             )
 
             if not prepared_window:
+                if normal_spec_dir is not None or alpha0_spec_dir is not None:
+                    if max_batches is not None:
+                        break
+                    time.sleep(30)
                 continue
+            active_region = prepared_window[0]["region"]
+            if active_region != last_region:
+                print(f"[RA-DAEMON] [TRACK:{track_name}] active_region={active_region} phase={q_mode}", flush=True)
+                last_region = active_region
 
             completed_in_win = 0
             touched_regions: set[str] = set()
@@ -2012,7 +2182,7 @@ def run_ra_production_loop(
                 rem_snap = quota.last_snapshot
                 rem_val = (
                     rem_snap.remaining_val
-                    if (rem_snap and rem_snap.endpoint == "/simulations")
+                    if (rem_snap and rem_snap.endpoint == "/simulations" and rem_snap.est_platform_date == est_day)
                     else None
                 )
                 return should_stop_rolling_window(
@@ -2082,6 +2252,13 @@ def run_ra_production_loop(
                 should_stop=_should_stop_now,
                 on_batch_complete=_on_done,
             )
+            for prepared in reversed(prepared_window):
+                spec = prepared["external_spec"]
+                if spec is not None and any(
+                    ledger.get_task_status(task["task_id"]) == "QUEUED" for task in prepared["tasks"]
+                ):
+                    target_q = alpha0_by_reg if spec.get("queue_type") == "UNUSED_ALPHA0" else normal_by_reg
+                    target_q.setdefault(prepared["region"], deque()).appendleft(spec)
             for tr in sorted(touched_regions):
                 export_funnel_snapshot(ledger, tr, pruning_config=pruning_config)
             gc.collect()
@@ -2093,7 +2270,7 @@ def run_ra_production_loop(
             "total_completed": total_completed,
             "gate1_hits": gate1_hits,
             "gate3_hits": gate3_hits,
-            "early_stopped": sorted(f"{r}/{d}" for r, d in early_stopped_keys),
+            "early_stopped": sorted("/".join(key) for key in early_stopped_keys),
         }
     finally:
         auth.close()
@@ -2121,6 +2298,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--track-name", default="multi_region_matrix_v2", help="Formal track ID printed in logs for 1-to-1 log tracking")
     p.add_argument("--max-batches", type=int, default=None)
     p.add_argument("--only-free-alpha0", action="store_true")
+    p.add_argument("--normal-spec-dir", type=Path, help="Directory of NORMAL D1 batch JSON files")
+    p.add_argument("--alpha0-spec-dir", type=Path, help="Directory of UNUSED_ALPHA0 D1 batch JSON files")
+    p.add_argument("--external-only", action="store_true", help="Run only specs from --normal-spec-dir / --alpha0-spec-dir without built-in campaigns")
     p.add_argument("--round-robin-waves", type=int, default=1, help="Waves per campaign before rotating to next market (0=sequential)")
     p.add_argument("--early-stop-sims", type=int, default=48, help="Min completed sims before auto-stopping a dead dataset (0=disable)")
     p.add_argument("--early-stop-sharpe", type=float, default=0.80, help="Min POSITIVE Sharpe threshold for early-stop hit detection")
@@ -2129,6 +2309,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--prune-max-per-dataset", type=int, default=6, help="Max promoted seeds kept per (region, dataset)")
     p.add_argument("--loop", action="store_true", help="Continuously loop across EST platform days")
     args = p.parse_args(argv)
+    if args.normal_spec_dir is not None and (
+        args.only_free_alpha0 or not args.normal_spec_dir.is_dir()
+    ):
+        p.error("--normal-spec-dir must exist and requires the NORMAL queue")
+    if args.alpha0_spec_dir is not None and not args.alpha0_spec_dir.is_dir():
+        p.error("--alpha0-spec-dir must exist")
+    if args.external_only and args.normal_spec_dir is None and args.alpha0_spec_dir is None:
+        p.error("--external-only requires --normal-spec-dir and/or --alpha0-spec-dir")
 
     reg_list = [r.strip().upper() for r in str(args.region).split(",") if r.strip()]
     reg_caps = parse_region_caps(args.region_caps)
@@ -2157,6 +2345,9 @@ def main(argv: Optional[list[str]] = None) -> int:
             early_stop_min_sims=args.early_stop_sims,
             early_stop_min_pos_sharpe=args.early_stop_sharpe,
             pruning_config=p_cfg,
+            normal_spec_dir=args.normal_spec_dir,
+            alpha0_spec_dir=args.alpha0_spec_dir,
+            external_only=args.external_only,
         )
         print("[RA-DAEMON] Pass finished:", json.dumps(res), flush=True)
         if not args.loop or args.max_batches is not None:

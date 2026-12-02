@@ -19,6 +19,7 @@ from wq_research_v2.alphaforge_v4 import (
     select_three_plus_one_roster,
 )
 from wq_research_v2.cli import main as cli_main
+from wq_research_v2.config_loader import REPO_ROOT
 from wq_research_v2.expr_validator import compute_payload_fingerprint
 from wq_research_v2.ledger_store import LedgerStore
 
@@ -371,7 +372,8 @@ def test_agy_cli_command_and_dsh_brief_generation(capsys) -> None:
     assert cli_main(["forge", "handoff"]) == 0
     handoff_output = capsys.readouterr().out
     handoff = json.loads(handoff_output)
-    assert handoff["default_track_id"] == "alphaforge_agy_dsh_v4"
+    config = json.loads((REPO_ROOT / "goal/run_config.json").read_text(encoding="utf-8-sig"))
+    assert handoff["default_track_id"] == config["default_track_id"]
     assert 0 < len(handoff["latest_cases"]["effective_cases"]) <= 3
     assert 0 < len(handoff["latest_cases"]["ineffective_cases"]) <= 3
     assert len(handoff_output.encode("utf-8")) < 5000

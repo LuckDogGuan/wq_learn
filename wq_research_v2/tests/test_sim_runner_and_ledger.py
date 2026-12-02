@@ -134,6 +134,27 @@ def test_reconcile_once_never_resends_on_post_failure(tmp_path: Path) -> None:
     ledger.close()
 
 
+def test_reload_queued_spec_preserves_submitted_task_and_progress(tmp_path: Path) -> None:
+    ledger = LedgerStore(tmp_path / "ledger.db")
+    runner = SimRunner(_MockClient(), ledger, QuotaTracker(ledger))
+    spec = {
+        "batch_id": "RA-v4-RESUME", "region": "EUR", "universe": "TOP2500",
+        "items": [{"expression": "rank(close)"}, {"expression": "rank(open)"}],
+    }
+    bid, tasks, _ = runner.prepare_batch_tasks(spec, simulation_mode="QUICK", resume_queued=True)
+    progress_url = "/simulations/SIM1"
+    ledger.update_batch_progress(bid, "RUNNING", progress_url=progress_url)
+    ledger.upsert_sim_task({**tasks[0], "status": "SUBMITTED"})
+
+    _, resumed, _ = runner.prepare_batch_tasks(spec, simulation_mode="QUICK", resume_queued=True)
+    assert [task["task_id"] for task in resumed] == [tasks[1]["task_id"]]
+    assert ledger.get_task_status(tasks[0]["task_id"]) == "SUBMITTED"
+    assert ledger._conn.execute(
+        "SELECT progress_url FROM experiment_batches WHERE batch_id=?", (bid,),
+    ).fetchone()[0] == progress_url
+    ledger.close()
+
+
 def test_extract_sharpe_2y_from_checks_strictly_ignores_ladder_sharpe() -> None:
     """T03 guard: sharpe_2y must ONLY take LOW_2Y_SHARPE, never IS_LADDER_SHARPE."""
     # Case 1: Only IS_LADDER_SHARPE present (e.g. gJrA5ONJ) -> None

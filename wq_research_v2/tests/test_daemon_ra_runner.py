@@ -1,23 +1,93 @@
 """Offline unit tests for low-memory RA-Only D1 multi-market campaign builder & auto early-stop."""
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
+
+from test_sim_runner_and_ledger import _MockClient
+from wq_research_v2 import daemon_ra_runner as daemon
 from wq_research_v2.daemon_ra_runner import (
     ADMIN_WL13229_KH94146_CANDIDATE_TEMPLATES,
     CURATED_RA_D1_CAMPAIGNS,
     DIVERSE_STAGE12_TEMPLATE_PACKS,
     HIGH_BASE_MULTI_MARKET_ORDER,
+    build_normal_reserve_specs,
     build_ra_campaign_specs,
-    collect_balanced_runnable_window,
+    collect_region_runnable_window,
     interleave_specs_by_campaign_waves,
+    load_normal_spec,
     resolve_quota_queue_policy,
     select_stage12_templates,
     should_early_stop_dataset,
     should_shelve_stalled_seed,
     should_stop_rolling_window,
 )
+import pytest
 from wq_research_v2.expr_validator import ExprValidator
 from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.quota_tracker import current_est_platform_date
+
+
+def test_daemon_dispatches_normal_spec_published_while_idle(tmp_path, monkeypatch):
+    ledger_path = tmp_path / "ledger.db"
+    ledger_factory = lambda: LedgerStore(ledger_path)
+    client = _MockClient()
+    client.authenticate = client.start_background_monitors = client.close = lambda: None
+    monkeypatch.setattr(daemon, "LedgerStore", ledger_factory)
+    monkeypatch.setattr(daemon, "BrainAuthSession", lambda **kwargs: client)
+    monkeypatch.setattr(daemon, "CURATED_RA_D1_CAMPAIGNS", [])
+    monkeypatch.setattr(daemon, "NORMAL_RESERVE_CAMPAIGNS", [])
+    monkeypatch.setattr(daemon, "export_funnel_snapshot", lambda *args, **kwargs: None)
+    path = tmp_path / "RA-v4-EUR-SAMPLE.json"
+    spec = {
+        "batch_id": path.stem, "queue_type": "NORMAL", "simulation_mode": "QUICK",
+        "region": "EUR", "universe": "TOP2500", "dataset_id": "model77",
+        "settings": {"region": "EUR", "universe": "TOP2500", "delay": 1},
+        "items": [{"expression": "rank(close)"}, {"expression": "rank(open)"}],
+    }
+
+    def publish_then_stop(seconds):
+        assert seconds == 300
+        if not path.exists():
+            path.write_text(json.dumps(spec), encoding="utf-8")
+        else:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(daemon, "time", SimpleNamespace(sleep=publish_then_stop))
+    with pytest.raises(KeyboardInterrupt):
+        daemon.run_ra_production_loop(
+            regions=["EUR"], include_stage23_refiner=False,
+            sleep_between_batches_sec=0, normal_spec_dir=tmp_path,
+        )
+    assert client.post_calls == 1
+    ledger = ledger_factory()
+    try:
+        assert ledger.get_task_status(f"{path.stem}-000") == "COMPLETED_QUICK"
+        assert ledger.get_task_status(f"{path.stem}-001") == "COMPLETED_QUICK"
+    finally:
+        ledger.close()
+
+    spec["items"][0]["settings_override"] = {"region": "GLB"}
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    with pytest.raises(ValueError, match="changes the batch coordinates"):
+        load_normal_spec(path, ["EUR"], 8)
+
+
+def test_normal_reserve_is_region_scoped_quick_and_valid():
+    assert build_normal_reserve_specs(["KOR", "EUR"], "5:5") == []
+    specs = build_normal_reserve_specs(["USA", "ASI", "KOR"], "5:5")
+    assert len(specs) == 64
+    assert len({spec["batch_id"] for spec in specs}) == len(specs)
+    assert {spec["region"] for spec in specs} == {"USA", "ASI"}
+    validator = ExprValidator()
+    for spec in specs:
+        assert spec["queue_type"] == "NORMAL"
+        assert spec["stage12_mode"] == "QUICK"
+        assert spec["settings"]["delay"] == 1
+        assert len(spec["items"]) == 8
+        for item in spec["items"]:
+            result = validator.validate(item["expression"], spec["settings"], queue_type="NORMAL")
+            assert result.valid, result.errors
 
 
 def test_all_curated_ra_d1_campaign_specs_pass_static_validator() -> None:
@@ -139,17 +209,26 @@ def test_auto_early_stop_demotes_weak_and_chn_double_negative_mirage(tmp_path) -
                 sharpe=-2.26, fitness=-1.53, turnover=0.07, margin=-0.0016,
             )
 
-        stop_weak, stats_weak = should_early_stop_dataset(ledger, region="CHN", dataset_id="other496", min_completed=48)
+        stop_weak, stats_weak = should_early_stop_dataset(
+            ledger, region="CHN", universe="TOP2000U", dataset_id="other496", min_completed=48,
+        )
         assert stop_weak is True
         assert stats_weak["completed"] == 50
         assert stats_weak["hits_08"] == 0
+        stop_other_pool, stats_other_pool = should_early_stop_dataset(
+            ledger, region="CHN", universe="OTHER_POOL", dataset_id="other496", min_completed=48,
+        )
+        assert not stop_other_pool
+        assert stats_other_pool["completed"] == 0
 
         # Add one strong POSITIVE hit -> must NOT early stop
         ledger.mark_task_completed(
             "T-WEAK-0", simulation_mode="FULL", alpha_id="A0",
             sharpe=1.45, fitness=0.95, turnover=0.10, margin=0.0015,
         )
-        stop_strong, stats_strong = should_early_stop_dataset(ledger, region="CHN", dataset_id="other496", min_completed=48)
+        stop_strong, stats_strong = should_early_stop_dataset(
+            ledger, region="CHN", universe="TOP2000U", dataset_id="other496", min_completed=48,
+        )
         assert stop_strong is False
         assert stats_strong["hits_strong"] == 1
     finally:
@@ -230,27 +309,24 @@ def test_diverse_template_packs_and_quota_4000_alpha0_switch() -> None:
     assert m4 == "SLEEP_CAP_REACHED"
 
 
-def test_collect_balanced_runnable_window_prevents_dedup_starvation() -> None:
+def test_region_window_drains_one_region_and_keeps_campaigns_independent() -> None:
     from collections import deque
 
-    # Simulate EUR & USA having 20 already-completed (deduped) prefix specs before runnable specs,
-    # while ASI has runnable specs immediately at index 0.
+    eur_model = {"region": "EUR", "dataset_id": "model25", "runnable": True}
+    eur_analyst = {"region": "EUR", "dataset_id": "analyst11", "runnable": True}
+    usa = {"region": "USA", "dataset_id": "model31", "runnable": True}
     queues = {
-        "EUR": deque([{"region": "EUR", "runnable": False}] * 20 + [{"region": "EUR", "runnable": True, "id": i} for i in range(6)]),
-        "USA": deque([{"region": "USA", "runnable": False}] * 15 + [{"region": "USA", "runnable": True, "id": i} for i in range(4)]),
-        "ASI": deque([{"region": "ASI", "runnable": True, "id": i} for i in range(10)]),
+        "EUR": deque([{"region": "EUR", "runnable": False}, eur_model, eur_analyst, eur_model]),
+        "USA": deque([usa]),
     }
-    win = collect_balanced_runnable_window(
-        queues,
-        ["EUR", "USA", "ASI"],
-        region_caps={"EUR": 2, "USA": 1, "ASI": 1},
-        default_per_region=1,
-        window_size=8,
-        prepare_fn=lambda sp: sp if sp["runnable"] else None,
-    )
-    assert len(win) == 8
-    regs = [w["region"] for w in win]
-    assert regs == ["EUR", "EUR", "USA", "ASI", "EUR", "EUR", "USA", "ASI"]
+    def prepare(spec):
+        return spec if spec["runnable"] else None
+
+    assert collect_region_runnable_window(queues, ["EUR", "USA"], window_size=2, prepare_fn=prepare) == [
+        eur_model, eur_analyst,
+    ]
+    assert collect_region_runnable_window(queues, ["EUR", "USA"], window_size=2, prepare_fn=prepare) == [eur_model]
+    assert collect_region_runnable_window(queues, ["EUR", "USA"], window_size=2, prepare_fn=prepare) == [usa]
 
 
 def test_should_stop_rolling_window_halts_alpha0_immediately_on_est_day_rollover() -> None:
@@ -290,3 +366,47 @@ def test_should_stop_rolling_window_halts_alpha0_immediately_on_est_day_rollover
         has_pending_alpha0=True,
         api_remaining=496,
     )
+
+
+def test_load_alpha0_spec_validates_d1_purity_and_rejects_invalid(tmp_path) -> None:
+    import json
+    import pytest
+    from wq_research_v2.daemon_ra_runner import load_alpha0_spec
+
+    valid_spec = {
+        "batch_id": "RA-R1-ALPHA0-20261202-EUR-TOP1200-001-NEWS20",
+        "queue_type": "UNUSED_ALPHA0",
+        "source_side": "MIXED_4_4",
+        "region": "EUR",
+        "universe": "TOP1200",
+        "dataset_id": "news20",
+        "simulation_mode": "QUICK",
+        "field_alpha_counts": {"nws20_multiple_comp_d1_qep": 0},
+        "settings": {
+            "region": "EUR",
+            "universe": "TOP1200",
+            "delay": 1,
+            "neutralization": "SUBINDUSTRY",
+            "decay": 0,
+            "truncation": 0.04,
+            "visualization": False,
+        },
+        "items": [
+            {"expression": "group_rank(ts_decay_linear(ts_backfill(vec_avg(nws20_multiple_comp_d1_qep), 21), 10), subindustry)"}
+        ],
+    }
+    p = tmp_path / f"{valid_spec['batch_id']}.json"
+    p.write_text(json.dumps(valid_spec), encoding="utf-8")
+    loaded = load_alpha0_spec(p, ["EUR"], 8)
+    assert loaded["queue_type"] == "UNUSED_ALPHA0"
+    assert loaded["field_alpha_counts"]["nws20_multiple_comp_d1_qep"] == 0
+
+    bad = dict(valid_spec, field_alpha_counts={"nws20_multiple_comp_d1_qep": 3})
+    p.write_text(json.dumps(bad), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_alpha0_spec(p, ["EUR"], 8)
+
+    bad_delay = dict(valid_spec, settings={**valid_spec["settings"], "delay": 0})
+    p.write_text(json.dumps(bad_delay), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_alpha0_spec(p, ["EUR"], 8)

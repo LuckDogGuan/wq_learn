@@ -98,3 +98,9 @@ Thumbs.db
 
 # --- Standalone Browser Extension Bundle (contains 35+ MB data snapshots) ---
 WebDataScope-*/
+
+# local scratch / staging (not for GitHub)
+.scratch/acl-recovery/
+.scratch/dsh-bundles/
+.scratch/mcp_setup/
+_route6_staging/

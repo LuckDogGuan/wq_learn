@@ -237,6 +237,7 @@ class SimRunner:
         *,
         simulation_mode: str = "FULL",
         field_alpha_counts: Optional[dict[str, int]] = None,
+        resume_queued: bool = False,
     ) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
         """Validate, deduplicate, blacklist-filter, and persist QUEUED tasks to SQLite."""
         batch_id = spec.get("batch_id") or f"EXP-{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}"
@@ -251,24 +252,28 @@ class SimRunner:
         base_settings["visualization"] = False
         base_settings["simulationMode"] = mode
 
-        self.ledger.create_batch(
-            batch_id=batch_id,
-            hypothesis_id=spec.get("hypothesis_id"),
-            queue_type=queue_type,
-            source_side=str(spec.get("source_side", "MIXED_4_4")),
-            region=region,
-            universe=universe,
-            delay=int(base_settings["delay"]),
-            simulation_mode=mode,
-            slots_required=self.slot_weight_for_region(region),
-            status="QUEUED",
-        )
+        if not resume_queued or not self.ledger.has_batch(batch_id):
+            self.ledger.create_batch(
+                batch_id=batch_id,
+                hypothesis_id=spec.get("hypothesis_id"),
+                queue_type=queue_type,
+                source_side=str(spec.get("source_side", "MIXED_4_4")),
+                region=region,
+                universe=universe,
+                delay=int(base_settings["delay"]),
+                simulation_mode=mode,
+                slots_required=self.slot_weight_for_region(region),
+                status="QUEUED",
+            )
 
         runnable: list[dict[str, Any]] = []
         skipped: list[dict[str, Any]] = []
         est_day = current_est_platform_date()
 
         for idx, item in enumerate(spec.get("items") or []):
+            task_id = f"{batch_id}-{idx:03d}"
+            if resume_queued and self.ledger.get_task_status(task_id) not in (None, "QUEUED"):
+                continue
             expr = str(item["expression"]).strip()
             item_settings = dict(base_settings)
             item_settings.update(item.get("settings_override") or {})
@@ -282,7 +287,6 @@ class SimRunner:
                 field_alpha_counts=field_alpha_counts,
                 is_ppa=bool(item.get("is_ppa", False)),
             )
-            task_id = f"{batch_id}-{idx:03d}"
             task_row = {
                 "task_id": task_id,
                 "batch_id": batch_id,

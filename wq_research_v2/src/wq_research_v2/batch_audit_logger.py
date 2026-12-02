@@ -148,7 +148,14 @@ def build_batch_audit_report(
         SELECT batch_id, region, universe, COALESCE(dataset_id, 'unknown') AS dataset_id,
                COALESCE(primary_field_id, 'unknown') AS primary_field_id,
                COALESCE(template_id, 'unknown') AS template_id,
-               simulation_mode, status, alpha_id, sharpe, fitness, sharpe_2y, margin, turnover,
+               simulation_mode, status, alpha_id, sharpe, fitness, margin, turnover,
+               CASE WHEN json_valid(checks_json) THEN (
+                   SELECT json_extract(c.value, '$.value')
+                   FROM json_each(checks_json) c
+                   WHERE c.type = 'object' AND json_extract(c.value, '$.name') = 'LOW_2Y_SHARPE'
+                     AND json_type(c.value, '$.value') IN ('real', 'integer')
+                   LIMIT 1
+               ) END AS sharpe_2y,
                settings_json, checks_json, error_reason, est_platform_date
         FROM sim_tasks
         """
@@ -377,16 +384,17 @@ def render_batch_audit_markdown(report: dict[str, Any], *, max_rows: int = 120) 
         f"**一阶段 (`Sh≥0.80`) 过 `{ov['stage1_pass_sh080']}` 个** · "
         f"**二阶段 (`Sh≥1.25`) 过 `{ov['stage2_pass_sh125']}` 个** · "
         f"**三阶段 (`Sh≥1.58 & Fit≥1.0`) 过 `{ov['stage3_pass_sh158_fit1']}` 个**（已核 0-FAIL `{ov['stage3_verified_zero_fail']}` 个）",
-        "- **口径说明（T03/T04）**：历史 `sharpe_2y`（2026-11-28 T03 修复前已落库行）在平台未返回 `LOW_2Y_SHARPE` 时可能含 `IS_LADDER_SHARPE` 值；新入库严格仅取 `LOW_2Y_SHARPE`，且已有 `COMPLETED_FULL` 行永久不回写。",
+        "- **2Y 口径**：批次 2Y 取原始 LOW_2Y_SHARPE。历史任务行保留入库原值。",
         "",
         "## 1. 分地区阶段漏斗统计",
         "",
-        "| 地区 | 完成数 | 未观测 | 一阶段过 (`≥0.80`) | 二阶段过 (`≥1.25`) | 三阶段过 (`≥1.58 & Fit≥1`) | 已核 0-FAIL |",
-        "| :-: | :-: | :-: | :-: | :-: | :-: | :-: |",
+        "| 地区 | 完成合计 | QUICK | FULL | 未观测 | 一阶段过 (`≥0.80`) | 二阶段过 (`≥1.25`) | 三阶段过 (`≥1.58 & Fit≥1`) | 台账 0-FAIL |",
+        "| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |",
     ]
     for reg, st in report["region_funnel"].items():
         lines.append(
-            f"| **{reg}** | {st['completed_full']} | {st['unobserved']} | {st['stage1_pass']} | "
+            f"| **{reg}** | {st['completed_total']} | {st['completed_quick']} | {st['completed_full']} | "
+            f"{st['unobserved']} | {st['stage1_pass']} | "
             f"{st['stage2_pass']} | {st['stage3_pass']} | {st['zero_fail_s3']} |"
         )
 

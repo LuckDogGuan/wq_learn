@@ -148,6 +148,7 @@ def test_batch_audit_logger_counts_stages_and_classifies_best_bad_timeout(tmp_pa
     assert ov["stage2_pass_sh125"] == 2
     assert ov["stage3_pass_sh158_fit1"] == 1
     assert ov["stage3_verified_zero_fail"] == 1
+    assert rep["best_batches"][0]["max_2y"] is None
     assert rep["grade_counts"]["BEST"] == 1
     assert rep["grade_counts"]["BAD"] == 1
     assert rep["grade_counts"]["TIMEOUT_BUG"] == 1
