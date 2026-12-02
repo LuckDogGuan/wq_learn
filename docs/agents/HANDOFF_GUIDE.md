@@ -9,20 +9,19 @@
 
 传统长对话之所以上下文爆炸，是因为把几千条回测日志和历史讨论都留在对话窗口里。我们现在采用 **「只留核心状态 + 归因闭环账本 + 底层 SQLite 全量落盘」** 三级解耦：
 
-| 层级 | 文件路径 | 体积上限 | 作用与更新机制 |
+| 层级 | 文件路径 | 留存口径 | 作用与更新机制 |
 | :-: | --- | :-: | --- |
 | **L1 核心状态** | [CORE_STATE.json](CORE_STATE.json) | 完整留存 | 摘要显示最近观测、已结束批次和后续方向。 |
 | **L2 经验归因账本** | [OPTIMIZATION_LEDGER.json](OPTIMIZATION_LEDGER.json) | 完整留存 | 摘要列近期有效与无效案例，按 case_id 抽取原始数值及适用条件。 |
-| **L3 流程与规则真源**（按需抽读） | [AGENTS.md](file:///c:/Wq/WorldQuant%20Brain/AGENTS.md)<br>[d1_ra_baseline_v1_frozen.json](file:///c:/Wq/WorldQuant%20Brain/docs/整理与研究/workflow/d1_ra_baseline_v1_frozen.json)<br>[reusable_experience_rules.json](file:///c:/Wq/WorldQuant%20Brain/wq_research_v2/config/reusable_experience_rules.json) | 静态文件 | 冻结版 Baseline v1.0 完整参数、华子哥+顾问课堂 53 课种子筛选规则、81 个 Gold 算子白名单。 |
+| **L3 流程与规则真源**（按需抽读） | [AGENTS.md](../../AGENTS.md)<br>[d1_ra_baseline_v1_frozen.json](../整理与研究/workflow/d1_ra_baseline_v1_frozen.json)<br>[reusable_experience_rules.json](../../wq_research_v2/config/reusable_experience_rules.json) | 静态文件 | 冻结版 Baseline v1.0 完整参数、种子筛选规则和算子约束。 |
 
-> **自动清空上下文建议**：
-> - 在 **Antigravity / Claude Code** 中：每运行 3–4 轮（或每 2–4 小时），您只需输入 `/compact`（或直接新开一个聊天窗口），因为所有核心进度均已实时写回 `CORE_STATE.json` 与 `OPTIMIZATION_LEDGER.json`，清空聊天窗口**零信息损失**！
+当前 `forge handoff` 读取核心状态和完整归因台账，输出当前方向与最近 3 条有效、3 条无效案例。切换会话后需要原始数值或更多案例时，按摘要中的编号查台账和证据。
 
 ---
 
 ## 2. 换任何 AI 工具（或新开窗口）时如何一键启动？
 
-我们已在仓库内内置了通用跨平台 Skill：[`.agents/skills/wq-d1-closed-loop/SKILL.md`](file:///c:/Wq/WorldQuant%20Brain/.agents/skills/wq-d1-closed-loop/SKILL.md)（同时同步至全局 `~/.gemini/antigravity/skills/wq-d1-closed-loop/SKILL.md`）并在 `AGENTS.md` 写入了标准 `## Agent skills` 入口。
+闭环执行规则见 [wq-d1-closed-loop](../../.agents/skills/wq-d1-closed-loop/SKILL.md)。[AGENTS.md](../../AGENTS.md) 的 `Agent skills` 小节提供工单和领域文档入口。
 
 直接使用 [启动页](../../goal/START_HERE.md) 的默认口令。
 
@@ -32,7 +31,7 @@
 
 ```mermaid
 sequenceDiagram
-    participant U as 用户 / 2h 定时器
+    participant U as 用户 / 三小时巡检
     participant M as 主 Agent (方向与总账决策)
     participant S as 子 Agent (单变量/双参定向优化)
     participant E as 广州/本地 Python 引擎 (SQLite + BRAIN API)

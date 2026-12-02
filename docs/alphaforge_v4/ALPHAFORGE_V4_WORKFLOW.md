@@ -71,6 +71,63 @@ python -m wq_research_v2 forge preflight --region USA --queue NORMAL --normal-co
 python -m wq_research_v2 forge funnel --db data/wq_v2_ledger.db
 ```
 
+### 三小时巡检
+
+仓库根目录运行广州只读进度报告。
+
+```powershell
+Get-Content -Raw -Encoding UTF8 scripts/ops/check_guangzhou_v2.py | ssh -o BatchMode=yes guangzhou '/root/miniconda3/bin/python - --review'
+```
+
+以纽约日记录各地区累计，以完成时间比较最近及上一段三小时的 QUICK、FULL 和每小时产量。跨日遗留任务、当日在途、待对账及未观测分别核对。零增量有活动记录时查批次及守护日志，速率变化结合队列供应和在途时间判断。保存原始 JSON，汇报每百条 FULL 的已核硬检通过数及平台确认新增的 Useful 数。
+
+精修观察池按最近七个纽约日离线对照 Sharpe 1.25 与 1.10。两组使用相同的原始 2Y ≥1.58 和 Fitness ≥0.75 条件，记录新增母版、同参 FULL 和硬检命中。广州守护在每个地区原有常规队列之后接续经核验的 NORMAL QUICK 候补，沿用现行额度顺序、早停、指纹去重和地区并发。
+
+GPT 负责复杂归因与方向决策，简单核验默认交 DSH。熟悉地区稳定后可隔一轮做完整复盘，新地区或新思路用最多两小时的单一范围试点。每轮的选择依据到 [运行配置](../../goal/run_config.json) 查看。
+
+广州默认一次运行一个地区。同一地区按现行槽位可并行多个 category。当前地区的可运行批次收口并清点在途后，再按运行配置的地区顺序推进。
+
+### 常规候选接入广州守护
+
+广州守护配置 `--normal-spec-dir /root/worldquont/data/alphaforge_normal_specs` 后，路线 ④ 可交付单个 D1 NORMAL 批次的 JSON。文件名使用 `<batch_id>.json`，每批最多 8 条，批次地区、Universe、Delay 与实际回测设置一致。上传到该目录下的 `.part` 临时文件，再在同一目录重命名为最终文件。批次 ID 和正式文件保持不变，新的候选使用新的批次 ID。
+
+守护在取下一轮批次前读取清单，空闲时每 300 秒检查一次。确认日志出现 `[RA-INBOX] Loaded`，再用广州 SQLite 核对该批次的发出、完成和未观测数。入队时沿用线上常规额度顺序和地区上限。恢复时仅接着派发未发出的任务，已发出或已收口的条目保留在台账中。
+
+### 地区与 Universe 选择
+
+1. 按 Region、Universe、category 和 Dataset 评估方向。先明确盈利机制、受益与受损的公司、预期信号方向及可能失效的市场结构。检查股票池的行业和单股集中度、有效持仓数、流动性与借券条件。市场指数权重提供背景，Alpha 的实际集中度以持仓和平台检查为准。
+2. 启用前读取 BRAIN D1 设置和字段元数据，核对数据类别、覆盖及可用历史。候选地区和 Universe 见 [运行配置](../../goal/run_config.json)。新股票池对照固定字段、表达式和其余设置，只改 Universe。每个股票池分开记录样本量、QUICK 初筛、FULL 硬检、未观测和每百条 FULL 的合格产出。
+3. 用同口径结果决定继续或降优先级。样本少的股票池标待验证。早停按 **Region × Universe × Dataset** 生效。低产结论留在已验证的范围，跨地区或换股票池重新验证。
+
+| 备选试点 | 研究什么 | 启用条件 |
+| --- | --- | --- |
+| USA `TOP3000 / TOP1000` | 同一财报质量或分析师预期信号对公司规模的依赖 | 两个股票池均有同字段覆盖，固定中性化、换手相关设置及表达式。 |
+| ASI `MINVOL1M / MINVOL10M` | 同一信号对流动性样本的依赖 | 记录国别覆盖。分别核对 JPN、Robust Sharpe、Robust Returns 和交易成本。 |
+| HKG `TOP800 / TOP500` | 同一信号在两个股票池的覆盖与集中度差异 | 先核持仓和行业分布，再挑有字段覆盖的 category。 |
+
+台湾是集中度的例子。MSCI Taiwan Index 在 2026-10-30 的台积电权重为 **54.95%**。这支持检验信号是否集中在单股或半导体行业。BRAIN 本轮返回的 D1 设置没有独立 TWN，研究台湾暴露时先核实可用股票池及覆盖。 [MSCI Taiwan Index](https://www.msci.com/indexes/index/915800/msci-taiwan-index)
+
+EUR/model25 的 FULL 对照 qM510o12 与 kq87JlbL 经 BRAIN 核对同表达式、同其余设置。同日 TOP1200 的 Sharpe 为 **0.57**，TOP2500 为 **2.68**。这个母版适合保留宽池基线。广州历史 KOR/TOP600 的 832 条 QUICK 则没有达到 Sharpe 1.25，现有方向优先级可下调，新 category 需各自验证。
+
+首选 Universe 试点候选为 ASI 的 MINVOL1M 与 MINVOL10M。BRAIN 两个池都返回同一字段 `short_term_regime2_60d_single_quantile_pred`，字段覆盖 95.73%，日期覆盖 62.60%。已有 MINVOL1M 的 FULL 母版可作基线。试点只改 Universe，分别核对原始 2Y、JPN、Robust Sharpe、Robust Returns 和成本检查。
+
+### 按检查项做专项精修
+
+以 FULL 原始检查项建分类。记录母版、Region、Universe、Dataset、检查名、实际值、平台门槛和其他检查状态。一个 Alpha 可同时进入多个失败统计。每轮只挑一个主失败项和一个变量，其余失败项保留，复测时核对原先已通过的检查是否退化。巡检 JSON 的 `full_hard_failures_by_universe` 按原始检查名计数。
+
+| 检查项 | 单变量排查方向 |
+| --- | --- |
+| `LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO` 或同项返回的 `LOW_ROBUST_UNIVERSE_SHARPE` | 核对稳健池和全池 Sharpe、保留比率及门槛。先排查信号集中在低流动性股票还是特定行业，再选一个平滑或流动性参数验证。 |
+| `LOW_ROBUST_UNIVERSE_RETURNS` | 核对稳健池收益缺口、全池收益及换手。优先选其他基础检查已通过的母版，试一个能改善收益保留的变量。 |
+| `LOW_ASI_JPN_SHARPE` 或其他国别检查 | 核对该市场字段覆盖、信号方向与分组表现。国别中性化和分组方式分别验证。 |
+| `LOW_SUB_UNIVERSE_SHARPE` | 在同一主 Universe 内核实信号是否依赖边缘股票。用子池证据决定是否单试权重、流动性或分组处理。 |
+| `LOW_2Y_SHARPE`、`IS_LADDER_SHARPE` | 各用原值。最近两年的失效和 Ladder 分段失效分别定位。 |
+| `LOW_SHARPE`、`LOW_FITNESS`、换手、集中权重、成本及可投资性 | 按实际失败名分别归因。先定位信号、持仓或交易成本的短板，再做小样本对照。 |
+| SC 或 PC | 按 Stage 4 核对有效相关性回执、数值和池内正交，结合 Margin 排序。 |
+| 待判定、结果未观测、平台故障 | 走只读对账，记录指纹及状态。策略失败统计和换向预算只计有检查证据的失败。 |
+
+ASI `MINVOL1M` 的 vRY0Wdva 是收益专项母版。BRAIN 返回的 Robust Returns 为 **4.32% / 4.75%**，Robust Sharpe 和 JPN 均通过。P0Plx9qE 同时失败于 Robust Returns、Robust Sharpe 和 JPN，保留三项失败记录。专项对照以各自的实测检查和当期门槛判定。
+
 ### Step 1 · 启动 Codex CLI 主控
 
 使用启动器调用 `codex exec`。默认只输出一行摘要，`--show-prompt` 可查看完整提示。正式启动时，启动器设置 Python 模块路径并保留独立的 CLI 日志。

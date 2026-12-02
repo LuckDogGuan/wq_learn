@@ -1,0 +1,122 @@
+{
+  "schema_version": "route6_template_rotation_state_v1",
+  "region": "EUR",
+  "universe": "TOP2500",
+  "delay": 1,
+  "updated_at": "2026-12-02T09:13:00+08:00",
+  "active_pack_id": "pack_e_tm_z126_champion_v1",
+  "rotation_order": [
+    "pack_a_core_50_50",
+    "pack_b_smooth_subuni_v1",
+    "pack_c_regime_delta_tail_v1",
+    "pack_d_vol_scale_vectneut_v1",
+    "pack_e_tm_z126_champion_v1",
+    "pack_f_d599_postneut_tm_ortho_v1"
+  ],
+  "rotation_rule": "每轮 3 小时巡检复盘当前模板包的有效完成数、Sh>=0.80 / Sh>=1.25 命中率、阻断检查分布与 FULL 转化率：1) 针对头部阻断项立即派发 S3-R6-OPT-* 单轴 FULL 精修；2) 每包累计满 >=100 条/模板或命中结构稳定暴露瓶颈时，自动轮动并迭代至下一模板包；3) 所有迭代结论同步写入 ROUTE6_RUN_LOG.md 与 docs/agents/OPTIMIZATION_LEDGER.json。",
+  "meta_trap_regex": "(_id$|_flag$|_excflag$|_anntime$|_currency$|_date$|_dt$|_dt_|_full_record$|_code$|_ticker$|_cusip$|_sedol$|_isin$|_status$|_type$|_cntry$|_country$|_sector$|_industry$|_subindustry$|_name$|^fnd.*_cnt$)",
+  "dead_datasets_eur_top2500": [
+    "ai_news_scores",
+    "analyst10",
+    "analyst11",
+    "analyst4",
+    "analyst_consensus",
+    "analyst_revision_horizons",
+    "dl_riskfree_returns",
+    "fundamental23",
+    "fundamental72",
+    "model264",
+    "model28",
+    "model31",
+    "model36",
+    "model50",
+    "news46",
+    "news84",
+    "news85",
+    "other460",
+    "pv30",
+    "pv37",
+    "sentiment21"
+  ],
+  "heavily_mined_high_pc_datasets": [
+    "model77",
+    "model25",
+    "model110"
+  ],
+  "proven_winning_blue_ocean_datasets": [
+    {
+      "dataset_id": "techindi_model (tm_15 × tm_16 · zqAgqzRd 路线⑥首条严格 Useful!)",
+      "flagship_alphas": [
+        "zqAgqzRd [Useful! SC 0.197 PC 0.686 ge070=0]: Sh=2.31, Fit=1.04, TO=26.6%, Mgn=4.04bp, Sub=1.31/1.20 PASS, Ladder=2.16/2.02 PASS, 官方 /check 全绿 0-FAIL!",
+        "d599NYkx [SC_PASS SC 0.191 PC 0.708 ge070=1]: Sh=2.29, Fit=1.07, Mgn=4.36bp, 官方 /check 全绿",
+        "np6mpb88 [SC_PASS SC 0.203 PC 0.709 ge070=2]: Sh=2.31, Fit=1.05, Mgn=4.16bp, 官方 /check 全绿",
+        "d59Y5wZv [SC_PASS SC 0.190 PC 0.722 ge070=2]: Sh=2.26, Fit=1.04, Mgn=4.22bp, 官方 /check 全绿",
+        "xAllJxQm [SC_PASS SC 0.187 PC 0.733 ge070=1]: Sh=2.41, Fit=1.00, Mgn=3.47bp, 单字段 0-FAIL"
+      ],
+      "action": "纽约 2026-12-02（13:00 CST）Pack-F 批量推广 zqAgqzRd 终极模板：先验单支 2Y>=1.58，再施 if_else(rank(adv20)>0.45, group_neutralize(tail(min(rank(A),rank(B)), 0.20, 0.80, 0.5), industry), 0) + COUNTRY d=2"
+    },
+    {
+      "dataset_id": "techindi_model (tm_18 / tm_15 zero-alpha family)",
+      "flagship_alphas": [
+        "KPVVroop (tm_18 single field! Sh=3.12, Fit=1.58, 2Y=1.78, SC=0.1938, PC=0.6604, ge070=0, only SubUni 1.08/1.62)",
+        "3qGGVx7e (tm_15 single field! Sh=2.36, Fit=1.16, 2Y=1.86, SC=0.2096, PC=0.7470, ge070=2, only SubUni 0.61/1.23)"
+      ],
+      "action": "Wave-6 S3-R6-OPT-12..16 FULL Sub-Universe killers + Pack-E tm_* expansion"
+    },
+    {
+      "dataset_id": "techindi_model (probability_fourth_quantile cluster - STALLED_DORMANT_AFTER_3_ROUNDS)",
+      "flagship_alphas": [
+        "wpNNaEN1 (0-FAIL official /check PASS, SC_PASS: SC 0.330 PC 0.712)",
+        "gJrrjk2O (0-FAIL SC_PASS: SC 0.334 PC 0.718, 4.79bp)",
+        "88GGl5WX (0-FAIL SC_PASS: SC 0.348 PC 0.730, 5.98bp)",
+        "YPllPOWo (0-FAIL SC_PASS: SC 0.340 PC 0.729)"
+      ],
+      "action": "Dormant after 3 rounds (PC plateaued at 0.712-0.730); pivoted firepower to KPVVroop (PC=0.6604 < 0.70!)"
+    }
+  ],
+  "packs": {
+    "pack_a_core_50_50": {"status": "COMPLETED_WAVE2", "samples_completed": 1344, "hits_ge_080": 79, "hits_ge_125": 53},
+    "pack_b_smooth_subuni_v1": {"status": "COMPLETED_WAVE3", "samples_completed": 1000, "hits_ge_080": 111, "hits_ge_125": 55},
+    "pack_c_regime_delta_tail_v1": {"status": "COMPLETED_WAVE4", "samples_completed": 760, "hits_ge_080": 40, "hits_ge_125": 3},
+    "pack_d_vol_scale_vectneut_v1": {
+      "status": "COMPLETED_WAVE5",
+      "samples_completed": 504,
+      "samples_per_template": 63,
+      "hits_ge_080": 34,
+      "hits_ge_125": 15,
+      "template_breakdown": {
+        "R6-PD-TOP-04-rev-cs-grank-z126": {"n": 63, "ge080": 17, "ge125": 8, "max_sh": 2.36},
+        "R6-PD-TOP-03-cs-grank-z126-pos": {"n": 63, "ge080": 4, "ge125": 4, "max_sh": 3.12},
+        "R6-PD-ADM-01-vneut22-ind-dec10-pos": {"n": 63, "ge080": 7, "ge125": 2, "max_sh": 1.90},
+        "R6-PD-ADM-02-rev-vneut22-ind-dec10": {"n": 63, "ge080": 2, "ge125": 1, "max_sh": 1.31},
+        "R6-PD-TOP-01-tvr12-ci-gz-pos": {"n": 63, "ge080": 4, "ge125": 0, "max_sh": 1.11},
+        "R6-PD-ADM-03-volscale-ind-m10-pos": {"n": 63, "ge080": 0, "ge125": 0, "max_sh": 0.77},
+        "R6-PD-ADM-04-rev-volscale-ind-m10": {"n": 63, "ge080": 0, "ge125": 0, "max_sh": 0.65}
+      },
+      "key_finding": "R6-PD-TOP-03/04 (group_rank(ts_zscore(ts_decay_linear(x,10), 126), country*subindustry)) 成为迄今最强单模板，在 techindi_model 零拥挤 tm_18/tm_15 字段上直接打出 KPVVroop (Sh=3.12, Fit=1.58, 2Y=1.78, SC=0.1938, PC=0.6604 零碰撞!) 与 3qGGVx7e (Sh=2.36, 2Y=1.86, SC=0.2096)！volscale (divide by ts_std_dev(returns,22)) 0/126 >=0.80 淘汰。"
+    },
+    "pack_e_tm_z126_champion_v1": {
+      "status": "COMPLETED_WAVE6",
+      "description": "基于 Pack-D 冠军模板迭代：聚焦 ts_zscore(ts_decay_linear(x,10), 126) + country*subindustry、ts_zscore(dec5, 66) + country*industry 等定向扫荡 techindi_model 全量低拥挤 tm_* 字段",
+      "samples_completed": 280,
+      "hits_ge_080": 54,
+      "hits_ge_125": 37,
+      "template_breakdown": {
+        "R6-PE-TOP-02-rev-ci-grank-z66-d5": {"n": 35, "ge080": 20, "ge125": 12, "max_sh": 2.90},
+        "R6-PE-ADM-02-rev-cs-grank-z126-d10": {"n": 35, "ge080": 17, "ge125": 10, "max_sh": 2.37},
+        "R6-PE-TOP-01-ci-grank-z66-d5-pos": {"n": 35, "ge080": 5, "ge125": 4, "max_sh": 3.58},
+        "R6-PE-ADM-01-cs-grank-z126-d10-pos": {"n": 35, "ge080": 4, "ge125": 4, "max_sh": 2.91},
+        "R6-PE-ADM-03-adv20-cs-z126-pos": {"n": 35, "ge080": 4, "ge125": 4, "max_sh": 2.70},
+        "R6-PE-TOP-03-adv20-sub-tsr126-pos": {"n": 35, "ge080": 4, "ge125": 3, "max_sh": 2.35},
+        "R6-PE-ADM-04-rev-adv20-cs-z126": {"n": 35, "ge080": 0, "ge125": 0, "max_sh": 0.77, "note": "BUG_FIXED_IN_PACK_F: reverse(group_rank) is [-1,0] vs else 0.5"},
+        "R6-PE-TOP-04-rev-adv20-sub-tsr126": {"n": 35, "ge080": 0, "ge125": 0, "max_sh": 0.75, "note": "BUG_FIXED_IN_PACK_F: reverse(group_rank) is [-1,0] vs else 0.5"}
+      },
+      "key_finding": "Pack-E 诞生 9qGGnXOV (Sh=3.58), E5mmdlMJ (Sh=2.91), d599GOWg (Sh=2.90, PC=0.6794 ge070=0), pwWWb91x (tm_8 Sh=2.79), P0PPLXnL (tm_19 Sh=2.63), YPll31wq (tm_1 Sh=2.36), e711jvwM (tm_17 Sh=2.25)，并直接孵化出 0-FAIL 单字段 xAllJxQm (SC 0.187 PC 0.733) 与全绿官方 /check 双支 d599NYkx (Sh=2.29, Fit=1.07, SC=0.1912, PC=0.7079 ge070=1)！"
+    },
+    "pack_f_d599_postneut_tm_ortho_v1": {
+      "status": "PLANNED_NY_2026_12_02",
+      "description": "纽约 2026-12-02（13:00 CST 换日）主力轮动模板包：1) 修复 reverse 置内 group_rank(reverse(...)) 保中性值 0.5；2) 批量推广 d599NYkx 后置行业中性零权重门控蓝图 if_else(rank(adv20)>0.45, group_neutralize(..., industry), 0) + COUNTRY d=2；3) 横向扫荡剩余 200+ 未触达低拥挤 tm_* 字段与新蓝海数据集，目标单日 >=4 条独立 Useful。",
+      "samples_completed": 0
+    }
+  }
+}

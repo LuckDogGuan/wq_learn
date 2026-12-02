@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-11-28T17:48:00+08:00",
+  "updated_at": "2026-12-02T08:09:30+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -270,11 +270,139 @@
     },
     {
       "case_id": "EFF-34",
-      "region_dataset": "[V][C] EUR/TOP2500/ai_equity_alpha (akRPAAox 100-OS SC=0.2109 & PC=0.6359 ge070=0) + 跨纽约日滚动窗口立即停止边界修复 & 4 槽 NORMAL 纯 MATRIX 满仓补给",
-      "controlled_change": "1) 对 EUR_AIEQ_VEC_FREE (272 QUICK) 头部免额种子 akRPAAox (group_zscore(ts_mean(ts_backfill(vec_avg(analyst_opinion_metric_8), 21), 22), subindustry), RAM d=0, tr=0.04, Sh=1.36, Fit=0.70, TO=2.66%, 21.84bp) 执行 100-OS SC 与远程 PC 直方图检验；2) 在 daemon_ra_runner.py 新增 should_stop_rolling_window() 检测 live_est_day != window_est_day 立即终止跨日 ALPHA0_EXEMPT_ONLY 窗口；3) 下线已跑完的 EUR_AIFACT_TRANSFER_NORM (432/432)、USA_AIEQ_ALPHA_NORM (440/440) 与早停的 USA_SNT23_MATRIX_FREE (0/64)，补入 6 个高覆盖纯 MATRIX NORMAL 活动与 KOR/model31 免额集。",
-      "verdict": "[有效] 1) akRPAAox 同时通过 100-OS SC=0.2109 (<0.65) 与严格远程 PC=0.6359 (ge070=0, ge080=0, PC_PASS_STRICT!)；2) 彻底根治 INEFF-40 换日窗口溢出并恢复 EUR:2, USA:2, ASI:1, KOR:1 四槽常规满载！",
-      "metric_delta": "1) EST 2026-11-27 官方日回测最终收官于 7,548 / 4,500 条 (167.7% 日目标，SQLite 4,504 NORMAL + 2,908 UNUSED_ALPHA0 = 7,412 条完成，0 次 429)；2) EUR akRPAAox: Sh=1.36, TO=2.66%, 21.84bp, 100-OS SC=0.2109, Remote PC=0.6359 (ge070=0)；3) ASI/analyst39 xAlmXAmn (Sh=1.32, 2Y=2.15, 37.12bp): 100-OS SC=-0.0685，但远程 PC=0.7762 (ge070=24, PC_ABANDON_CROWDED_OR_FAR)，拦截盲目升 FULL。",
-      "reusable_rule": "1) 滚动窗口回调必须每次核对 current_est_platform_date() != window_est_day，确保 13:00 CST 美东换日秒停 Phase-2 Alpha0 并切回新日 NORMAL_ONLY；2) 当主力地区 NORMAL 活动完结时，必须及时补入高覆盖纯 MATRIX NORMAL 活动防止并发槽空置。"
+      "region_dataset": "[V][C] EUR/TOP2500/ai_equity_alpha 低相关预检；ASI/MINVOL1M/analyst39 生产相关性排雷；广州纽约换日修复部署",
+      "controlled_change": "对免额 QUICK 种子 akRPAAox 与常规 QUICK 种子 xAlmXAmn 核对 BRAIN 明细和生产相关性直方图。Audit #30 在 daemon_ra_runner.py 增加窗口内换日判断，并为 EUR、USA、ASI、KOR 补 6 个 MATRIX NORMAL 活动。",
+      "verdict": "[有效] akRPAAox 的非空生产直方图确认 PC=0.6359、>=0.70 桶为 0，BRAIN SC=0.2104。其 QUICK 仍有 Sharpe、Fitness、子池和原始 2Y 四项 FAIL，未进入 Stage 4。守护进程 17:51:45 重启后恢复四地区常规调度，远端代码已含换日判断，真实跨日效果待验。",
+      "metric_delta": "BRAIN 与 SQLite 对齐 akRPAAox 的 Sharpe 1.36、Fitness 0.70、原始 2Y 0.92、换手 11.23%、Margin 5.93bp，更正此前 2.66% 和 21.84bp。历史 100-OS SC 0.2109 见 #30，本轮仅独立复核了平台 SC 与 PC；池内正交未评估，REGULAR_SUBMISSION 未返回。xAlmXAmn 的原始 2Y 2.15、Margin 37.12bp、换手 2.30%，BRAIN SC -0.0684、PC 0.7762（>=0.70 桶 24），Sharpe 1.32 和 Fitness 0.77 均失败。纽约 11-27 活动数 7,548 保留为 #30 报告值，广州 SQLite 完成 7,412。",
+      "reusable_rule": "相关性预检与 RA 硬门槛分别记录。换日修复在下一次实际跨纽约日后的首批正常任务验收，优先对比 submitted_at_utc、当前窗口阶段和额度头。"
+    },
+    {
+      "case_id": "EFF-35",
+      "region_dataset": "[V][C] USA/TOP3000/ai_equity_alpha，AIEQ V2 常规 D1 QUICK，三组同式中性化对照",
+      "controlled_change": "广州指纹定位、BRAIN 逐条对比。每组三个 Alpha 的表达式和除 neutralization 外的全量设置一致，平台创建日相同。比较 REVERSION_AND_MOMENTUM、SUBINDUSTRY、CROWDING。共 9 个 Alpha。",
+      "verdict": "[有效] 在本次三组同式对照中，RAM 切 SUBINDUSTRY 后，原始 2Y 全部上升且转正，换手全降，Margin 全升。",
+      "metric_delta": "1YGnlJJk→VkMYbOJA：2Y -0.36→0.17、换手 14.19%→11.23%、Margin 6.04→7.46bp。88Ga8x9a→KPVXjaY1：-0.55→0.12、9.18%→5.18%、8.25→14.62bp。LL8gLYxM→d59EAL7J：0.03→0.26、6.89%→4.21%、12.49→18.02bp。",
+      "reusable_rule": "只适用于本轮两个字段三种精确表达式。优先读取 LOW_2Y_SHARPE。总体 Sharpe/Fitness 并非三组同向，九条均未过 RA，PC/SC 待有合格候选再核。见 INEFF-42。"
+    },
+    {
+      "case_id": "EFF-36",
+      "region_dataset": "[V][C] USA/TOP3000/model31，exclusion_factor_score_change_1q，已装载会计候补 D1 QUICK NORMAL",
+      "controlled_change": "BRAIN 78GxE0JZ→N1Kn9OOL，同式且设置只把 neutralization 从 SUBINDUSTRY 切到 INDUSTRY，两个批次同日运行。",
+      "verdict": "[有效] 本表达式总体 Sharpe、Fitness 和 Margin 同时提高，换手略降。",
+      "metric_delta": "Sharpe 1.06→1.18，Fitness 0.47→0.59，Margin 12.56→16.16bp，换手 3.94%→3.88%；原始 2Y 1.47→1.28。",
+      "reusable_rule": "只适用于当前精确表达式和设置。总体指标提升伴随 2Y 走弱，两条均未过基础检查，见 INEFF-44。"
+    },
+    {
+      "case_id": "EFF-37",
+      "region_dataset": "[V][C] ASI/MINVOL1M/multifactor_return_pred，alt3_short_term_hedge_signal_20d_q1",
+      "controlled_change": "同表达式、同日、同 D1 QUICK NORMAL，qM5nZoXE→blxN2NkK 只将模拟中性化 SUBINDUSTRY 改为 COUNTRY；表达式内分组固定 subindustry，maxTrade 固定 ON。",
+      "verdict": "[有效] 本式切 COUNTRY 后，Sharpe、Fitness 和原始 2Y 同步提高。",
+      "metric_delta": "Sharpe 1.38→1.66，Fitness 0.73→0.83，LOW_2Y_SHARPE 0.68→1.10，换手 13.63%→14.18%，Margin 5.56→5.00bp。",
+      "reusable_rule": "仅对本轮这一式和坐标成立。原始 2Y、Fitness 仍未过硬检，且 Margin 降低，见 INEFF-45。",
+      "recheck": "2026-11-29 06:11 CST 复查 BRAIN 两条原始回执，公式与全量设置仅有模拟中性化差异，原始 2Y 0.68→1.10，案值一致。 证据 guangzhou_review_20261129_061134_2982403_BJT_platform_dsh.json。"
+    },
+    {
+      "case_id": "EFF-38",
+      "region_dataset": "[V][C] EUR/TOP2500/model77，mdl177_qvm_finstmtrank_qvaeur_alt，D1 NORMAL QUICK",
+      "controlled_change": "xAlwe16b 原 22 日窗；BRAIN 复核 8 条的全量设置相同，表达式只变 ts_mean 窗。",
+      "verdict": "[有效] 5/10/15 日窗同步提升 Sharpe、Fitness 和原始 2Y，均进入精修观察池。",
+      "metric_delta": "母版 1.22/0.75/2.32，5 日 1.44/0.96/2.43，10 日 1.35/0.87/2.42，15 日 1.28/0.80/2.39。5 日 Margin 55.82→44.47 bp，换手 1.68%→2.49%。",
+      "reusable_rule": "仅适用此母版与坐标。保留 0mGpqWeK、np6N9bZd、LL8GWxgv。5 日同参 FULL 已核（legWZRVA）。FULL 的 5→3 日（RR5mLk8n）使 Sharpe 1.44→1.51、Fitness 0.96→1.03、原始 2Y 2.43→2.45。3 日仍有 LOW_SHARPE 和 LOW_SUB_UNIVERSE_SHARPE FAIL。",
+      "evidence": "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z_platform_dsh.json"
+    },
+    {
+      "case_id": "EFF-39",
+      "region_dataset": "[V][C] EUR/TOP2500/model238，D1 FULL，R1-173bbd0c1768，PC26B-E5/E6",
+      "controlled_change": "xAlXxJwN → j2VNZqlQ，持仓风格契合度和地区机构偏好两字段固定，BRAIN 回读全量设置相同，仅将 rank(adv20) 门槛从 0.12 降至 0.08。",
+      "verdict": "[有效] 此对照的 Sharpe、Fitness、Margin 和子池 Sharpe 均提高，四项原有硬检 FAIL 仍在。",
+      "metric_delta": "Sharpe 1.32→1.38，Fitness 0.82→0.86，Margin 10.75→11.20 bp，LOW_SUB_UNIVERSE_SHARPE 0.28→0.29，IS_LADDER_SHARPE 1.41→1.44。",
+      "reusable_rule": "作为该字段组合的历史 FULL 对照。样本骨架全库 92 条，补样前仍需核 EUR/TOP2500 逐字段 WDS 档案与配对条件。",
+      "evidence": "data/exports/route1_eur_rotation_review_20261130_2020.json"
+    },
+    {
+      "case_id": "EFF-40",
+      "region_dataset": "[V][C] EUR/TOP2500/model77，D1 FULL，R1-b56f5f5ae212，mdl177_qvm_dvm_qvaeur_alt",
+      "controlled_change": "3qGrkk5P → xAl8Jl3J，BRAIN 回读原式与完整设置，仅模拟中性化 CROWDING → REVERSION_AND_MOMENTUM。",
+      "verdict": "[有效] 同式的 LOW_SHARPE 和 LOW_FITNESS 从 FAIL 转 PASS，子池和 IS Ladder 仍 FAIL。",
+      "metric_delta": "Sharpe 1.54→2.09，Fitness 0.96→1.14，Margin 7.75→5.94 bp，子池 Sharpe 0.45→0.63，IS Ladder 1.03→1.45。",
+      "reusable_rule": "只在这个字段、表达式和参数坐标保留该历史对照。需同时保留 Margin 下降和两项未过检查。",
+      "evidence": "data/exports/route1_eur_rotation_review_20261130_2320.json"
+    },
+    {
+      "case_id": "EFF-41",
+      "region_dataset": "[V][C] EUR/TOP2500/model25，D1 FULL，R1-802d996258ce，value_momentum_region_percentile 与 regional_momentum_percentile",
+      "controlled_change": "P0PWxQvM → d59XowoJ，BRAIN 回读原式与完整设置，仅模拟中性化 INDUSTRY → SUBINDUSTRY。",
+      "verdict": "[有效] LOW_SHARPE 和 LOW_FITNESS 从 FAIL 转 PASS，子池与原始 2Y 仍 FAIL。",
+      "metric_delta": "Sharpe 1.54→1.69，Fitness 0.99→1.12，Margin 19.64→20.40 bp，子池 Sharpe 0.63→0.67，原始 2Y 0.55→0.76。",
+      "reusable_rule": "保留该双字段结构在同设置的历史对照，原始 2Y 依然低于 1.58。",
+      "evidence": "data/exports/route1_eur_rotation_review_20261130_2320.json"
+    },
+    {
+      "case_id": "EFF-42",
+      "region_dataset": "EUR/TOP2500/model25 · R1-881728c66027",
+      "controlled_change": "同字段 value_momentum_region_percentile、D1 FULL，分组内固定完整设置，仅调低 rank(adv20) 的准入门槛。STATISTICAL 0.55→0.40，CROWDING 0.55→0.35。",
+      "verdict": "[V][C] 有效提升总体 Sharpe、Fitness 与 Margin，改后两条子池均 FAIL。",
+      "metric_delta": "gJrO75mQ→0mG3nGJ2：Sharpe 1.58→2.22，Fitness 0.83→1.38，Margin 5.52→7.82 bp，子池 0.92/0.82 PASS→1.02/1.15 FAIL。88G9kw2a→np6JGN2l：Sharpe 1.53→2.17，Fitness 1.01→1.63，Margin 10.67→14.20 bp，子池 0.99/0.80 PASS→1.07/1.13 FAIL。两条改后原始 LOW_2Y_SHARPE 未返回。",
+      "reusable_rule": "仅适用于本字段和两套已回读设置。放宽流动性门槛时同时复核子池实际值和随总体表现变化的限值。",
+      "evidence": "data/exports/route1_eur_rotation_review_20261201_0220.json"
+    },
+    {
+      "case_id": "EFF-43",
+      "region_dataset": "EUR/TOP2500/model238 · D1 FULL · R1-5d27f2a36755、R1-b3fc3e420327",
+      "controlled_change": "固定 global_screening_factor_alignment_rank_d1 及组内表达式与设置，仅将 REVERSION_AND_MOMENTUM 改为 COUNTRY。分别复核 country×industry 交叉分组和 industry 分组。",
+      "verdict": "[有效] 两组同向改善总体 Sharpe、Fitness、Margin，子池均仍 FAIL。",
+      "metric_delta": "vRYaLkwd→gJr71nvg：Sharpe 0.91→1.32，Fitness 0.39→0.82，Margin 5.50→13.68 bp，子池 −0.05→0.28。np6wgKxM→QPWmawe5：Sharpe 1.16→1.50，Fitness 0.64→1.09，Margin 10.03→21.10 bp，子池 0.21→0.41，Ladder 三年档 PASS→两年档 1.57/1.58 FAIL。原始 LOW_2Y_SHARPE 未单独返回。",
+      "reusable_rule": "在该字段的两个历史母版保留 COUNTRY 对照，按同档 Ladder 和子池分别量化后续改良。证据限于已回读设置，同坐标逐字段 WDS 仍待补。",
+      "evidence": "data/exports/route1_eur_rotation_review_20261201_0520.json"
+    },
+    {
+      "case_id": "EFF-44",
+      "region_dataset": "EUR/TOP2500/model25 · D1 FULL · R1-881728c66027、R1-b3fc3e420327",
+      "controlled_change": "固定 value_momentum_region_percentile 与组内完整设置，仅放宽 adv20 排名门槛。CROWDING 0.55→0.40，COUNTRY 0.50→0.35。",
+      "verdict": "[有效] 两组 Sharpe、Fitness、Margin 同升。CROWDING 改版 SC/PC 超限，COUNTRY 改版子池 FAIL。",
+      "metric_delta": "RR5Q02Gn→ZYX3klw3：Sharpe 1.57→2.19，Fitness 1.05→1.67，Margin 9.92→13.11 bp，SC/PC 0.7226→0.7824。qM51Lrwv→6XG8dVNJ：Sharpe 1.97→2.39，Fitness 1.69→2.19，Margin 18.82→22.41 bp，子池 1.19/1.02 PASS→1.22/1.24 FAIL；母版有两年 Ladder WARNING，改版是三年 Ladder PASS。四条均无独立 LOW_2Y_SHARPE。",
+      "reusable_rule": "仅适用于本字段及已回读的完整设置。放宽门槛后分别复核子池限值与数值 SC/PC，保留原始 Ladder 年档。",
+      "evidence": "data/exports/route1_eur_rotation_review_20261201_0820.json"
+    },
+    {
+      "case_id": "EFF-45",
+      "region_dataset": "[V][C] EUR/TOP2500/techindi_model · Route 6 Wave-3 Pack-B + Wave-4 S3-R6-OPT-01 (58GGZEwk)",
+      "controlled_change": "1) Pack-B 轮动模板 group_rank(ts_rank(ts_mean(ts_backfill(x, 21), 10), 126), subindustry) 挖出 gJraGm8J (Sh=2.38, Fit=1.15, SC=0.25)；2) 将 vRYAmG63 (blx6bxjm × 58GEwbMk, Sh=2.07, 2Y=1.55) 中的弱 2Y 分支 58GEwbMk 替换为 gJraGm8J 并配 COUNTRY d=2 + ts_decay_linear(3) 形成 58GGZEwk。",
+      "verdict": "[有效] 突破 EUR/TOP2500 低拥挤蓝海双支！Sh 2.07->2.96, Fit 1.04->1.40, 2Y 1.55->2.80, 官方 SC=0.3197 PASS, 官方 PC=0.6930 PASS (ge070=0, ge080=0)！",
+      "metric_delta": "9qGGzx9x (SUB d=0): Sh=3.04, Fit=1.33, 2Y=2.62, Sub=1.19/1.58; 58GGZEwk (COUNTRY d=2): Sh=2.96, Fit=1.40, 2Y=2.80, TO=33.6%, Mgn=4.5bp, Sub=1.23/1.54, SC=0.3197, PC=0.6930 (ge070=0)。已即时派发 S3-R6-OPT-05 (adv20/cap 中性 0.5 门控) 攻克最后一项 Sub-Universe。",
+      "reusable_rule": "techindi_model 1日分位概率字段宜用短衰减 (d=2..3) 配 126d ts_rank 互补字段做 min(rank,rank) 融合，并在 COUNTRY d=2 下同时实现高 2Y 与 PC<0.70 零碰撞。"
+    },
+    {
+      "case_id": "EFF-46",
+      "region_dataset": "[V][C] EUR/TOP2500/techindi_model · Route 6 S3-R6-OPT-06 (YPllPOWo) & S3-R6-OPT-08 (wpNNaEN1 · 官方 /check 0-FAIL!)",
+      "controlled_change": "1) 在 58GGZEwk (Sh=2.96, Sub=1.23/1.54 FAIL) 上单轴加入轻流动性门控 if_else(rank(adv20)>0.15, CORE, 0.5) 诞生 YPllPOWo；2) 在 YPllPOWo 上引入第 3 支 10 日周期互补字段 O06WV2A7 + 王哥 L6 tail(0.25, 0.75, 0.5) 诞生 wpNNaEN1。",
+      "verdict": "[有效] 连续诞生 2 条官方 RA 硬检 0-FAIL 且低自相关因子！wpNNaEN1 官方 /check 0-FAIL（触发高夏普豁免），PC 仅 0.7119 (ge070=3, ge080=0)，按严控 PC<0.70 规则暂打 SC_PASS 并已热投 OPT-11 压穿 0.70。",
+      "metric_delta": "58GGZEwk (Sub FAIL) -> YPllPOWo (Sh=2.11, Fit=1.00, Ladder=2.12, Sub=1.28/1.10 PASS, SC=0.3403, PC=0.7285, ge070=11, ge080=0, PATCH SC_PASS) -> wpNNaEN1 (Sh=2.24, Fit=1.06, Ladder=2.50, Sub=1.21/1.16 PASS, TO=25.2%, SC=0.3303, PC=0.7119, ge070=3, ge080=0, 官方 /check 0-FAIL!, PATCH SC_PASS)。",
+      "reusable_rule": "techindi_model 多周期（1日+10日）3支 min(rank,rank) + 王哥 L6 tail(0.25,0.75,0.5) + if_else(rank(adv20)>0.15, ..., 0.5) + COUNTRY d=2 为 EUR/TOP2500 高转化通关蓝图。"
+    },
+    {
+      "case_id": "EFF-47",
+      "region_dataset": "[V][C] EUR/TOP2500/techindi_model · Route 6 Wave-5 Pack-D 冠军模板发现 KPVVroop (Sh=3.12, PC=0.6604 零碰撞!) & 3qGGVx7e",
+      "controlled_change": "Pack-D 轮动模板 R6-PD-TOP-03/04 group_rank(ts_zscore(ts_decay_linear(ts_backfill(x, 21), 10), 126), group_cartesian_product(country, subindustry)) 扫荡 techindi_model 零拥挤 tm_* 字段。",
+      "verdict": "[有效] 发现单字段超级蓝海母版 KPVVroop (tm_18): Sh=3.12, Fit=1.58, 2Y=1.78, TO=24.5%, Mgn=5.16bp, 官方 SC=0.1938 PASS, 官方 PC=0.6604 PASS (ge070=0, ge080=0!)，仅余单项 LOW_SUB_UNIVERSE_SHARPE (1.08/1.62)；同模板另挖出 tm_15 正交母版 3qGGVx7e (Sh=2.36, Fit=1.16, 2Y=1.86, SC=0.2096)。",
+      "metric_delta": "Pack-D R6-PD-TOP-03/04 合计 126 条命中 21 条 >=0.80、12 条 >=1.25（遥遥领先 Pack-D 其余模板），已立即迭代为 Pack-E 并派发 OPT-12..16 (40 FULL) 攻克 KPVVroop / 3qGGVx7e 子池。",
+      "reusable_rule": "在 techindi_model tm_* 系列字段上，group_rank(ts_zscore(ts_decay_linear(x, 10), 126), country*subindustry) 是迄今最高效的 4 层极简模板，天然低 SC (~0.20) 且原生 PC<0.70 零碰撞。"
+    },
+    {
+      "case_id": "EFF-48",
+      "region_dataset": "[V][C] EUR/TOP2500/techindi_model · Route 6 Wave-6 Pack-E + S3-R6-OPT-19 (xAllJxQm) & S3-R6-OPT-20 (d599NYkx · 官方 /check 全绿 0-FAIL!)",
+      "controlled_change": "1) Pack-E 用 group_rank(ts_zscore(ts_decay_linear(x,5),66), country*industry) 挖出 9qGGnXOV (tm_15 Sh=3.58) 与 d599GOWg (tm_16 Sh=2.90, PC=0.6794 ge070=0)；2) OPT-19 在 9qGGnXOV 上施 if_else(rank(adv20)>0.48, expr, 0.5) (SUBINDUSTRY d=2 tr=0.06) 得单字段 0-FAIL xAllJxQm；3) OPT-20 将 tm_15(z126-d10) 与 tm_16(rev-z66-d5) 做 min(rank,rank) 融合并施加后置行业中性严格零权重门控 if_else(rank(adv20)>0.45, group_neutralize(min(...), industry), 0) (COUNTRY d=2 tr=0.06) 得 d599NYkx。",
+      "verdict": "[有效] 连续诞生 2 条实盘 0-FAIL 超低自相关因子！其中 d599NYkx 官方实时 /check 全绿 0-FAIL（REGULAR_SUBMISSION PASS, SC=0.1912 PASS, PC=0.7079 ge070=1 距严格 <0.70 仅差 0.0079），两者均已自动 PATCH SC_PASS，并立即派发 OPT-21/22 (16 FULL) 精准压穿 0.70 并横向复制至 6 对正交 tm_*！",
+      "metric_delta": "xAllJxQm: Sh=2.41, Fit=1.00, TO=30.32%, Mgn=3.47bp, Sub=1.29/1.25 PASS, Lad=2.04/1.90 PASS, SC=0.1873, PC=0.7333 (ge070=1, ge080=0) -> PATCH SC_PASS (SC 0.187 PC 0.733); d599NYkx: Sh=2.29, Fit=1.07, TO=25.04%, Mgn=4.36bp, Sub=1.21/1.19 PASS, Lad=2.06/2.02 PASS, SC=0.1912, PC=0.7079 (ge070=1, ge080=0, 官方 /check 全绿 PASS) -> PATCH SC_PASS (SC 0.191 PC 0.708)。",
+      "reusable_rule": "后置行业中性严格零权重门控 if_else(rank(adv20) > 0.45, group_neutralize(min(rank(A), rank(B)), industry), 0) + COUNTRY d=2 tr=0.06 是 EUR/TOP2500/D1 兼具 Sub-Universe、IS Ladder、超低 SC (~0.19) 与超低 PC (~0.70) 的黄金通关模板！"
+    },
+    {
+      "case_id": "EFF-49",
+      "region_dataset": "[V][C] EUR/TOP2500/techindi_model · Route 6 S3-R6-OPT-21 首条严格全绿 Useful 诞生 (zqAgqzRd · SC=0.197 PC=0.686 ge070=0!)",
+      "controlled_change": "固定 d599NYkx 全部字段、门控与 COUNTRY d=2 tr=0.06 设置，单轴在 min(rank(A), rank(B)) 外侧套王哥 L6 tail(..., lower=0.20, upper=0.80, newval=0.5) 生成 zqAgqzRd（对照 tail 0.25/0.75 -> np6mpb88、vector_neut ret22 -> d59Y5wZv）。",
+      "verdict": "[有效 · 路线⑥首条严格 Useful!] tail(0.20, 0.80, 0.5) 单轴同时拉升 Sharpe (+0.02)、Sub-Universe (+0.10)、IS Ladder (+0.10) 并将 PC 从 0.7079 (ge070=1) 一举压穿至 0.6864 (ge070=0, ge080=0)！官方 /check 100% 全绿 0-FAIL，已自动 PATCH Useful (SC 0.197 PC 0.686)！",
+      "metric_delta": "d599NYkx (Sh=2.29, Sub=1.21/1.19, Lad=2.06/2.02, SC=0.1912, PC=0.7079 ge070=1) -> zqAgqzRd (Sh=2.31, Fit=1.04, TO=26.60%, Mgn=4.04bp, Sub=1.31/1.20 PASS, Lad=2.16/2.02 PASS, SC=0.1974 PASS, PC=0.6864 PASS ge070=0, PATCH Useful)；同批 np6mpb88 (PC=0.7092) 与 d59Y5wZv (PC=0.7220) 均官方 /check 全绿，按严控 PC<0.70 规则 PATCH SC_PASS。",
+      "reusable_rule": "【路线⑥终极通关模板】if_else(rank(adv20) > 0.45, group_neutralize(tail(min(rank(A), rank(B)), lower=0.20, upper=0.80, newval=0.5), industry), 0) + COUNTRY d=2 tr=0.06！要求 A、B 两分支均已验过 2Y/Ladder>=1.58（反例见 OPT-22 盲融无 2Y 分支致 Ladder FAIL）。"
     }
   ],
   "ineffective_cases": [
@@ -595,7 +723,99 @@
       "controlled_change": "只读核对 sim_tasks 的 submitted_at_utc 与 completed_at_utc、实际额度头、守护日志及本地选队代码。",
       "verdict": "[无效] 13:00 换日后 ASI/KOR 仍新发 4 批、32 条 Alpha0 QUICK。另有 8 条换日前发出，换日后完成。13:12:29 起恢复 NORMAL，当前常规优先。",
       "metric_delta": "4 批新发时间为北京时间 13:00:22、13:01:48、13:04:14、13:07:20，最后一批 13:11:55 完成。15:18:21 的 HTTP 201 额度头余 4,520/5,000。",
-      "root_cause_and_ban": "本地代码仅在滚动窗口开始重判平台日，符合观测，远端部署版本和运行时窗口边界待核。沿现有常规队列继续，勿用按完成日计的 40 条推断 40 条均为换日后新发。已在 Audit #30 新增 should_stop_rolling_window(window_est_day, live_est_day, ...) 并在 test_daemon_ra_runner.py 固化单测，换日即停 Phase-2 窗口。"
+      "root_cause_and_ban": "旧逻辑在滚动窗口开始时重判平台日。Audit #30 增加窗口内换日检查，17:51:45 重启，远端源文件已核对到判断与调用点，本地换日单测 1 通过。实际边界验收等待下一次跨日。沿现有常规队列继续，以发出时间判断换日时的新增批次。",
+      "rollover_followup_2026_11_29": {
+        "scope": "[V][U] 空队列线上换日",
+        "evidence": "data/alphaforge_v4_runs/guangzhou_review_20261129_182014_8227321_BJT_ledger.json",
+        "finding": "INEFF-40 空队列换日已核实。18:23:13 广州 SQLite 确认纽约新日还没有新发批次或 /simulations 回执。活跃派发跨日、新日首个 NORMAL 和实时额度待验。"
+      },
+      "normal_resume_followup_2026_11_30": {
+        "evidence": "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z_platform_dsh.json",
+        "finding": "09:24:02 广州守护重启并启用 --normal-spec-dir；线上文件 SHA 与本地 spec 一致，09:24:19 发出 8 条 EUR/TOP2500/model77 D1 NORMAL QUICK，09:24:20 HTTP 201 余 4,992/5,000。09:27:16 批次 8/8 完成，0 在途，0 待对账，0 未观测，两档正向命中 8/3。首批 NORMAL 与当前纽约日额度已核，活跃运行跨日仍待验。"
+      }
+    },
+    {
+      "case_id": "INEFF-41",
+      "region_dataset": "[V][C] USA/TOP3000/ai_equity_alpha，business_model_volatility_metric，D1 QUICK NORMAL，RAM，2026-11-28",
+      "controlled_change": "同批 RA-v4-USA_AIEQ_ALPHA_V2_NORM-03-olatility_metric-REVERSION_AND_MOMENTUM。核对 1YGnlJJk 与 YPlWEQQA 的 BRAIN 表达式和全量 settings。唯一变量是外层 reverse。",
+      "verdict": "[无效] 外层翻转使最近 2Y 由负转正，但两边原始 2Y 均低于 1.58，翻转同时破坏总体 Sharpe、Fitness 和 Margin。本对照未晋级 FULL。",
+      "metric_delta": "Sharpe 1.37→-1.37，Fitness 0.75→-0.75，LOW_2Y_SHARPE -0.36→0.36，Margin 6.04→-6.04bp，换手同为 14.19%。",
+      "root_cause_and_ban": "该窗口内正负两向均缺持续性；维持现有 USA AIEQ V2 队列，看其他新字段的独立结果。"
+    },
+    {
+      "case_id": "INEFF-42",
+      "region_dataset": "[V] USA/TOP3000/ai_equity_alpha，AIEQ V2 D1 QUICK NORMAL",
+      "controlled_change": "三组同式对照仅变中性化，CROWDING Alpha 为 GrQ3RJa5、xAlPg3gb、akRAvbJx。同期按批次前缀单列 DUAL。",
+      "verdict": "[无效] 九条同式对照均未达 Sharpe 1.58、Fitness 1.00 与原始 2Y 1.58。CROWDING 三组均降低总体 Sharpe，2Y 最高 -0.20。48 条双支 0 条达 1.25。",
+      "metric_delta": "本窗 AIEQ V2 368 条中，55 条≥0.80、7 条≥1.25，七条 Fitness 0.65–0.78、原始 2Y -0.73–0.26。双支占 48 条，8 条≥0.80，最高 1.12。CROWDING 相对 RAM 总体 Sharpe 为 1.37→1.29 / 1.19→1.00 / 1.29→1.03。",
+      "root_cause_and_ban": "近期 2Y、总体 Sharpe、Fitness 同时不足，保留现有对照和指纹。该样本未显示继续切中性化即可晋级 FULL。"
+    },
+    {
+      "case_id": "INEFF-43",
+      "region_dataset": "[V] EUR/TOP2500/news85、USA/TOP3000/other596 常规初筛",
+      "controlled_change": "复用已排队的 D1 QUICK NORMAL 模板，沿用 48 条起查的早停口径。",
+      "verdict": "[无效] 广州守护确认两条方向均已自动早停。",
+      "metric_delta": "EUR news85 完成 72 条（含 8 条双支），0 条正向 Sharpe≥0.80、最高 0.55。USA other596 完成 64 条，0 条≥0.80、最高 0.37。",
+      "root_cause_and_ban": "当日快照无两方向排队或在途项。观察结果只覆盖本轮字段和模板配置。"
+    },
+    {
+      "case_id": "INEFF-44",
+      "region_dataset": "[V][C] USA/TOP3000/model31 会计候补单轴对照",
+      "controlled_change": "与 EFF-36 同一组，保留表达式内 group_rank(..., subindustry)，只切模拟中性化 SUBINDUSTRY→INDUSTRY。",
+      "verdict": "[无效] 本次切中性化未改善目标短板原始 2Y，两条都未达到 FULL 晋级条件。",
+      "metric_delta": "LOW_2Y_SHARPE 1.47→1.28，均低于 1.58；两条 LOW_SHARPE、LOW_FITNESS、LOW_2Y_SHARPE 均为 FAIL。",
+      "root_cause_and_ban": "该对照不支持用 INDUSTRY 解决 2Y 短板。沿现有候补快筛观察其余字段，保留本对照指纹。"
+    },
+    {
+      "case_id": "INEFF-45",
+      "region_dataset": "[V][C] ASI/MINVOL1M/multifactor_return_pred，EFF-37 同式单轴中性化",
+      "controlled_change": "固定公式与其余设置，SUBINDUSTRY→COUNTRY。",
+      "verdict": "[无效] 切 COUNTRY 后 Fitness 0.83 达观察池门槛 0.75，原始 2Y 1.10 未达 1.58，整组未进入观察池。平台 Fitness 硬检 1.00 仍未达到，Margin 降低。",
+      "metric_delta": "COUNTRY 的 LOW_SHARPE 过 1.58，LOW_FITNESS 0.83/1.00、LOW_2Y_SHARPE 1.10/1.58 仍为 FAIL。9 条候补 Sharpe≥1.25 的 ASI QUICK 中，两条原始 2Y≥1.58 的 Fitness 为 0.45/0.37。",
+      "root_cause_and_ban": "保留快筛结果。观察池口径同时核原始 2Y 与 Fitness，维持 FULL 和 Stage 4 门槛。",
+      "recheck": "2026-11-29 06:11 CST 复查 blxN2NkK，Fitness 0.83/1.00 和原始 2Y 1.10/1.58 仍 FAIL，维持归因。无新增独立对照。 证据 guangzhou_review_20261129_061134_2982403_BJT_platform_dsh.json。 18:20 本轮平台复核两条原式及全量设置，唯一差异为模拟中性化，原始 2Y 0.68→1.10，两条均 QUICK。证据 guangzhou_review_20261129_182014_8227321_BJT_platform_dsh.json。"
+    },
+    {
+      "case_id": "INEFF-46",
+      "region_dataset": "[V][C] EUR/TOP2500/model77，mdl177_qvm_finstmtrank_qvaeur_alt，D1 NORMAL QUICK",
+      "controlled_change": "xAlwe16b 原 22 日窗；BRAIN 复核 8 条的全量设置相同，表达式只变 ts_mean 窗。",
+      "verdict": "[无效] 33/44/55/66/88 日长窗均降低 Sharpe、Fitness 和原始 2Y。五条均未进入精修观察池。",
+      "metric_delta": "相对母版 1.22/0.75/2.32，五条 Sharpe 1.06–1.14、Fitness 0.60–0.68、原始 2Y 2.14–2.22；Margin 56.83–62.63 bp。",
+      "root_cause_and_ban": "同母版较长窗口继续降换手并提高单位换手收益。观察池要求的 Sharpe 和 Fitness 均未达到，保留样本和指纹。",
+      "evidence": "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z_platform_dsh.json"
+    },
+    {
+      "case_id": "INEFF-47",
+      "region_dataset": "[V][C] EUR/TOP2500/model238，D1 FULL，R1-eb0788fbf0a9，S388G-TOP-04",
+      "controlled_change": "78GbxbA1 → RR5QNdmo，固定表达式、字段和其他设置，仅提升模拟 decay 2→4。",
+      "verdict": "[无效] 两项硬检短板 Fitness 和子池 Sharpe 均下滑，Margin 单独提高。",
+      "metric_delta": "Sharpe 1.73→1.66，Fitness 0.99→0.93，原始 2Y 2.21→2.16，LOW_SUB_UNIVERSE_SHARPE 0.38→0.36，Margin 6.92→7.31 bp。",
+      "root_cause_and_ban": "用 decay=2 保留此式的历史对照。decay=6 的 legO78oA 同时修改 truncation 0.06→0.08，不能纳入 decay 单轴结论。",
+      "evidence": "data/exports/route1_eur_rotation_review_20261130_2020.json"
+    },
+    {
+      "case_id": "INEFF-48",
+      "region_dataset": "[V][C] EUR/TOP2500/model238 (S3-R6-OPT-02/03) & Pack-B adv20>0.40 一阶段硬切 & fundamental72 *_dt 日期陷阱",
+      "controlled_change": "1) 在 model238 qM5Lqgej (Sh=1.67, Sub=0.41/0.87) 上单轴施加 if_else(rank(adv20)>0.35..0.45, expr, 0)；2) 在 Pack-B 1,000 条探索中对比 adv20>0.40 硬切模板 vs ts_rank(126)/winsorize 模板；3) 核查 fundamental72 的 5 条 Sh=2.35-2.53 异常高夏普。",
+      "verdict": "[无效] 1) model238 属中小盘信号，adv20>0.35..0.45 硬切将 Sharpe 砸至 0.31-1.06 且 Sub-Uni 仍仅 0.33-0.40；且 COUNTRY 中性化 PC=0.8758 (ge070=1,901)；2) Pack-B 一阶段 adv20>0.40 硬切 250 条仅 0 条 >=1.25；3) fundamental72 的 *_announcement_dt / *_period_end_dt_full_record 属日期元数据陷阱（2Y=0.0, 集中度 0.5）。",
+      "metric_delta": "qM5Lqgej (1.67) -> ADV35 (1.06) / ADV45 (0.84) / ADV40-CI (0.78)；vRYAm7l3 (COUNTRY) PC=0.8758 ge070=1,901 vs rK07WalJ (RAM) PC=0.7489 ge070=1。",
+      "reusable_rule": "Stage-1/2 广筛模板不加 adv20>0.40 硬切（仅在 Stage-3 修 Sub-Uni 时配正确中性值 0.5）；字段准入正则永久屏蔽 _dt($|_) 与 _full_record$；停止 model238 单字段 adv20 调参。"
+    },
+    {
+      "case_id": "INEFF-49",
+      "region_dataset": "[V][C] EUR/TOP2500 · Pack-D volscale 模板淘汰 & wpNNaEN1 簇满 3 轮 PC 停滞休眠",
+      "controlled_change": "1) Pack-D 中用 divide(ts_mean(x,10), ts_std_dev(returns,22)) 波动率缩放广筛 126 条；2) 在 wpNNaEN1 (PC=0.7119) 上做第 3 轮降 PC（d=3 tr=0.06 -> gJrrjk2O; tvr18 -> 88GGl5WX）。",
+      "verdict": "[无效/止损] 1) volscale 126 条 0 条 >=0.80，从 Pack-E 淘汰；2) wpNNaEN1 簇虽再产 2 条 0-FAIL SC_PASS（gJrrjk2O SC 0.334 PC 0.718, 88GGl5WX SC 0.348 PC 0.730, Mgn 5.98bp），但 PC 均卡在 0.712-0.730 未压穿 0.70，按 3 轮无果止损纪律标 STALLED_DORMANT_AFTER_3_ROUNDS 休眠。",
+      "metric_delta": "wpNNaEN1 (PC 0.712) -> gJrrjk2O (PC 0.718, 4.79bp) / 88GGl5WX (PC 0.730, 5.98bp)，均已 PATCH SC_PASS；volscale max Sh=0.77。",
+      "reusable_rule": "降 PC 满 3 轮仍未破 0.70 坚决止损休眠，将算力转向原生 PC=0.6604 零碰撞新母版 KPVVroop。"
+    },
+    {
+      "case_id": "INEFF-50",
+      "region_dataset": "[V][C] EUR/TOP2500/techindi_model · Pack-E rev-adv20 中性值错位 Bug (0/70 命中) & PPA-First 假通过拦截",
+      "controlled_change": "1) Pack-E 中 R6-PE-ADM-04/TOP-04 对值域 [-1, 0] 的 reverse(group_rank(...)) 套 if_else(rank(adv20)>0.20, reverse(group_rank(...)), 0.5)；2) 对 OPT-19 中 detail checks 显示 fails=[] 但 IS_LADDER 为 WARNING 的 O066lpkJ / gJrrnZJK / N1KKYV17 执行实时 /check 复验。",
+      "verdict": "[无效/Bug定位] 1) reverse(group_rank) 值域 [-1,0] 中心为 -0.5，else=0.5 将剔除小盘变成极值最大多头，导致 70 条 0 命中（maxSh=0.77）；2) O066lpkJ (1.41/1.58) 与 gJrrnZJK (1.51/1.58) 实时 /check 均为 IS_LADDER_SHARPE FAIL，属 PPA-First 掩盖假象。",
+      "metric_delta": "R6-PE-ADM-04 (0/35, maxSh=0.77) vs 同字段正向 R6-PE-ADM-03 (4/35 >=1.25, maxSh=2.70)；O066lpkJ/gJrrnZJK 被拦截未误打标。",
+      "reusable_rule": "反向分支做 if_else(..., 0.5) 门控时，必须把 reverse 放在 group_rank 内部（group_rank(reverse(x), grp)）确保输出恒在 [0,1] 中心 0.5，或统一采用后置 group_neutralize(..., industry) 配 else=0！"
     }
   ]
 }

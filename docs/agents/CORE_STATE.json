@@ -1,18 +1,47 @@
 {
   "schema_version": "wq_d1_compact_core_state_v1",
-  "active_track_name": "锻造闭环路径 (AlphaForge v4.0)",
+  "active_track_name": "日配额产出路线 (Route 6 · EUR/TOP2500/D1)",
   "track_registry": {
     "baseline_v1": "基础优化路径 (Baseline v1.0 · 冻结于 d1_ra_baseline_v1_frozen.json)",
     "current_main_v2": "多域星阵路径 (Multi-Region Matrix v2.0 · 严控种子 × EUR/USA/ASI/KOR 默认地区 × 3模板族 × >=4200切Alphas=0)",
     "asi_isolated": "亚太孤岛实验线 (ASI Isolated Track · docs/asi_d0_d1_isolated/ 完全隔离)",
     "alphaforge_agy_dsh_v4": "锻造闭环路径 (AlphaForge v4.0 · Codex CLI 主控 + DSH 子代理 + 历史经验复用 · docs/alphaforge_v4/)",
-    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · type=SUPER 回测 · SA 400/天 · data/sa_own_ledger.db · docs/sa_own_35/)"
+    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · type=SUPER 回测 · SA 400/天 · data/sa_own_ledger.db · docs/sa_own_35/)",
+    "route6_yield_v1": "日配额产出路线 (Route 6 · EUR/TOP2500/D1)"
   },
-  "updated_at": "2026-11-28T17:57:49+08:00",
-  "alphaforge_next_direction": "ASI/MINVOL1M 新低相关种子。先看现有 analyst39/analyst_consensus 常规队列，出现正向 Sharpe≥1.25 的新指纹后才做表达式与设置同参、仅 QUICK→FULL 的对照；看原始 2Y≥1.58、Fitness≥1.00、JPN 和 Robust。Jj3XEbgl 仅作低 PC／近 2Y 参考，r37 未观测指纹不重发。同时已修复 INEFF-40 跨纽约日滚动窗口立即停止边界，并为 EUR:2、USA:2、ASI:1、KOR:1 补入 6 个高覆盖纯 MATRIX NORMAL 活动（EUR/model50、EUR/news85、USA/ai_equity_alpha V2、USA/other596、ASI/sentiment23、KOR/model109）及 Phase-2 免额 KOR/model31，全速冲刺 EST 2026-11-28 4,500 NORMAL 目标。",
+  "updated_at": "2026-12-01T13:35:49+08:00",
+  "alphaforge_next_direction": "路线①锁定 EUR。model238/TOP2500 的 44 个 MATRIX 达覆盖门槛，待逐字段 WDS。news46/TOP1200 待匹配良好池，news17/TOP1200 的情绪 VECTOR 待核向量语义与匹配对照。两池断点保留，未派发。",
+  "sa_next_direction": "路线⑤已暂停发单和巡检。此前 12 腿 QPWGWRZ5 原始 SC 0.5241/PC 0.6961，官方 /check 为 SC ERROR、PC PENDING。11 腿 2rGpXxkx 原始 SC 0.5246、PC 待回。恢复时以路线⑤独立日志和平台状态为准。",
   "mainline_policy": "主线=点塔(Pyramid)：某 category 已有>5个可点(可交付)因子即转其他 categories；docs/agents/TODO_20261127.md 为顺手/空闲项，核心是验证模板与操作符(T17，额度500-1000 FULL，PC仅记录不设门槛)。",
   "tracks_and_logs_guide": "docs/TRACKS_AND_LOGS_GUIDE.md",
-  "context_compaction_rule": "启动或 /compact 后应用 AGENTS.md，先读 forge handoff 摘要，再按案例编号核对必要证据。完整状态、历史台账、运行日志与对话继续留存。",
+  "context_compaction_rule": "启动或 /compact 后应用 AGENTS.md，按 goal/START_HERE.md 和默认路线接续。显式接续路线④时先读 forge handoff，按案例编号核对必要证据。",
+  "route6_resume": {
+    "region": "EUR",
+    "universe": "TOP2500",
+    "delay": 1,
+    "run_log": "docs/整理与研究/records/experiments/ROUTE6_RUN_LOG.md",
+    "remote_release_dir": "/root/worldquont/data/route6_20261201",
+    "last_batch": "S3-R6-TOP2500-model77-669f28a7a275aeb7"
+  },
+  "route1_resume": {
+    "region": "EUR",
+    "universe": "TOP2500",
+    "batch_prefix": "RA-R1-20261130-EUR-",
+    "user_service": "worldquant-route1-resume.service",
+    "started_at": "2026-11-30T14:23:41+08:00",
+    "runtime_limit_hours": 4,
+    "slots": 4,
+    "template_review": "docs/整理与研究/records/rules/ROUTE1_EUR_TEMPLATE_REVIEW_20261130.md",
+    "status": "COMPLETED_WITH_UNOBSERVED",
+    "quick_completed": 1800,
+    "results_unobserved": 120,
+    "rotation_state": "data/exports/route1_template_rotation_state_20261130_1730.json",
+    "rotation_latest_review": "data/exports/route1_eur_rotation_review_20261201_0820.json",
+    "allowed_regions": ["EUR"],
+    "region_change_requires_explicit_user_instruction": true,
+    "superseded_batch": "RA-R1-ROTATION-20261130-USA-001-AI-EQUITY-ALPHA-BUZZ",
+    "next_batch": null
+  },
   "immutable_red_lines": {
     "delay": 1,
     "glb_requires_explicit_user_request": true,
@@ -131,7 +160,7 @@
       ],
       "current_seed_campaigns": [
         "[V] EUR_ANL10_SMARTEST_NORM (1/64, max=0.83) 与 EUR_INST6_OWNERSHIP_NORM (1/80, max=0.80) 已触发自动早停并下线（INEFF-26）。",
-        "[V][U] EUR_M77_PMM_FREE (316/316 QUICK) 已收口下线（INEFF-34）；新换入的 EUR_AIEQ_VEC_FREE (272 QUICK -> 7 S1, 1 S2) 首波产出 akRPAAox (analyst_opinion_metric_8 m22, RAM d=0, Sh=1.36, Fit=0.70, 2Y=0.92, TO=2.66%, 21.84bp)，实测 100-OS SC=0.2109 (<0.65 PASS) 且远程 PC=0.6359 (ge070=0, ge080=0, PC_PASS_STRICT!)（EFF-34）！同时因 EUR_AIFACT_TRANSFER_NORM (432/432 QUICK, 19 S1, 2 S2) 已全部跑完导致 EUR:2 常规槽空置，已下线完结的 EUR_AIFACT_TRANSFER_NORM 并热部署 EUR_M50_COUNTRY_NORM (model50 8 个 cov=1.000 dCov=1.000 aCnt=0..3 纯 MATRIX 字段) 与 EUR_NEWS85_PYRAMID_NORM (news85 8 个 cov=0.839 dCov=1.000 MATRIX 字段，直攻 0-OS EUR/D1/news 1.4x 空白塔)！"
+        "[V][U] EUR_M77_PMM_FREE (316/316 QUICK) 已收口下线（INEFF-34）；新换入的 EUR_AIEQ_VEC_FREE (272 QUICK -> 7 S1, 1 S2) 首波产出 akRPAAox (analyst_opinion_metric_8 m22, RAM d=0, Sh=1.36, Fit=0.70, 2Y=0.92, TO=11.23%, 5.93bp)，历史 100-OS SC 报告为 0.2109，BRAIN 复核 SC=0.2104、PC=0.6359（ge070=0），4 项 RA FAIL（EFF-34）。同时因 EUR_AIFACT_TRANSFER_NORM (432/432 QUICK, 19 S1, 2 S2) 已全部跑完导致 EUR:2 常规槽空置，已下线完结的 EUR_AIFACT_TRANSFER_NORM 并热部署 EUR_M50_COUNTRY_NORM (model50 8 个 cov=1.000 dCov=1.000 aCnt=0..3 纯 MATRIX 字段) 与 EUR_NEWS85_PYRAMID_NORM (news85 8 个 cov=0.839 dCov=1.000 MATRIX 字段，直攻 0-OS EUR/D1/news 1.4x 空白塔)！"
       ]
     },
     {
@@ -168,9 +197,10 @@
     "est_2026_11_27_official_sims_final": 7548,
     "est_2026_11_27_sqlite_normal_final": 4504,
     "est_2026_11_27_sqlite_alpha0_final": 2908,
-    "today_est_2026_11_28_sqlite_completed": 816,
-    "today_normal_completed_est": 776,
-    "today_alpha0_completed_est": 40,
+    "est_2026_11_28_sqlite_completed_final": 2456,
+    "today_est_2026_11_29_sqlite_completed": 0,
+    "today_normal_completed_est": 0,
+    "today_alpha0_completed_est": 0,
     "phase2_alpha0_active": false,
     "alpha0_auto_switch_threshold": 4500,
     "concurrency_limits": {
@@ -193,136 +223,479 @@
     }
   },
   "codex_latest_inspection": {
-    "observed_at": "2026-11-28T17:57:49+08:00",
-    "platform_date": "2026-11-28",
-    "platform_activity_simulations": 888,
-    "platform_activity_note": "[V] BRAIN GET /users/self/activities/simulations 返回纽约平台日 2026-11-28 的活动数 888。接口未提供实时剩余额度。",
-    "guangzhou_ledger": {
-      "observed_at": "2026-11-28T15:18:21+08:00",
-      "access": "现有 BatchMode SSH，SQLite mode=ro 与 query_only。广州 MCP 的 Python 调用 APPROVAL_DENIED，sqlite3 不存在（exit 127）。",
-      "previous_platform_date": "2026-11-27",
-      "previous_completed": 7412,
-      "previous_normal_completed": 4504,
-      "previous_alpha0_completed": 2908,
-      "completed": 512,
-      "normal_full": 16,
-      "normal_quick": 456,
-      "alpha0_quick": 40,
-      "queued": 112,
-      "submitted": 8,
+    "observed_at": "2026-11-30T09:27:49.209657+08:00",
+    "platform_date": "2026-11-29",
+    "review_type": "full",
+    "snapshot_file": "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z_post_restart.json",
+    "supplemental_evidence": [
+      "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z.json",
+      "data/alphaforge_v4_runs/S3-20261130-EUR-M77-FINSTMT-MEAN-SHORT-LOW-SHARPE.json",
+      "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z_ledger.json",
+      "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z_platform_dsh.json",
+      "data/alphaforge_v4_runs/guangzhou_review_20261130_001419_7059890_BJT_t05_recent_index.json",
+      "data/alphaforge_v4_runs/RA-v4-EUR_M77_FINSTMT_MEAN_NORM-20261129_spec.json"
+    ],
+    "current_window": {
+      "start_bjt": "2026-11-30T06:27:49.209657+08:00",
+      "previous_start_bjt": "2026-11-30T03:27:49.209657+08:00",
+      "end_bjt": "2026-11-30T09:27:49.209657+08:00",
+      "completed_quick_normal": 8,
+      "completed_full": 0,
+      "completed_alpha0": 0,
+      "unique_fingerprints": 8,
+      "new_unobserved": 0,
+      "verified_ra_hard_pass_per_100_full": null,
+      "completed_since_previous_inspection": 8
+    },
+    "daily_totals": {
+      "completed": 8,
+      "normal_quick": 8,
+      "normal_full": 0,
+      "alpha0_quick": 0,
+      "alpha0_full": 0,
+      "queued": 0,
+      "submitted": 0,
       "pending_reconcile": 0,
-      "results_unobserved": 48,
+      "results_unobserved": 0,
       "dedup_skipped": 10,
-      "unobserved_note": "48 个唯一指纹均已对账一次（ASI r16 的 8 条 FULL，ASI/USA 的 40 条 QUICK）。历史 r35/r37 ASI 各 8 个唯一指纹也均已对账一次。旧日 SUBMITTED 记录单列，不当作当前实际在途。"
+      "old_day_queued": 128,
+      "old_day_submitted": 119,
+      "old_day_pending_reconcile": 0,
+      "oldest_prior_day_submission_utc": "2026-11-25T10:18:03.204141+00:00"
+    },
+    "regional_summary": {
+      "EUR": {
+        "normal_full_quick": [
+          0,
+          8
+        ],
+        "alpha0_full_quick": [
+          0,
+          0
+        ],
+        "unobserved": 0,
+        "prior_queued_submitted": [
+          104,
+          55
+        ],
+        "window_quick_full": [
+          8,
+          0
+        ],
+        "previous_quick_full": [
+          0,
+          0
+        ],
+        "rates": [
+          2.67,
+          0.0
+        ],
+        "hits_080_125": [
+          8,
+          3
+        ],
+        "queued_submitted_pending": [
+          0,
+          0,
+          0
+        ],
+        "previous_hits_080_125": [
+          0,
+          0
+        ],
+        "oldest_prior_day_submission_bjt": "2026-11-25T18:18:03.204141+08:00",
+        "dedup_skipped": 8
+      },
+      "USA": {
+        "normal_full_quick": [
+          0,
+          0
+        ],
+        "alpha0_full_quick": [
+          0,
+          0
+        ],
+        "unobserved": 0,
+        "prior_queued_submitted": [
+          24,
+          16
+        ],
+        "window_quick_full": [
+          0,
+          0
+        ],
+        "previous_quick_full": [
+          0,
+          0
+        ],
+        "rates": [
+          0.0,
+          0.0
+        ],
+        "hits_080_125": [
+          0,
+          0
+        ],
+        "queued_submitted_pending": [
+          0,
+          0,
+          0
+        ],
+        "previous_hits_080_125": [
+          0,
+          0
+        ],
+        "oldest_prior_day_submission_bjt": "2026-11-28T00:25:22.579951+08:00",
+        "dedup_skipped": 2
+      },
+      "ASI": {
+        "normal_full_quick": [
+          0,
+          0
+        ],
+        "alpha0_full_quick": [
+          0,
+          0
+        ],
+        "unobserved": 0,
+        "prior_queued_submitted": [
+          0,
+          16
+        ],
+        "window_quick_full": [
+          0,
+          0
+        ],
+        "previous_quick_full": [
+          0,
+          0
+        ],
+        "rates": [
+          0.0,
+          0.0
+        ],
+        "hits_080_125": [
+          0,
+          0
+        ],
+        "queued_submitted_pending": [
+          0,
+          0,
+          0
+        ],
+        "previous_hits_080_125": [
+          0,
+          0
+        ],
+        "oldest_prior_day_submission_bjt": "2026-11-27T04:54:03.051506+08:00",
+        "dedup_skipped": 0
+      },
+      "KOR": {
+        "normal_full_quick": [
+          0,
+          0
+        ],
+        "alpha0_full_quick": [
+          0,
+          0
+        ],
+        "unobserved": 0,
+        "prior_queued_submitted": [
+          0,
+          32
+        ],
+        "window_quick_full": [
+          0,
+          0
+        ],
+        "previous_quick_full": [
+          0,
+          0
+        ],
+        "rates": [
+          0.0,
+          0.0
+        ],
+        "hits_080_125": [
+          0,
+          0
+        ],
+        "queued_submitted_pending": [
+          0,
+          0,
+          0
+        ],
+        "previous_hits_080_125": [
+          0,
+          0
+        ],
+        "oldest_prior_day_submission_bjt": "2026-11-25T20:20:12.466163+08:00",
+        "dedup_skipped": 0
+      }
     },
     "latest_simulation_quota": {
-      "observed_at": "2026-11-28T15:18:21+08:00",
+      "observed_at_utc": "2026-11-30T01:24:20.361668+00:00",
       "http_status": 201,
-      "limit": 5000,
-      "remaining": 4520,
-      "reset_seconds": 78100
+      "limit_val": 5000,
+      "remaining_val": 4992,
+      "reset_val": 12940.0,
+      "http_429_today": 0,
+      "previous_platform_day_last_response": {
+        "observed_at_utc": "2026-11-28T17:19:20.666785+00:00",
+        "http_status": 201,
+        "limit_val": 5000,
+        "remaining_val": 2810,
+        "reset_val": 42040.0
+      },
+      "freshness": "09:24:20 第二次快照已核 BRAIN POST /simulations 的额度头，当前纽约日 11-29。"
     },
-    "active_service": "[V] 17:51:45 重启，active/running，MemoryMax=512 MiB，四个全局槽，按 EUR/USA/ASI/KOR 调度。日志估计从 824 增至 880，重启后 USA、EUR、ASI 有完成回执。旧队列后段主要由 ASI 单槽推进。线上目标与切换阈值仍为 4500，仓库策略为 4200。持续吞吐待观测。",
-    "rollover_note": "13:00 后 ASI/KOR 续发 4 批 Alpha0 QUICK 共 32 条；其余 8 条换日前已发。第一条 NORMAL 提交在 13:12:29。见 INEFF-40。本地窗口逻辑符合观测，远端实际边界仍待核。",
+    "platform_alpha_creation_snapshot": {
+      "is": 0,
+      "os": 0,
+      "matched_ledger_ids": 0,
+      "ledger_only_ids_confirmed": 0,
+      "confirmed_useful_new_window_alpha_ids": 0,
+      "historical_alpha_tag_changes": null
+    },
+    "active_service": {
+      "active_since": "2026-11-30T09:24:02+08:00",
+      "memory_max_mib": 512,
+      "slots": 4,
+      "caps": {
+        "EUR": 2,
+        "USA": 2,
+        "ASI": 1,
+        "KOR": 1
+      },
+      "region_policy": "SINGLE_REGION",
+      "normal_switch": 4500,
+      "normal_completed": 8,
+      "normal_supply_shortfall_to_configured_switch": 4492,
+      "runnable_normal_at_snapshot": 0,
+      "queue_exhaustion": "09:29:10 复查时，守护最后一行显示各地区常规队列扫描完毕，NORMAL 8/4,500 后休眠 300 秒。",
+      "unit": "worldquant-v2-deu-ra.service",
+      "pid": 3141401,
+      "last_log_write_bjt": "2026-11-30T09:27:29.572698+08:00",
+      "config_document_switch": 4200,
+      "as_of_bjt": "2026-11-30T09:29:10+08:00",
+      "external_normal_spec_loader_online": true,
+      "external_normal_spec_loader_local_validated": true
+    },
+    "reserves": {
+      "USA": {
+        "campaign": "USA_M31_ACCOUNTING_RESERVE_NORM",
+        "dataset": "model31",
+        "batches": 32,
+        "completed": 248,
+        "unobserved": 8,
+        "hits_080_125": [
+          31,
+          2
+        ],
+        "finished_bjt": "2026-11-29T00:47:13+08:00",
+        "early_stop": false
+      },
+      "ASI": {
+        "campaign": "ASI_MF_ALT_RESERVE_NORM",
+        "dataset": "multifactor_return_pred",
+        "batches": 32,
+        "completed": 256,
+        "unobserved": 0,
+        "hits_080_125": [
+          28,
+          9
+        ],
+        "finished_bjt": "2026-11-29T01:21:32+08:00",
+        "early_stop": false
+      }
+    },
+    "offline_comparison": {
+      "since_platform_day": "2026-11-23",
+      "through_platform_day": "2026-11-29",
+      "raw_low_2y_floor": 1.58,
+      "fitness_floor": 0.75,
+      "sharpe_125_to_110": {
+        "EUR": [
+          46,
+          47
+        ],
+        "USA": [
+          8,
+          10
+        ],
+        "ASI": [
+          101,
+          101
+        ],
+        "KOR": [
+          0,
+          1
+        ]
+      },
+      "added_ids": [
+        "xAlwe16b",
+        "leg76Oxn",
+        "QPWqKVO5",
+        "MPgKokKz"
+      ],
+      "matched_full": 0,
+      "matched_full_hard_pass": 0
+    },
     "closed_wave": [
       {
-        "campaign": "S3-r34-ASI-ANLCONS-E71-FULL-cty_d0_t04",
-        "mode": "D1 FULL NORMAL",
-        "planned": 8,
+        "campaign": "EUR_M77_FINSTMT_MEAN_NORM",
+        "stage": "QUICK",
         "completed": 8,
-        "unique_fingerprints": 8,
-        "results_unobserved": 0,
-        "hard_fail": 8,
-        "pending_official_without_explicit_failure": 0,
-        "met_condition": 0,
-        "evidence": "INEFF-38。两组同式只差模式，A1/A2 总体和原始 2Y 下降。8 条 JPN、Robust Sharpe Ratio、Robust Returns 均 FAIL。"
-      },
-      {
-        "campaign": "S3-r34-USA-AIEQ-LL8-LOWPC-ram_d4_t06",
-        "mode": "D1 FULL NORMAL",
-        "planned": 8,
-        "completed": 8,
-        "unique_fingerprints": 8,
-        "results_unobserved": 0,
-        "hard_fail": 4,
-        "pending_official_without_explicit_failure": 4,
-        "met_condition": 0,
-        "evidence": "INEFF-39。实跑 d=0,tr=0.04,nanHandling=ON。B1 同式只切 FULL 后持平；8 条 Fitness<1.00、原始 2Y<1.58。"
+        "hard_fail": null,
+        "met_condition": 3
       }
     ],
-    "quick": {
-      "followed_alpha0_since_121245": {
-        "USA_ANL10_SURP_FREE": {
-          "completed": 64,
-          "s1": 5,
-          "s2": 0,
-          "max_sharpe": 0.99,
-          "cumulative_completed": 320
-        },
-        "ASI_AIEQ_VEC_V2_FREE": {
-          "completed": 96,
-          "s1": 8,
-          "s2": 0,
-          "max_sharpe": 1.16,
-          "cumulative_completed": 232,
-          "cumulative_results_unobserved": 16
-        }
-      },
-      "normal_on_platform_day": {
-        "USA_AIEQ_ALPHA_NORM": {
-          "completed": 208,
-          "s1": 35,
-          "s2": 15,
-          "max_sharpe": 1.47
-        },
-        "ASI_ANL39_STARMINE_NORM": {
-          "completed": 96,
-          "s1": 1,
-          "s2": 0,
-          "max_sharpe": 0.82,
-          "queued": 48,
-          "submitted": 8,
-          "results_unobserved": 8
-        },
-        "ASI_ANL_CONSENSUS_NORM": {
-          "completed": 80,
-          "s1": 3,
-          "s2": 0,
-          "max_sharpe": 0.89,
-          "queued": 64,
-          "submitted": 0,
-          "results_unobserved": 16
-        }
-      }
-    },
-    "followup_window": {
-      "start": "2026-11-28T15:20:00+08:00",
-      "planned_review_by": "2026-11-28T18:20:00+08:00",
-      "batch_scope": [
-        "ASI_ANL39_STARMINE_NORM",
-        "ASI_ANL_CONSENSUS_NORM"
+    "candidate_gate": {
+      "eligible_stage4": 0,
+      "verified_neutralization_case": [
+        "EFF-37",
+        "INEFF-45"
       ],
-      "mode": "复用广州现有 D1 QUICK NORMAL 队列。按实际设置与批次盘点，正向 Sharpe≥0.80 / ≥1.25，待判定单列。",
-      "condition": "复核首筛命中和常规先行；阿尔法晋级、早停取项目现行门槛，保留已单次对账的指纹。"
+      "stage3_observation": [
+        "0mGpqWeK",
+        "np6N9bZd",
+        "LL8GWxgv"
+      ]
+    },
+    "rollover_note": "INEFF-40 纽约 11-29 首个 NORMAL 与额度已核。空队列换日已核。活跃派发跨日待验。",
+    "followup_window": {
+      "batch_scope": [
+        "RA-R1-20261130-EUR-*"
+      ],
+      "plan_bjt": "2026-11-30 10:34 开始，按历史 3 小时 26 分至 4 小时 16 分估算",
+      "status": "RUNNING",
+      "mode": "D1 NORMAL QUICK, Stage 1",
+      "condition": "只跑 EUR/TOP2500，核对 240 批的完成、未观测、早停与剩余可运行数。逐集记录正向 Sharpe 两档，复核 13:00 换日续发。",
+      "prepared_items": 1920,
+      "local_spec_file": "data/alphaforge_v4_runs/20261130_eur_baseline_refill/manifest.json"
     },
     "dsh": {
-      "id": "hub-10-mx02szfc",
-      "session": "session-381b1353-ae77-4ce1-965c-f25d17122d54",
+      "id": "hub-32-mx2kxvww",
+      "session": "session-82504c05-071e-401c-a733-2d015ed2ca02",
       "provider": "dsh-opencode-go",
       "model": "deepseek-v4.1-flash",
-      "status": "done",
       "mode": "hub",
       "tier": "flash",
       "effort": "high",
-      "input_tokens": 106328,
-      "output_tokens": 20028,
-      "tool_calls": 59,
-      "receipt": "dsh_run_worker 外层 300s 超时，使用同一 job ID 的 dsh_worker_result 取回最终结果。A1/B1 两个计划指纹与实跑台账的 SHA-256 完全一致。"
+      "status": "done",
+      "input_tokens": 78425,
+      "output_tokens": 28399,
+      "reasoning_tokens": 0,
+      "tool_calls": 40,
+      "started_at": "2026-11-30T01:18:52.880Z",
+      "ended_at": "2026-11-30T01:24:04.270Z",
+      "note": "一轮只读核对四区两窗和 EUR 装载路径。"
     },
     "effects": {
       "new_simulations_dispatched": 0,
       "alpha_patches": 0,
       "alpha_submits": 0
+    },
+    "prior_platform_day_closed": {
+      "date": "2026-11-28",
+      "normal_full": 16,
+      "normal_quick": 2400,
+      "alpha0_quick": 40,
+      "results_unobserved": 104,
+      "source": "data/alphaforge_v4_runs/guangzhou_review_20261129_121444_265.json"
+    },
+    "observed_at_ny": "2026-11-29T20:27:49.209657-05:00",
+    "post_snapshot_restart": {
+      "as_of_bjt": "2026-11-30T09:27:16.577957+08:00",
+      "service_pid": 3141401,
+      "active_region": "EUR",
+      "enabled_at_bjt": "2026-11-30T09:24:02+08:00",
+      "batch_id": "RA-v4-EUR_M77_FINSTMT_MEAN_NORM-20261129",
+      "first_submit_utc": "2026-11-30T01:24:19.930221+00:00",
+      "first_current_ny_quota": {
+        "observed_at_utc": "2026-11-30T01:24:20.361668+00:00",
+        "http_status": 201,
+        "limit_val": 5000,
+        "remaining_val": 4992
+      },
+      "latest_quota": {
+        "observed_at_utc": "2026-11-30T01:24:20.361668+00:00",
+        "http_status": 201,
+        "limit_val": 5000,
+        "remaining_val": 4992
+      },
+      "candidate": {
+        "completed": 8,
+        "submitted": 0,
+        "pending_reconcile": 0,
+        "unobserved": 0,
+        "positive_hits_080": 8,
+        "positive_hits_125": 3,
+        "sh125_fitness075_raw2y158_ids": [
+          "0mGpqWeK",
+          "np6N9bZd",
+          "LL8GWxgv"
+        ]
+      },
+      "external_normal_spec_loader_online": true,
+      "slots": 4,
+      "eur_slot_cap": 2,
+      "memory_max_mib": 512,
+      "evidence": "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z_platform_dsh.json",
+      "new_cases": [
+        "EFF-38",
+        "INEFF-46"
+      ],
+      "official_review_shortcut": {
+        "as_of_utc": "2026-11-30T01:27:49.209657+00:00",
+        "ny_day_completion": {
+          "EUR": {
+            "QUICK": 8,
+            "FULL": 0
+          },
+          "USA": {
+            "QUICK": 0,
+            "FULL": 0
+          },
+          "ASI": {
+            "QUICK": 0,
+            "FULL": 0
+          },
+          "KOR": {
+            "QUICK": 0,
+            "FULL": 0
+          }
+        },
+        "ny_day_eur_quick_per_h_in_last_3h": 2.67,
+        "ny_day_first_quick_hits": [
+          8,
+          3
+        ],
+        "useful": 0,
+        "full_hard_pass_per_100": null,
+        "offline_125_to_110": {
+          "EUR": [
+            46,
+            47
+          ],
+          "USA": [
+            8,
+            10
+          ],
+          "ASI": [
+            101,
+            101
+          ],
+          "KOR": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "baseline_before_restart": {
+      "observed_at_bjt": "2026-11-30T09:18:25.759364+08:00",
+      "snapshot_file": "data/alphaforge_v4_runs/guangzhou_review_20261130T011824540Z.json"
     }
   },
   "stage_settings_contract": {

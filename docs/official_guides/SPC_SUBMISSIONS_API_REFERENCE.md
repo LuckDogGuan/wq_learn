@@ -45,7 +45,7 @@ Content-Type: application/json
 
 - `name`（必填，`maxLength: 200`）：submission 名称
 - `prompt`（必填，`maxLength: 10000`）：提交给平台的 prompt 文本；推荐与 `sampleOutput` 条数严格一致
-- `sampleOutput`（必填，`maxLength: 100000`）：JSON 数组字符串，每项包含 7 个字段：`company_name`、`ticker`、`isin`（12 位且校验位合法）、`mic`（4 位交易所代码）、`confidence_score`（`[0, 1]`）、`investment_horizon`（正整数交易日）、`return_prediction`（有限小数）
+- `sampleOutput`（必填，`maxLength: 100000`）：JSON 数组字符串，每项必须严格包含且仅包含 7 个字段（不允许附加 `direction`/`side` 等额外键）：`company_name`、`ticker`、`isin`（12 位且校验位合法）、`mic`（4 位真实主交易所代码，如 ASML 为 `XAMS` 而非 `XASE`）、`confidence_score`（`[0, 1]`）、`investment_horizon`（正整数交易日）、`return_prediction`（**有限非负小数 `≥ 0.0`**，2026-12-02 实测传入负数直接返回 `HTTP 400`）
 - `modelFamily`（必填，`maxLength: 100`）：须从 `OPTIONS` 返回的 `actions.POST.modelFamily.choices[].items[].value` 中选取
 - `weight`（必填，`decimal`，`0.00` ~ `1.00`）：新建试跑固定用 `"0.00"`
 - `updateFrequency`（必填）：可选 `daily`、`weekly`、`monthly`、`quarterly`，当前维护统一使用 `"daily"`
@@ -88,7 +88,7 @@ Content-Type: application/json
 
 ## 5. 平台限额与错误处理
 
-- **活跃上限（50 条）**：当活跃（`weight > 0`）满 50 条时，直接提升新项或违规提交会触发 `429 SPC_ACTIVE_SUBMISSION_LIMIT_EXCEEDED`。因此替换必须严格遵循**先将旧项 `PATCH` 清零为 `0.00`，再将新项 `PATCH` 提升为 `1.00`**。
+- **活跃上限（50 条）与 `POST` 联动（2026-12-02 实测确认）**：当活跃（`weight > 0`）满 50 条时，不仅直接激活会报错，**即使 `POST` 新建 `weight: "0.00"` 试跑也会触发 `429 SPC_ACTIVE_SUBMISSION_LIMIT_EXCEEDED`**。安全批量升级做法：先将 1 条待替换活跃项临时 `PATCH` 清零（`50 → 49`），在 49/50 状态下批量 `POST`（均用 `weight: "0.00"`）并验证 `Active`，再严格遵循“先旧归零、再新激活（异常自动回滚）”完成切换，最终恢复满额 `50/50`。
 - **日新增限额**：触发 `429 SPC_DAILY_SUBMISSION_LIMIT_EXCEEDED` 时应立即停止继续 `POST`，保留已创建记录并在下一次维护补位。
 - **网络异常 / 超时**：维护脚本会在每次 `POST`/`PATCH` 前写入 `INTENT` 日志，若遇异常只记 `PENDING`，先只读 `listing()` 对账再决定是否继续，绝不盲目重复发送。
 

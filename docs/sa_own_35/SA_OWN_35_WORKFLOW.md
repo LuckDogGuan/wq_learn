@@ -42,9 +42,9 @@ python -m wq_research_v2 sa preview --spec docs/sa_own_35/sa_spec_example.json
 
 ### Step 4 · 单条真实回测验收
 ```powershell
-python -m wq_research_v2 sa run --spec docs/sa_own_35/sa_spec_example.json --budget 1 --workers 1
+python -m wq_research_v2 sa run --spec docs/sa_own_35/sa_spec_example.json --budget 400 --workers 1
 ```
-当前账号须先显示 `super_simulation_available=true`。端到端验收以获得 Alpha ID、读到回测指标并写入 SA 台账为准。
+当前账号须先显示 `super_simulation_available=true`。用 `GET /simulations/super-selection` 按真实地区、D1 和 Selection 预查组腿，确认组件充足再发单。端到端验收以获得 Alpha ID、读到回测指标并写入 SA 台账为准。EUR 严格筛选无腿时，以 `own` 等权建立基线，再逐项加过滤条件。
 
 ### Step 5 · 查看中断任务
 ```powershell
@@ -59,6 +59,12 @@ python -m wq_research_v2 sa resume
 ### Combo 铁律（王哥 + 韩国研究员 + 管理员共识）
 - 等权 `1` 永远第一基准；进阶 `combo_a(alpha, mode='algo1')` / 风险平价；**combo 算子 ≤3，永不给因子负权重**。
 - **定稿前必须切 `componentActivation=OS` 做 Reality Check**（官方 `superalpha-overview`），否则 OS/IS≥0.3 都难。
+
+### 每 35 分钟巡检与 `SA_Useful`
+
+- 对照独立台账和 BRAIN，记录新增完成、在途、待终检、未观测及已打标。优先复用已有指纹，依据原始失败项选择一个变量做小批量对照。发 OS 对照前核查所选组件 `os.startDate` 与 SA 回测期是否重叠。没有重叠时记为 OS 未覆盖，等组件或回测期更新再测。
+- `SA_Useful` 的对象是已完成的 D1 `SUPER`。保留同参 IS/OS 对照，确认 OS 激活有组件实际贡献、指标可用且 Sharpe 为正。通过候选自身的 BRAIN `GET /alphas/{id}/check` 核对 SA 官方必需项，全部明确 `PASS` 后打标。当前 EUR 实测检查包括换手 2%–40%、SC/PC 和两段说明各至少 100 字符。检查空体、必需项未决或有失败时继续观察。可选提示以平台定义为准。
+- 先 GET 候选已有标签，再通过 `PATCH /alphas/{id}` 增补 `SA_Useful`，并用 GET 回读。记录候选 ID、OS 对照 ID、检查结果与读回标签。最终提交由用户手动完成。
 
 ---
 
