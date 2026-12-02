@@ -9,7 +9,7 @@ description: "WorldQuant BRAIN D1-Only RA 跨 AI 工具通用闭环技能（主 
 
 ## 1. 启动第一步：只读加载轻量核心上下文（防上下文爆炸）
 
-1. 应用 `AGENTS.md`。按 `goal/START_HERE.md` 运行 `forge handoff`，以 `default_track_id` 确定默认路线。路线 ④ 的启动与只读验收入口见 [AlphaForge SOP](../../../docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md)。
+1. 应用 `AGENTS.md`。按 `goal/START_HERE.md` 和 `goal/run_config.json` 的 `default_track_id` 接续。路线⑤读取 [SA 手册](../../../docs/sa_own_35/SA_OWN_35_WORKFLOW.md) 和独立台账，沿用本技能的 DSH 巡检步骤。显式启动路线④时，运行 `forge handoff` 并使用 [AlphaForge SOP](../../../docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md)。
 2. 核验摘要所指的上轮批次及 `case_id`，按需抽读 `CORE_STATE.json` 和 `OPTIMIZATION_LEDGER.json` 的原始条目。派单时只取 `goal/run_config.json` 的 `subagent_profile`。运行日志、完整台账和历史对话留存，遇具体证据缺口再查询。
 
 > 若后续流程修改效果不如预期，随时对照或回退至冻结基准版：`docs/整理与研究/workflow/d1_ra_baseline_v1_frozen.json` 与 `docs/整理与研究/workflow/D1_RA_BASELINE_V1_MANUAL.md`。
@@ -17,6 +17,8 @@ description: "WorldQuant BRAIN D1-Only RA 跨 AI 工具通用闭环技能（主 
 ## 2. 主 Agent + 子 Agent 闭环四步法
 
 ### 每轮定时巡检 · DSH 派单
+
+GPT 主控复杂归因、研究决策和流程变更。计数、字段与指纹等可独立验收的简单事项默认交 DSH 子代理，按运行配置的 `subagent_profile` 分工。
 
 1. 加载 `goal/run_config.json` 的 `subagent_profile`。本轮先用 `dsh_worker_config` 将会话绑定到指定 Hub 路由，设置 `mode=hub`、`enabled=true`、`escalate_on_failure=false`，确认 flash 绑定是 `default_provider/default_model`。调用 `dsh_worker_probe` 验证同一模型的工具调用。
 2. 探测通过后，每轮至少调用一次 `dsh_run_worker`（`tier=flash`、`effort=high`），按[子代理简报模板](../../../docs/agents/SUBAGENT_BRIEF_TEMPLATE.md)派发真实的只读核验。轻量检查可委托核对当前批次设置、计数或指纹；没有新批次时取首个可推进的 `pending` 项。广州或平台不可用时派发本地只读任务。
@@ -26,8 +28,11 @@ description: "WorldQuant BRAIN D1-Only RA 跨 AI 工具通用闭环技能（主 
 
 创建或更新定时巡检时，按 `goal/run_config.json` 的 `schedule_and_redundancy.review_models` 设置调度器的主模型和思考强度。
 
+- 按运行配置的 `direction.region_execution_rule` 同时只推进一个地区。该地区可并行多个 category。切换前清点已发、完成与未观测，巡检仍逐区留存计数。
 - 结合工作量和运行强度，为每个常规任务安排 **3–24 小时**。开工时记录开始时间、计划结束时间、批次范围、预期运行方式和本轮通过条件。
+- 新地区或新思路可用 **最多 2 小时**做单一范围试点。按 `task_windows` 记录基线、限额和停止时间，截止即停止新增派发并核对结果。优先在熟悉地区当前队列、额度和并发留有余量时启用。
 - 预计超过 **6 小时**时，开工后的首次检查和相邻检查的间隔均不得超过 **4 小时**。优先复用已有巡检。检查持续到任务完成。
+- 熟悉地区按 `stable_region_review` 决定是否隔一轮做完整复盘。三小时触发仍核对地区增量和异常并派 DSH。发现异常当轮恢复完整复盘。
 - 轻量检查只读核对批次及设置是否与计划一致、已完成数量、满足本轮条件的数量。查广州台账和配额时按 `goal/run_config.json` 的 `quota_alpha0_switch.inspection` 调用广州 SSH MCP。待判定单列。发现停滞、设置偏离或数量异常时记录具体差异，避免重复派发。完整归因和终检按下面的闭环步骤执行。
 
 ### Step A · 主 Agent 验真上轮结果并输出「有效 / 无效」归因
@@ -43,6 +48,8 @@ description: "WorldQuant BRAIN D1-Only RA 跨 AI 工具通用闭环技能（主 
      - **PC 范围分布表定量判据（`parse_pc_histogram_records` · 已适当放宽多优化 1 轮）**：若 `0.70 <= pc_max <= 0.78` 且 `>= 0.70` 桶内生产因子总数 `alphas <= 10`、`>= 0.80` 桶 `alphas <= 2`，判定 `PC_RESCUE_NEAR_SPARSE`，值得回 Stage 3 专项优化 **`2–3` 轮（最多 3 轮）**；若 `>= 0.70` 区间数据很多（`alphas > 10`）或 `>= 0.80` 桶 `> 2` 或 `pc_max > 0.78` 或优化满 `3` 轮无改变，判定 `PC_ABANDON_CROWDED_OR_STALLED`，果断放弃继续压 PC，打 `SC_PASS` + 内部标记 `PC_STUCK_DORMANT` 休眠归档（严禁调 `/submit`）。
 
 ### Step B · 种子因子（Seed Factor）采集与 Stage 1–2 标准化快筛
+
+补队、换地区或换 Universe 前，按 [地区与 Universe 选择](../../../docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md#地区与-universe-选择) 核平台设置、市场结构、字段覆盖及可比漏斗。为新坐标写出经济假设，只在证据支持时启用短试点。
 1. **种子筛选固定规则**（`wq_research_v2/src/wq_research_v2/field_screener.py` · 融合华子哥四差距 + 顾问课堂 53 课 `worldquant-classroom-reference`）：
    - **选新集/低拥挤**：优先 `Alphas=0` 免额集（`2026-12-06` 截止）或 `aCnt <= 10` 或 WDS 产率 `osis/info < 10%` & `Sharpe > region_mean`；
    - **选有经济含义与高倍率塔**：先明确经济假设与预期正负方向，瞄准 `Value Factor > $1.5` 空白/高倍率金字塔；
@@ -54,6 +61,8 @@ description: "WorldQuant BRAIN D1-Only RA 跨 AI 工具通用闭环技能（主 
    - 满 48 条正向 `Sh >= 0.80` 命中率 `< 2%` 自动早停；晋级种子经 `seed_pruner.py`（`jaccard_max=0.78, max_per_field=2, max_per_dataset=6`）去重并做本地 SC `< 0.68` 初筛。
 
 ### Step C · 主 Agent 派发子 Agent 执行 Stage 3 控制变量优化（强制 `FULL` 模式）
+
+专项精修先按 [原始检查项](../../../docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md#按检查项做专项精修) 找到失败母版和对照。一个 Alpha 可有多个失败项，每轮只针对一个主失败项和一个变量。
 1. 进入 Stage 3（`POOL_A` 种子 `Sh >= 1.25` 冲刺 `0-FAIL`）**严禁使用 `FAST/QUICK` 模式，强制锁定 `simulationMode="FULL"`**。
 2. 主 Agent 按 `goal/run_config.json` 的 `subagent_profile` 通过 DSH Crew MCP 完成探测，再向子 Agent 下达明确指令：
    - 冻结母版核心字段，**每轮只允许修改 1–2 个参数（控制变量法）**；
@@ -62,7 +71,7 @@ description: "WorldQuant BRAIN D1-Only RA 跨 AI 工具通用闭环技能（主 
      - 轴 2（Neutralization 轮询）：固定最优 Decay，轮询 `SUBINDUSTRY` → `INDUSTRY` / `REVERSION_AND_MOMENTUM` / `CROWDING` / `STATISTICAL`；
      - 轴 3（单一短板手术 & **通用降换手规则**）：按 8:2 优先级（80% 王哥 + Top100 顾问 + 管理员/课堂53课）针对唯一 FAIL 项做单步改造；**所有流程必须检查换手率（`evaluate_turnover_action`）**：若 `TO > 18%` 则执行单变量降换手梯队（`decay ∈ {0, 5, 20}` → 前置/后置 `ts_decay_linear(10/22)`/`ts_mean(5/10/22)` → `ts_target_tvr_decay(lambda_max<=0.9)` → 仅无 `tail(newval=0)` 外壳时试 `hump(0.01)`，永久禁 `trade_when`）；**若 `TO < 8%`（换手偏低）则跳过降换手步骤**，避免稀释 Sharpe 或触发 `LOW_TURNOVER`。
    - **2–3 轮止损休眠铁律（`should_shelve_stalled_seed`）**：若某种子连续专一优化 **2–3 轮** 仍无有效提升，立刻停止消耗额度，打上 `STALLED_DORMANT_AFTER_3_ROUNDS` 标签连同瓶颈原因归档，留待未来找到新优化方法再定向唤醒。
-    - **DSH 派单**：按 [子代理简报模板](../../../docs/agents/SUBAGENT_BRIEF_TEMPLATE.md) 执行。同一个子代理负责诊断、只读核验和最终回报，默认只回传结果。确需文件时，只能新建派单明确指定的路径。每个子代理最多 4 轮，达到上限后停止派发并保留会话与对话。主 Agent 复核证据、决定方向、修改现有文件并落账。探测失败时记录 MCP 返回的具体错误，由主 Agent 继续能独立验真的工作。
+    - **DSH 派单**：按 [子代理简报模板](../../../docs/agents/SUBAGENT_BRIEF_TEMPLATE.md) 执行。同一个子代理负责同一项简单核验，默认只回传结果。确需文件时，只能新建派单明确指定的路径。每个子代理最多 4 轮，达到上限后停止派发并保留会话与对话。GPT 复核证据、负责复杂归因、确定方向并落账。探测失败时记录 MCP 返回的具体错误，由主 Agent 继续能独立验真的工作。
     - **证据分级**：结论一律标 `[V]` 已验证 / `[R]` 有报告未复核 / `[C]` 条件成立 / `[U]` 未验证，写账本时必须带标与适用坐标（见 `docs/agents/TODO_20261127.md` §0）。
     - **无新指令时**：按 `docs/agents/TODO_20261127.md` 自上而下执行第一个 `pending` 项，做完立即标记。
 3. **嵌套层数治理**：

@@ -1,15 +1,35 @@
 {
   "schema_version": "wq_d1_goal_run_config_v1",
-  "default_track_id": "alphaforge_agy_dsh_v4",
-  "active_track_name": "锻造闭环路径 (AlphaForge v4.0)",
+  "default_track_id": "baseline_v1",
+  "active_track_name": "基础优化路径 (Baseline v1.0 · EUR/TOP1200/D1 · 点亮未提交类别 + 5:5 多模板轮动 + Alphas=0 豁免优先)",
+  "baseline_v1": {
+    "allowed_regions": ["EUR"],
+    "region_change_requires_explicit_user_instruction": true,
+    "universe": "TOP1200",
+    "unlit_priority_categories": ["news", "sentiment", "earnings", "socialmedia", "macro", "institutions", "insiders", "imbalance"],
+    "already_submitted_excluded_categories": ["other", "fundamental", "pv", "model", "analyst", "risk"],
+    "pc_stop_loss_rule": "若 PC 无法降低则停止继续优化；用户已提交的 category 不再重复优化，优先点亮 0-OS 空白类别并多用 Alphas=0 豁免字段验证（2026-12-06 前免额）。",
+    "field_screening": "按 EUR/TOP1200/D1 内的未点亮 category 和 dataset 铺开。先用华子哥 WebDataScope（WDS）D1 地区四差距和同坐标逐字段档案，再用 BRAIN API/MCP 核验字段类型、覆盖与 Alphas=0 豁免资格；各类别独立统计、5:5 多模板轮动并记录。路线①使用这里的 Universe。",
+    "policy_reference": "docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md"
+  },
   "track_registry": {
     "baseline_v1": "基础优化路径 (Baseline v1.0 · EUR/USA 双区单模板冻结版)",
     "current_main_v2": "多域星阵路径 (Multi-Region Matrix v2.0 · 严控种子 × 多地区轮巡 × 3模板族配对 × >=4200自动切免额)",
     "asi_isolated": "亚太孤岛实验线 (ASI Isolated Track · 独立文档/台账/标签，不接入主调度器)",
     "alphaforge_agy_dsh_v4": "锻造闭环路径 (AlphaForge v4.0 · P0/P1/P2，Codex CLI 主控 + DSH 子代理 + 历史经验复用)",
-    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · type=SUPER 回测 · SA 400/天 · 独立 data/sa_own_ledger.db)"
+    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · type=SUPER 回测 · SA 400/天 · 独立 data/sa_own_ledger.db)",
+    "route6_yield_v1": "日配额产出路线 (Route 6 · EUR/TOP2500/D1 · 历史复用与同参 FULL 晋级)"
   },
-  "updated_at": "2026-11-28T16:52:00+08:00",
+  "route6_yield_v1": {
+    "derived_from": "baseline_v1",
+    "launch_mode": "explicit",
+    "run_log": "docs/整理与研究/records/experiments/ROUTE6_RUN_LOG.md",
+    "region": "EUR",
+    "universe": "TOP2500",
+    "delay": 1,
+    "policy_reference": "docs/整理与研究/workflow/D1_RA_ROUTE6_YIELD_V1.md"
+  },
+  "updated_at": "2026-12-02T09:40:00+08:00",
   "tracks_and_logs_guide": "docs/TRACKS_AND_LOGS_GUIDE.md",
   "concurrency_limits": {
     "glb_max_threads": 3,
@@ -18,6 +38,7 @@
     "rule": "GLB 最多 3 个线程，其他所有地区最多 4 个线程（严禁突破）"
   },
   "schedule_and_redundancy": {
+    "sa_review_interval_minutes": 35,
     "check_interval_hours": "3-4",
     "cron_expression": "0 */3 * * *",
     "review_models": {
@@ -28,9 +49,14 @@
     "task_windows": {
       "min_planned_hours": 3,
       "max_planned_hours": 24,
+      "exploration_pilot_max_hours": 2,
       "light_check_for_tasks_over_hours": 6,
       "max_hours_between_light_checks": 4,
-      "note": "按工作量与运行强度选择任务时长。长任务启动后 4 小时内首检，之后最多每 4 小时一次。复用现有巡检，只读确认运行符合计划、完成数与满足本轮条件数，待判定单列。"
+      "note": "常规任务 3–24 小时。新地区或新思路用不超过 2 小时的小试点，每次只试一个地区或一个变量。启动前记录同地区基线（全新地区标无基线）、批次范围、停止时间、验收指标及额度。到点停止派发，核对完成数、每小时产量、达标数、异常和待判定。预计超过 6 小时的任务仍在启动后 4 小时内首检，相邻轻检最多 4 小时。"
+    },
+    "stable_region_review": {
+      "full_review_interval_hours": 6,
+      "rule": "同一熟悉地区连续两次轻检均确认按计划推进、队列足以接续且无需要处理的异常时，完整复盘可隔一轮，最长 6 小时。保留每 3 小时的分地区轻检。出现停滞、队列缺口、设置或结果异常时，当轮恢复完整复盘。"
     },
     "queue_redundancy_multiplier": 1.5,
     "min_runnable_batches_per_cycle_with_50pct_redundancy": 240,
@@ -72,7 +98,23 @@
   },
   "description": "WorldQuant BRAIN D1-Only RA 统一启动与方向配置文件（多地区精选种子 × 多模板族配对、额度 >=4200 自动切免额字段、SuperAlpha 路线⑤ 独立 400/天、全指标过线自动 PATCH 打标并提示、Stage 1-2 QUICK 快筛、3-4 小时定时复查）。",
   "direction": {
-    "regions": ["ASI", "EUR", "USA", "KOR"],
+    "regions": ["EUR", "USA", "ASI", "KOR"],
+    "max_active_regions": 1,
+    "region_execution_rule": "默认按配置顺序一次跑一个地区。同一地区可以并行多个 category，分别记录各自的批次、完成数和早停结论。当前地区本轮可运行批次跑完或按规则早停，且在途清点结束后再切下一地区。巡检继续逐区记录累计与增量。",
+    "region_selection_rule": "常规顺序用于接续。研究优先级按 Region × Universe × category 的经济机制、股票池组成、单股与行业集中、流动性及借券、实时字段覆盖和可比漏斗确定。每个平台支持组合都可进入备选。低产结论仅适用有证据的坐标，换 Universe 时用同字段、同表达式、同设置对照，只变 Universe。",
+    "exploration_candidates": {
+      "USA": ["TOP3000", "TOP1000", "TOPSP500"],
+      "EUR": ["TOP2500", "TOP1200", "TOPCS1600"],
+      "ASI": ["MINVOL1M", "MINVOL10M", "TOP500"],
+      "HKG": ["TOP800", "TOP500"],
+      "KOR": ["TOP600"],
+      "DEU": ["TOP500"],
+      "GBR": ["TOP700"],
+      "IND": ["TOP500"],
+      "AMR": ["TOP600"],
+      "CHN": ["TOP2000U"]
+    },
+    "research_policy_reference": "docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md",
     "glb_policy": "默认不跑 GLB。只有用户明确指定本轮跑 GLB 才加入回测队列。",
     "region_caps": {
       "ASI": 2,
@@ -90,7 +132,9 @@
       "CHN": "TOP2000U",
       "GBR": "TOP700",
       "HKG": "TOP800",
-      "KOR": "TOP600"
+      "KOR": "TOP600",
+      "IND": "TOP500",
+      "AMR": "TOP600"
     },
     "categories": ["model", "analyst", "fundamental", "other", "option", "sentiment"],
     "research_mode": "SEED_TO_USEFUL_CLOSED_LOOP",
@@ -118,8 +162,8 @@
     "retain_session_history": true,
     "state_carrier": "docs/agents/TODO_20261127.md + OPTIMIZATION_LEDGER.json + CORE_STATE.json（不依赖子代理对话记忆）",
     "brief_rules": "自包含：绝对路径、验收标准、禁止触碰项。默认只读，直接回传结论；确需文件时只新建派单中指定的文件。",
-    "closed_loop": "同一个子代理负责同一项诊断、只读核验和最终回报。达到 4 轮后停止派发，保留 DSH 会话与对话。",
-    "main_agent_owns": "主 Agent 负责派单、复核证据、方向决策、修改现有文件和落账。",
+    "closed_loop": "同一个 DSH 子代理负责同一项简单核验和回报。达到 4 轮后停止派发，保留 DSH 会话与对话。",
+    "main_agent_owns": "GPT 主 Agent 负责复杂归因、跨地区取舍、研究方案、终检决策和流程修改。简单、可独立验收的计数、状态、字段、设置和指纹核对交给默认 DSH 子代理。GPT 复核证据并落账。",
     "task_sizing": {
       "redundancy_multiplier": 1.5,
       "basis": "常规研究任务按 schedule_and_redundancy.task_windows 的 3–24 小时设计；队列容量沿用 schedule_and_redundancy.queue_redundancy_multiplier。DSH 派单是任务内的核验步骤。",

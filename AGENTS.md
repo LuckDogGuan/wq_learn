@@ -20,15 +20,18 @@
    - **严格 8:2 资料优先级**：遇到提效/降 PC/排雷问题，**80% 优先查阅「王哥 skill（`worldquant-brain-cyber-game-king`）+ Top100 黄金顾问（`wq-top-advisors-skill`）+ 管理员原创发帖」**；**仅当前三者无法解决时，才用 20% 查阅普通论坛资料**；
    - **可复用经验与动态微调真源**：筛选/提效/模板规则固化在 [REUSABLE_D1_RA_EXPERIENCE_PLAYBOOK.md](docs/整理与研究/records/rules/REUSABLE_D1_RA_EXPERIENCE_PLAYBOOK.md) 与 [reusable_experience_rules.json](wq_research_v2/config/reusable_experience_rules.json)；除 RA 硬门槛外，小范围参数（`decay`/`truncation`/窗口/中性化/剪枝）可多轮微调，且**数据集优先、持续试新集**；
    - **每批必记漏斗与好坏复盘**：通过 `wq_research_v2/batch_audit_logger.py` 自动记录每批（地区/字段/模板/一二三阶段过关数）与过好/过差/超时批次根因至 [batch_audit_ledger.md](docs/整理与研究/records/experiments/batch_audit_ledger.md) 及 [sc_pass_pc_rescue_queue.json](docs/整理与研究/records/experiments/sc_pass_pc_rescue_queue.json)；
-   - 每个地区独立建档优化（[docs/整理与研究/regions/](docs/整理与研究/regions/README.md)），优先专注 1–2 个高 Base 方向，每 2 小时复查止损换向；全量落盘 SQLite 不丢弃好结果。
+   - 默认一次运行一个地区。同一地区可以并行多个 category，分别记批次、进度与早停结果。当前地区可运行批次收口、在途清点后再切下一地区。各地区独立建档，全量结果落盘 SQLite。执行顺序见 [运行配置](goal/run_config.json)，地区档案见 [regions](docs/整理与研究/regions/README.md)。
+   - **路线①例外**：当前锁定 EUR，只有用户明确下令才可切区。选字段、补队和派发前读 [EUR 锁定与字段筛选](docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md#eur-锁定与字段筛选)。
+   - 地区与 Universe 的研究优先级按经济解释、市场结构、数据覆盖和同口径产出决定。Stage 3 按平台原始检查项选专项母版，技术未观测单独对账。选区和专项规则见 [AlphaForge 手册](docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md#地区与-universe-选择)。
 3. **RA 与 PPA 彻底分离 + 平台 PPA-First 四大陷阱**（四阶段流程：[d1_4stage_pipeline.json](docs/整理与研究/workflow/d1_4stage_pipeline.json) · [网页版](docs/整理与研究/workflow/d1_4stage_pipeline.html)）：
    - 先跑通简单的 RA 四阶段主线，不与 PPA 混用；
    - 满足 PPA 结构（≤8 唯一算子［`ts_backfill`/`group_backfill` 豁免］、≤3 唯一字段［分组字段豁免］）时系统默认**先跑 PPA 检查**；若因 **PPA 自相关 ≥ 0.50**（且 Sharpe 未高出 +10%）失败回退 RA 也失败，UI 常报错 **`Prod Correlation FAIL`**，实为假象；
    - 移除 `PowerPoolSelected` 标签不会退出 PPA 自相关池；
    - Pure PPA 强制要求英文描述 `≥100` 字符、匹配当期 Power Pool Theme（国家级 RA 主题无效；部分 `PPA+ATOM` 在非主题区也会被拦）、满 3 月限 `≤1/天、≤10/月`；同时过 RA 则自动 Hybrid，通常不占 Pure PPA 配额。
-4. **API 目录、Chrome MCP 与相关性假阳性红线**：
+4. **API / MCP 优先与相关性假阳性红线**：
+   - 平台任务优先通过已知 API 读取数据，或使用支持所需操作的 MCP 接口。只有 API 和 MCP 均无法完成时，才使用浏览器。需要发现尚未记录的接口时，可用 `chrome-devtools` MCP 核验请求，确认后改用 API。
    - 全量离线 API（123 接口）与算子（167 个）真源：[WQAPI_HUALABTECH_REFERENCE.md](docs/official_guides/WQAPI_HUALABTECH_REFERENCE.md)；
-   - 涉及 `AQP202611`、`SPC` 等平台操作可直接用 `chrome-devtools` MCP 抓包并代码化执行（`AQP202611` 实证 `submissions=false`，加标签即参赛；`GET /users/self/activities/simulations` 查每日真实回测数）；
+   - `AQP202611` 实证 `submissions=false`，加标签即参赛。`GET /users/self/activities/simulations` 查询每日实际回测数。SPC 接口见 [SPC_SUBMISSIONS_API_REFERENCE.md](docs/official_guides/SPC_SUBMISSIONS_API_REFERENCE.md)；
    - **`cnhkmcp:check_correlation` 空体假通过陷阱**：遇 `HTTP 200` 空体误返 `all_passed: true`，严禁轻信，统一用 `wq_research_v2/pc_poller.py`（标 `PENDING_PC_COMPUTING`）；
    - 本地 SC 统一用全量同步的 `data/sc_cache_v2/os_pnl_cache.db` 并做 `N×N` 池内两两正交剪枝（`<0.68`）。
 5. **实证失败教训（[guangzhou_history_postmortem.md](docs/整理与研究/records/experiments/guangzhou_history_postmortem.md) & [t0_calibration_report.md](docs/整理与研究/records/rules/t0_calibration_report.md)）**：
@@ -40,7 +43,7 @@
 
 ## 3. 跨 AI 工具续接与「主 Agent + 子 Agent」控制变量闭环 (`wq-d1-closed-loop`)
 
-- **精简启动**：新会话或 `/compact` 后按 [START_HERE.md](goal/START_HERE.md) 启动。先读 `forge handoff` 的摘要，再从 [核心状态](docs/agents/CORE_STATE.json) 和 [归因台账](docs/agents/OPTIMIZATION_LEDGER.json) 取需要复核的条目。完整日志继续留存。
+- **精简启动**：新会话或 `/compact` 后按 [START_HERE.md](goal/START_HERE.md) 启动。默认路线由 [运行配置](goal/run_config.json) 决定。路线⑤用 [SA 手册](docs/sa_own_35/SA_OWN_35_WORKFLOW.md) 和独立台账接续。路线④先读 `forge handoff`，再从 [核心状态](docs/agents/CORE_STATE.json) 和 [归因台账](docs/agents/OPTIMIZATION_LEDGER.json) 取需要复核的条目。
 - **基础版/通用版冻结真源**：当前已跑通 `4,893 FULL/天` 的稳定流水线已完整冻结于 [d1_ra_baseline_v1_frozen.json](docs/整理与研究/workflow/d1_ra_baseline_v1_frozen.json) 与 [D1_RA_BASELINE_V1_MANUAL.md](docs/整理与研究/workflow/D1_RA_BASELINE_V1_MANUAL.md)；任何流程修改若劣化可一键回退。
 - **任务时长与中途检查**：常规任务按预计工作量和运行强度设计为 **3–24 小时**。预计超过 **6 小时**的任务，启动后最迟 **4 小时**做第一次轻量检查，此后相邻两次检查最多间隔 **4 小时**。优先用现有巡检，只读核对是否按计划运行、已完成数和满足本轮条件数（待判定单列）。具体口径见 [闭环技能](.agents/skills/wq-d1-closed-loop/SKILL.md)。
 - **主从闭环与阶段纪律**：
