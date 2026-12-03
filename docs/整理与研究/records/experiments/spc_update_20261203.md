@@ -26,4 +26,15 @@
 
 下一项文本实验可选 DeepSeek V3.2 的 **AM112** `BLVXWL4`，单独验证置信度能否反映实际证据强弱。保留 10 只、7 个键、既有策略和样例，去掉固定的置信度区间与逐名次递减要求。可替换为 `Set confidence_score from the quality and recency of available evidence. Scores may tie. Use a lower score for thinner evidence. Do not invent input data.` 若之后单测收益梯度，继续遵守 `return_prediction` 为有限非负数的 API 约束。[SPC API 字段约束](../../../official_guides/SPC_SUBMISSIONS_API_REFERENCE.md)
 
-本轮交付为只读基线和候选。后续先验证 AM501 的样例契约，观察平台是否持续 `Active`。组合层面的标的数和成绩按同月、相近有效日比较，单条 prompt 的收益贡献仍缺平台证据。现有账户已满 50 条，后续试跑须按 API 手册处理空位。
+09:24 的快照作为修订前基线。组合层面的标的数和成绩按同月、相近有效日比较，单条 prompt 的收益贡献仍缺平台证据。
+
+## 09:37 API 切换回读
+
+| 策略 | 原 ID（权重） | 新 ID（权重 / 状态） | 样例改动 |
+| --- | --- | --- | --- |
+| AM501 | `BV1lVwy`（`0.00`） | `DNx5ggy`（`1.00` / `Active`） | 日本从 6 只降到 3 只。10 只分布为日本 3、韩国 3、澳洲 2、香港 1、新加坡 1。 |
+| AM301 | `40OQq8D`（`0.00`） | `BlpRQ7B`（`1.00` / `Active`） | `TXN / XNAS` 换为 `SIE / XETR`，样例从 5 个上市国增至 6 个。 |
+
+两条新版均以零权重创建，确认 `Active` 后再加权。逐条核对实际提交体，只替换样例里的标的身份，保留 prompt 正文、模型、日更频率和各行的置信度、预测收益与持有期。AM301 的写接口分别返回 200、201、200，随后列表末页读取中断。冷却后只读对账一次，09:37:51 确认旧版已归零、新版计权且 `Active`。
+
+最终 API 全量为 **268 条、50 条计权且全部 `Active`**，其余 48 条计权记录与切换前逐字段一致。AM112 的置信度调整仍是待验证的独立实验。新版本计分效果待月榜增加有效日后复核。[操作流水](../../../../data/spc_logs/20261203_sample_fixes/operations.jsonl) · [最终验收汇总](../../../../data/spc_logs/20261203_sample_fixes/verification.json)
