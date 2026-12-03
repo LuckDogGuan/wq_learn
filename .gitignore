@@ -27,6 +27,8 @@ data/*
 *.db-shm
 *.sqlite
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 *.pickle
 *.pkl
 *.parquet
@@ -52,6 +54,7 @@ data/*
 *.mkv
 *.tar
 *.gz
+*.gz-part
 *.tgz
 *.bz2
 *.xz
