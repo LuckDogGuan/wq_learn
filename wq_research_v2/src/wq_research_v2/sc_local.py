@@ -187,11 +187,12 @@ class LocalSCEngine:
             return None
         return decode_pnl_series(row["dates_zlib_json"], row["pnls_zlib_f64"])
 
-    def fetch_and_cache_pnl(self, client: Any, alpha_id: str, kind: str = "CANDIDATE") -> Optional[pd.Series]:
+    def fetch_and_cache_pnl(self, client: Any, alpha_id: str, kind: str = "CANDIDATE", *,
+                            max_attempts: int = 12) -> Optional[pd.Series]:
         cached = self.get_cached_pnl(alpha_id)
         if cached is not None and len(cached) >= self.min_overlap_days:
             return cached
-        for _ in range(12):
+        for attempt in range(max_attempts):
             resp = client.get(f"/alphas/{alpha_id}/recordsets/pnl", timeout=30)
             if resp.status_code == 200 and (resp.text or "").strip():
                 dates, pnls = parse_brain_pnl_payload(resp.json())
@@ -199,11 +200,12 @@ class LocalSCEngine:
                     self.save_pnl(alpha_id, dates, pnls, kind=kind)
                     return pd.Series(pnls, index=pd.Index(dates, name="date"), dtype="float64")
                 return None
-            retry = resp.headers.get("Retry-After") or resp.headers.get("retry-after")
-            time.sleep(max(1.0, min(float(retry), 15.0)) if retry else 2.0)
+            if attempt + 1 < max_attempts:
+                retry = resp.headers.get("Retry-After") or resp.headers.get("retry-after")
+                time.sleep(max(1.0, min(float(retry), 15.0)) if retry else 2.0)
         return None
 
-    def sync_os_alphas(self, client: Any, *, max_pages: int = 20) -> dict[str, Any]:
+    def sync_os_alphas(self, client: Any, *, max_pages: int = 20, pnl_attempts: int = 12) -> dict[str, Any]:
         """Incrementally sync ALL submitted OS alphas (e.g., all 92+) into portable SQLite cache."""
         existing = {
             r["alpha_id"]
@@ -215,6 +217,7 @@ class LocalSCEngine:
 
         offset = 0
         limit = 100
+        reached_end = False
         for _ in range(max_pages):
             resp = client.get(f"/users/self/alphas?limit={limit}&offset={offset}&stage=OS", timeout=30)
             if resp.status_code != 200:
@@ -222,6 +225,7 @@ class LocalSCEngine:
             data = resp.json()
             results = data.get("results") or []
             if not results:
+                reached_end = True
                 break
             fetched_total += len(results)
             for item in results:
@@ -231,7 +235,7 @@ class LocalSCEngine:
                 settings = item.get("settings") or {}
                 cls_ids = {str((c or {}).get("id", "")) for c in (item.get("classifications") or [])}
                 is_ppa = any("POWER_POOL" in cid for cid in cls_ids)
-                series = self.fetch_and_cache_pnl(client, aid, kind="OS")
+                series = self.fetch_and_cache_pnl(client, aid, kind="OS", max_attempts=pnl_attempts)
                 if series is None or len(series) == 0:
                     failed_pnl.append(aid)
                     continue
@@ -249,6 +253,7 @@ class LocalSCEngine:
                 existing.add(aid)
                 newly_synced += 1
             if len(results) < limit:
+                reached_end = True
                 break
             offset += limit
 
@@ -258,6 +263,7 @@ class LocalSCEngine:
             "newly_synced": newly_synced,
             "total_cached_os": total_cached,
             "failed_pnl": failed_pnl,
+            "complete": reached_end and not failed_pnl,
             "synced_at_utc": _utc_now(),
         }
 
@@ -280,6 +286,7 @@ class LocalSCEngine:
         *,
         pool_mode: str = "REGULAR_ALL",
         cache_stale: bool = False,
+        raw_precision: bool = False,
     ) -> SCResult:
         """Compute local SC/PPAC without EVER returning a false 0.0 on missing data/NaN."""
         reg = region.upper()
@@ -349,7 +356,7 @@ class LocalSCEngine:
             region=reg,
             pool_mode=pool_mode,
             sc_state=state,
-            max_corr=round(best_corr, 4),
+            max_corr=best_corr if raw_precision else round(best_corr, 4),
             max_peer_id=best_peer,
             max_peer_sharpe=best_peer_sh,
             peer_count=len(rows),

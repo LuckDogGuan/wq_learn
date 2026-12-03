@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from wq_research_v2.ablation_engine import build_dual_branch_ablation
+from wq_research_v2.alpha_screen_cli import add_parser as add_alpha_screen_parser, screen_command
 from wq_research_v2.alphaforge_v4 import (
     attribute_ppa_first_routing,
     build_agy_cli_command,
@@ -174,6 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     # auth
+    add_alpha_screen_parser(sub)
     p_auth = sub.add_parser("auth", help="Verify credentials and TLS session")
     p_auth.add_argument("action", choices=["check"])
 
@@ -321,6 +323,9 @@ def main(argv: Optional[list[str]] = None) -> int:
             pass
 
     args = build_parser().parse_args(argv)
+
+    if args.cmd == "alpha-screen":
+        return screen_command(args)
 
     if args.cmd == "validate":
         settings = {

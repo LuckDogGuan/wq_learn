@@ -1,0 +1,18 @@
+[Unit]
+Description=WorldQuant D1 Alpha inventory screening
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/worldquont
+Environment=PYTHONPATH=/root/worldquont/wq_research_v2/src
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/root/worldquont/goal/alpha-screen.env
+ExecStart=/root/miniconda3/bin/python -m wq_research_v2 alpha-screen serve --live --poll-seconds 600 --archive /root/worldquont/code/test_alpha/db/brain_data.db $ALPHA_SCREEN_OPTIONS
+MemoryMax=512M
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -31,6 +31,12 @@ class BiometricsRequiredError(RuntimeError):
     """Raised when BRAIN requires interactive persona/biometric verification."""
 
 
+class BrainAuthenticationError(RuntimeError):
+    def __init__(self, response: requests.Response):
+        super().__init__(f"Authentication failed with HTTP {response.status_code}")
+        self.response = response
+
+
 def discover_credentials(config_path: Optional[Path] = None) -> tuple[str, str]:
     """Load (username, password) from explicit config_path / Password/config.yaml first, then env fallback."""
     candidates: list[Path] = []
@@ -170,7 +176,7 @@ class BrainAuthSession:
                 )
 
             if resp.status_code not in (200, 201):
-                raise RuntimeError(f"Authentication failed with HTTP {resp.status_code}")
+                raise BrainAuthenticationError(resp)
 
             self.paused_needs_biometrics = False
             self.auth_epoch += 1
