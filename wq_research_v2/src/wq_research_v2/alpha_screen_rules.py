@@ -7,13 +7,16 @@ from numbers import Real
 
 from wq_research_v2.ra_evaluator import BLOCKING_WARNING_CHECKS
 
-RULE_VERSION = "d1-screen-v2"
+RULE_VERSION = "d1-screen-v3"
 SC_LIMIT = 0.65
 PC_LIMIT = 0.70
 PAIR_LIMIT = 0.68
 MIN_SHARPE = 0.5
 MIN_ACTIVE_YEARS = 8
 MAX_FLAT_STREAK_DAYS = 200
+# 终态排除集：这些 disposition 完全由历史证据（sharpe/厂字型/表达式/已提交状态）决定，
+# 只要 payload 的 revision 不变，结论即可跨 run 复用，无需重新拉取 detail/check。
+TERMINAL_EXCLUDED = {"EXCLUDED_LOW_SHARPE", "EXCLUDED_FACTORY", "EXCLUDED_EXPRESSION", "ALREADY_SUBMITTED_OR_ARCHIVED"}
 ATOM_GROUPS = {"country", "exchange", "market", "sector", "industry", "subindustry"}
 PPA_GROUPS = ATOM_GROUPS | {"currency"}
 ATOM_CLASS = "DATA_USAGE:SINGLE_DATA_SET"

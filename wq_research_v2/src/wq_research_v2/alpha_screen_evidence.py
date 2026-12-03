@@ -17,6 +17,10 @@ from wq_research_v2.sc_local import LocalSCEngine, parse_brain_pnl_payload
 READ_COOLDOWN_SECONDS = 300
 EVIDENCE_TTL_MINUTES = 30
 BUSY_DELAY_SECONDS = 10
+# PC（/correlations/prod）是异步计算，回测完成后最多约 5 分钟才出结果。
+# 按 attempts 递增退避重试，总覆盖 15+30+60+120+180 = 405s ≈ 6.75 分钟。
+PC_READ_BACKOFF = (15, 30, 60, 120, 180)
+PC_READ_MAX_ATTEMPTS = 6
 
 
 class ScreenEvidence:
@@ -75,6 +79,17 @@ class ScreenEvidence:
                 return minimum
         return max(minimum, ceil(seconds)) if isfinite(seconds) else minimum
 
+    @staticmethod
+    def _retry_after_seconds(result) -> int | None:
+        """Return the platform's Retry-After (seconds) if present, else None."""
+        headers = getattr(result, "headers", None) or {}
+        raw = headers.get("Retry-After", "")
+        try:
+            seconds = float(raw)
+        except (TypeError, ValueError):
+            return None
+        return int(seconds) if seconds > 0 else None
+
     def request(self, endpoint: str, **kwargs) -> tuple[int | None, dict, int]:
         try:
             result = self.get(endpoint, timeout=30, **kwargs)
@@ -122,7 +137,12 @@ class ScreenEvidence:
             data = {"cached_rows": len(dates)}
             usable = bool(dates)
         attempts += 1
-        state = "OK" if usable else ("PENDING" if attempts < 2 else "UNOBSERVED")
+        max_attempts = 2
+        if kind == "pc" and not usable and code == 200:
+            # 200 空体 = PC 异步计算未完成，按 attempts 递增退避，覆盖约 5 分钟计算窗口
+            cooldown = PC_READ_BACKOFF[min(attempts - 1, len(PC_READ_BACKOFF) - 1)]
+            max_attempts = PC_READ_MAX_ATTEMPTS
+        state = "OK" if usable else ("PENDING" if attempts < max_attempts else "UNOBSERVED")
         with db:
             db.execute("""INSERT INTO screen_reads VALUES (?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(alpha_id,endpoint) DO UPDATE SET state=excluded.state,payload_json=excluded.payload_json,

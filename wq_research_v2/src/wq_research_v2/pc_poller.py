@@ -18,6 +18,8 @@ from wq_research_v2.ledger_store import LedgerStore
 
 BACKOFF_SCHEDULE_SEC = (15, 30, 60, 120, 180)
 MAX_POLL_ATTEMPTS = 12
+# PC（/correlations/prod）是异步计算，回测完成后最多约 5 分钟才出结果。
+PC_MAX_WAIT_SECONDS = 300
 
 
 @dataclass
@@ -179,6 +181,17 @@ class PCPoller:
         self.ledger = ledger
         self.pc_hard_lt = float(pc_hard_lt)
 
+    @staticmethod
+    def _retry_after_seconds(resp: Any) -> Optional[float]:
+        """Read the Retry-After header (seconds) if the platform advertises one."""
+        headers = getattr(resp, "headers", None) or {}
+        raw = headers.get("Retry-After", "")
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return None
+        return value if value > 0 else None
+
     def poll_once(self, alpha_id: str, region: str, *, include_check: bool = True, attempts: int = 0) -> PCPollResult:
         """Perform a single non-blocking read-only PC + check probe."""
         try:
@@ -190,10 +203,11 @@ class PCPoller:
 
         code = resp.status_code
         body = (resp.text or "").strip()
+        retry_after = self._retry_after_seconds(resp)
 
         if code == 429:
             res = PCPollResult(alpha_id, region.upper(), "PC_RATE_LIMITED_429", None, None, None, None, [], code, "HTTP 429")
-            self._persist(res, attempts + 1, None)
+            self._persist(res, attempts + 1, None, retry_after)
             return res
 
         if code == 200 and not body:
@@ -201,7 +215,7 @@ class PCPoller:
                 alpha_id, region.upper(), "PENDING_PC_COMPUTING", None, None, None, None, [], code,
                 "HTTP 200 empty body (async compute pending)",
             )
-            self._persist(res, attempts + 1, None)
+            self._persist(res, attempts + 1, None, retry_after)
             return res
 
         if code != 200:
@@ -272,12 +286,16 @@ class PCPoller:
         self._persist(res, attempts + 1, check_raw)
         return res
 
-    def _persist(self, res: PCPollResult, attempts: int, check_raw: Optional[str]) -> None:
+    def _persist(self, res: PCPollResult, attempts: int, check_raw: Optional[str], retry_after: Optional[float] = None) -> None:
         if self.ledger is None:
             return
-        idx = min(max(0, attempts - 1), len(BACKOFF_SCHEDULE_SEC) - 1)
+        if retry_after is not None and retry_after > 0:
+            wait = min(PC_MAX_WAIT_SECONDS, max(1, int(retry_after)))
+        else:
+            idx = min(max(0, attempts - 1), len(BACKOFF_SCHEDULE_SEC) - 1)
+            wait = BACKOFF_SCHEDULE_SEC[idx]
         next_ts = (
-            datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=BACKOFF_SCHEDULE_SEC[idx])
+            datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=wait)
         ).isoformat()
         self.ledger.upsert_pc_queue({
             "alpha_id": res.alpha_id,

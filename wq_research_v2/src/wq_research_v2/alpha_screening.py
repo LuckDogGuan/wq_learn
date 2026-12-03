@@ -9,7 +9,7 @@ import requests
 
 from wq_research_v2.alpha_screen_evidence import EVIDENCE_TTL_MINUTES, ScreenEvidence
 from wq_research_v2.alpha_screen_rules import (
-    ATOM_CLASS, PAIR_LIMIT, PC_LIMIT, Decision, Structure, atom_final, atom_precheck,
+    ATOM_CLASS, PAIR_LIMIT, PC_LIMIT, TERMINAL_EXCLUDED, Decision, Structure, atom_final, atom_precheck,
     check_rows, classes, correlation, number, ppa_final, ppa_precheck, prescreen, ra_final, ra_hard,
 )
 from wq_research_v2.alpha_screen_store import ScreenStore, encode, read_json, utc_now
@@ -82,6 +82,18 @@ class BatchScreen:
         entered = {"ra_hard": utc_now()}
         payload = read_json(row["payload_json"], {})
         revision = revision_for(payload)
+        # 墓碑：上一轮已终态排除且 revision 未变，直接复用上轮结论跳过（省 detail/check 拉取）。
+        existing = self.store.db.execute(
+            "SELECT disposition, payload_json FROM screen_candidates WHERE alpha_id=?", (alpha_id,)
+        ).fetchone()
+        if existing and existing["disposition"] in TERMINAL_EXCLUDED:
+            prev = read_json(existing["payload_json"], {})
+            if prev.get("revision") == revision:
+                with self.store.db:
+                    self.store.candidate(run, alpha_id, existing["disposition"], prev)
+                    if checkpoint:
+                        self.store.phase(run, "EVALUATE", alpha_id)
+                return
         settings = payload["settings"]
         disposition = "FULL" if payload["mode"] == "FULL" else ("QUICK" if payload["mode"] == "QUICK" else "PENDING_MODE")
         if is_submitted(payload):
