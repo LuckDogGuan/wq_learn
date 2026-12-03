@@ -244,3 +244,18 @@
   - **`21:10 CST`**：触发 `4,200 → 5,000` Stage 3–4 全力冲刺；
   - **`00:10 CST`**：日终 SC/PC 收口 + Phase-2 免费 `Alphas=0` 核验；
   - **`00:30–13:00 CST` 夜间休眠段 0 次无效空转唤醒**！
+
+
+---
+
+## 2026-12-03 15:02 CST · 304 FULL 爆出 16 条 0-FAIL（6 条 SC<0.65 正交新星）+ 大满贯前 46 条连破 MACRO & INSTITUTIONS！
+
+- **Pack A+B（`304 FULL`）全量收官**：实完 `280 FULL`（`24 RESULTS_UNOBSERVED`，余量仍剩 `4,728 / 5,000`），爆出 **`16` 条 `0-FAIL`**（`5.7%` 过检率）。
+- **105-OS 本地 SC 终检（含用户刚提交的 `LL8zo9o1`）**：精准筛出 **`6` 条 `SC < 0.65`**（5 组两两完全正交 `< 0.68`），并拦截 10 条与 `LL8zo9o1` 同簇高 SC 候选（`0.652–0.936`）：
+  1. **`WjYxmdNP`**：**`9.31bp`** · `Sh=1.61` · `Fit=1.04` · `TO=11.26%` · **`SC=0.5457`**（与官方 `/check` `0.5457` 四位小数完全一致！`PPAC=0.1325`）· 塔：`EUR/D1/EARNINGS` + `MODEL`（同簇备选 `WjYxmdWd` `9.12bp`）
+  2. **`zqAL6v3E`**：**`6.81bp`** · `Sh=2.11` · `Fit=1.18` · `TO=11.44%` · **`SC=0.3770`** · 塔：**`EUR/D1/SENTIMENT (1.4×)`** + `EARNINGS` + `IMBALANCE`
+  3. **`P0PAa93w`**：**`5.78bp`** · `Sh=2.04` · `Fit=1.10` · `TO=17.33%` · **`SC=0.4038`** · 塔：**`EUR/D1/SENTIMENT (1.4×)`** + `NEWS` + `EARNINGS`
+  4. **`xAlE8gdq`**：**`4.64bp`** · `Sh=2.14` · `Fit=1.03` · `TO=16.15%` · **`SC=0.3373`** · 塔：**`EUR/D1/SENTIMENT (1.4×)`** + `NEWS` + `EARNINGS`（与 `P0PAa93w` 正交 `0.6642`）
+  5. **`QPWoMWAQ`**：`3.48bp` · **`Sh=2.71`** · `Fit=1.13` · `TO=28.20%` · **`SC=0.6336`** · 塔：`EUR/D1/IMBALANCE` + `EARNINGS` + `NEWS`
+- **平台相关性后端临时故障定位（严守不假通过红线）**：`15:01 CST` 官方 `/alphas/WjYxmdNP/check` 返回 `PROD_CORRELATION: ERROR`，`/alphas/zqAL6v3E/check` 返回 `SELF_CORRELATION: ERROR`，证实 BRAIN 相关性微服务当前临时宕机（并非我方脚本故障）。已暂缓打 `Useful`（严禁无实数 PC 虚标），将于 **`15:10 CST`**（及服务恢复瞬间）补查实数 PC 并立即自动 PATCH `Useful`！
+- **大满贯 Pack C（`000_S3-R1-C_GRANDSLAM-01..24`，192 FULL）热投在途**：仅跑完前 `46` 条即再爆 **`8` 条 `0-FAIL`** —— **`MACRO (1.2×)` 单批 7/8 狂出**（`pwWpnYKo Sh=2.11 Fit=1.21 6.56bp`、`gJr0mkMl Sh=2.41`）+ **`INSTITUTIONS (1.1×)` 首破**（`0mGaKVz1 Sh=1.89 Fit=1.00 5.57bp`），`SOCIALMEDIA (1.2×)` 正在在途冲刺！
