@@ -6,9 +6,11 @@
 
 ## 代理共用入口
 
-- **王哥 Skill** · [SKILL.md](<C:/Users/31186/.gemini/config/skills/worldquant-brain-cyber-game-king/SKILL.md>) · [帖文索引](<C:/Users/31186/.gemini/config/skills/worldquant-brain-cyber-game-king/references/forum_posts/index.md>)
-- **管理员发帖** · [仓库归档](../../../../reference/forum/admin_posts/) · [来源索引](../../../../reference/forum/audit/标题筛选与来源清单.json) · [WL13229 的 Agent、Skills、MCP 与提示词合集](https://support.worldquantbrain.com/hc/zh-cn/community/posts/43672751791255)
-- **cnhkmcp** · 同一宿主的代理直接用已注册的 `cnhkmcp`。配置位于 `%USERPROFILE%/.codex/config.toml`（`[mcp_servers.cnhkmcp]`）和 `%USERPROFILE%/.dsh/profiles/web/cordis.patch.yml`（`servers.cnhkmcp`）。两者都通过 stdio，用 `C:/Program Files/Python312/python.exe` 启动 [cnhkmcp_server.py](<C:/Users/31186/Documents/Codex/mcp_wrappers/cnhkmcp_server.py>)。BRAIN API 基址为 `https://api.worldquantbrain.com`。[安装包](https://pypi.org/project/cnhkmcp/)
+先打开本地资料，需要核对原帖或下载时再用网页链接。
+
+- **王哥 Skill** · [本地 SKILL.md](<C:/Users/31186/.gemini/config/skills/worldquant-brain-cyber-game-king/SKILL.md>) · [本地帖文索引](<C:/Users/31186/.gemini/config/skills/worldquant-brain-cyber-game-king/references/forum_posts/index.md>)
+- **管理员发帖** · [本地归档](../../../../reference/forum/admin_posts/) · [本地来源索引](../../../../reference/forum/audit/标题筛选与来源清单.json) · [WL13229 合集本地副本](<../../../../reference/forum/admin_posts/WL13229/【专题合集】AgentSkillsMCP 与提示词_43672751791255.md>) · [论坛原帖](https://support.worldquantbrain.com/hc/zh-cn/community/posts/43672751791255)
+- **cnhkmcp** · [本机 Codex 配置](<C:/Users/31186/.codex/config.toml>)（`[mcp_servers.cnhkmcp]`）· [本机 DSH 配置](<C:/Users/31186/.dsh/profiles/web/cordis.patch.yml>)（`servers.cnhkmcp`）· [本机启动脚本](<C:/Users/31186/Documents/Codex/mcp_wrappers/cnhkmcp_server.py>) · [本地 BRAIN API 文档](../../../official_guides/WQAPI_HUALABTECH_REFERENCE.md) · [BRAIN API 地址](https://api.worldquantbrain.com) · [PyPI 安装包](https://pypi.org/project/cnhkmcp/)。同宿主代理直接复用已注册的 stdio 服务。
 
 ## 一、已经有什么
 

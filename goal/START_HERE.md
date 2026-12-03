@@ -2,7 +2,7 @@
 
 默认路线以 [运行配置](run_config.json) 的 `default_track_id` 为准。启动前应用 `AGENTS.md` 和 `wq-d1-closed-loop`。
 
-王哥 Skill、管理员原帖和 `cnhkmcp` 配置见 [代理共用入口](../docs/整理与研究/records/rules/CNHKMCP_WORKFLOW_SKILLS_OPTIMIZATION_20261126.md#代理共用入口)。
+王哥 Skill、管理员原帖和 `cnhkmcp` 配置优先查看 [本地资料与配置](../docs/整理与研究/records/rules/CNHKMCP_WORKFLOW_SKILLS_OPTIMIZATION_20261126.md#代理共用入口)。
 
 ## 路线 ① · 基础优化
 
