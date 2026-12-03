@@ -301,9 +301,22 @@ def test_diverse_template_packs_and_quota_4000_alpha0_switch() -> None:
     assert m2 == "ALPHA0_EXEMPT_ONLY"
     m2b, _ = resolve_quota_queue_policy(4580, normal_done=4520, alpha0_switch_threshold=4500, daily_target=4500, has_pending_normal=True, has_pending_alpha0=True)
     assert m2b == "ALPHA0_EXEMPT_ONLY"
-    # API remaining <= 80 -> safety sleep
+    # API remaining <= 80 -> safety sleep (default)
     m3, _ = resolve_quota_queue_policy(4550, normal_done=4500, alpha0_switch_threshold=4500, daily_target=4500, api_remaining=60, has_pending_normal=True, has_pending_alpha0=True)
     assert m3 == "SLEEP_CAP_REACHED"
+    # With allow_alpha0_below_floor=True (5,000 full burn -> switch to FREE Alphas=0 Stage 1-2!)
+    m3b, _ = resolve_quota_queue_policy(
+        4840, normal_done=4840, alpha0_switch_threshold=5000, daily_target=5000,
+        api_remaining=12, has_pending_normal=True, has_pending_alpha0=True,
+        api_remaining_floor=16, allow_alpha0_below_floor=True,
+    )
+    assert m3b == "ALPHA0_EXEMPT_ONLY"
+    assert not should_stop_rolling_window(
+        window_est_day="2026-12-02", live_est_day="2026-12-02",
+        q_mode="ALPHA0_EXEMPT_ONLY", normal_done=4840, completed_in_win=64,
+        alpha0_switch_threshold=5000, daily_target=5000, has_pending_alpha0=True,
+        api_remaining=12, api_remaining_floor=16, allow_alpha0_below_floor=True,
+    )
     # Above daily_target and NO pending Alphas=0 -> sleep
     m4, _ = resolve_quota_queue_policy(4500, normal_done=4500, alpha0_switch_threshold=4500, daily_target=4500, has_pending_normal=True, has_pending_alpha0=False)
     assert m4 == "SLEEP_CAP_REACHED"

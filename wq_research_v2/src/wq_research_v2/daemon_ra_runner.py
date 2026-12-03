@@ -1395,18 +1395,23 @@ def resolve_quota_queue_policy(
     api_remaining: Optional[int] = None,
     has_pending_normal: bool = True,
     has_pending_alpha0: bool = True,
+    api_remaining_floor: int = 80,
+    allow_alpha0_below_floor: bool = False,
 ) -> tuple[str, str]:
     """Strictly sequential daily quota policy (NO concurrent mixing of normal & exempt Alphas=0):
 
     - Phase 1 (`normal_done < alpha0_switch_threshold`, default < 4500):
       Run ONLY `NORMAL` queue (`NORMAL_ONLY`). Do NOT run `UNUSED_ALPHA0` concurrently!
-    - Phase 2 (`normal_done >= alpha0_switch_threshold`, default >= 4500; slight overshoot OK):
-      Once 4,500 normal simulations are finished, switch cleanly to `ALPHA0_EXEMPT_ONLY`
-      to run `UNUSED_ALPHA0` exempt fields (valid until 2026-12-06) while API remaining > 80.
-    - When `api_remaining <= 80` or both queues exhausted / daily target reached: `SLEEP_CAP_REACHED`.
+    - Phase 2 (`normal_done >= alpha0_switch_threshold`, or `api_remaining <= api_remaining_floor`
+      when `allow_alpha0_below_floor=True`):
+      Switch cleanly to `ALPHA0_EXEMPT_ONLY` to run `UNUSED_ALPHA0` exempt Stage 1-2 fields
+      (valid until 2026-12-06, 0 quota deduction).
+    - When `api_remaining <= api_remaining_floor` (without Alpha0 switch) or queues exhausted: `SLEEP_CAP_REACHED`.
     """
-    if api_remaining is not None and int(api_remaining) <= 80:
-        return "SLEEP_CAP_REACHED", f"api_rem={api_remaining}<=80"
+    if api_remaining is not None and int(api_remaining) <= int(api_remaining_floor):
+        if allow_alpha0_below_floor and has_pending_alpha0:
+            return "ALPHA0_EXEMPT_ONLY", f"api_rem={api_remaining}<={api_remaining_floor} -> Phase-2 ALPHA0_EXEMPT_ONLY (5000满额切免费豁免)"
+        return "SLEEP_CAP_REACHED", f"api_rem={api_remaining}<={api_remaining_floor}"
     eff_norm = int(day_done if normal_done is None else normal_done)
     if int(alpha0_switch_threshold) > 0 and eff_norm < int(alpha0_switch_threshold):
         if has_pending_normal:
@@ -1823,16 +1828,20 @@ def should_stop_rolling_window(
     api_remaining: Optional[int] = None,
     max_batches: Optional[int] = None,
     batches_executed: int = 0,
+    api_remaining_floor: int = 80,
+    allow_alpha0_below_floor: bool = False,
 ) -> bool:
     """Stop the current rolling window immediately on EST platform day rollover, quota floor, or phase switch."""
     if live_est_day != window_est_day:
         return True
     if max_batches is not None and batches_executed >= max_batches:
         return True
-    if api_remaining is not None and api_remaining <= 80:
-        return True
     if q_mode == "ALPHA0_EXEMPT_ONLY":
+        if not allow_alpha0_below_floor and api_remaining is not None and api_remaining <= int(api_remaining_floor):
+            return True
         return False
+    if api_remaining is not None and api_remaining <= int(api_remaining_floor):
+        return True
     threshold = alpha0_switch_threshold if has_pending_alpha0 else daily_target
     return (normal_done + completed_in_win) >= threshold
 
@@ -1927,6 +1936,8 @@ def run_ra_production_loop(
     normal_spec_dir: Optional[Path] = None,
     alpha0_spec_dir: Optional[Path] = None,
     external_only: bool = False,
+    api_remaining_floor: int = 80,
+    allow_alpha0_below_floor: bool = False,
 ) -> dict[str, Any]:
     """Run low-memory D1 RA batches for one region at a time."""
     ledger = LedgerStore()
@@ -2085,6 +2096,7 @@ def run_ra_production_loop(
         # Process in rolling super-windows of 16 specs (up to 128 alphas)
         window_size = max(8, max_slots * 4)
         last_region = None
+        quota_exhausted_est_day: Optional[str] = None
         while normal_spec_dir is not None or alpha0_spec_dir is not None or any(normal_by_reg.values()) or any(alpha0_by_reg.values()):
             if normal_spec_dir is not None:
                 for path in sorted(normal_spec_dir.glob("*.json")):
@@ -2124,6 +2136,24 @@ def run_ra_production_loop(
             normal_done = int(day_stats.get("normal_completed", 0))
             snapshot = quota.last_snapshot
             last_rem = snapshot.remaining_val if snapshot and snapshot.endpoint == "/simulations" and snapshot.est_platform_date == est_day else None
+            if last_rem is None:
+                sim_rl = ledger._conn.execute(
+                    "SELECT MIN(remaining_val) AS min_rem FROM ratelimit_events "
+                    "WHERE est_platform_date=? AND endpoint='/simulations' AND limit_val >= 1000",
+                    (est_day,),
+                ).fetchone()
+                if sim_rl and sim_rl["min_rem"] is not None and int(sim_rl["min_rem"]) <= int(api_remaining_floor):
+                    last_rem = int(sim_rl["min_rem"])
+            if last_rem is None and normal_done >= 4000:
+                recent_429 = ledger._conn.execute(
+                    "SELECT COUNT(*) AS c FROM sim_tasks "
+                    "WHERE est_platform_date=? AND queue_type='NORMAL' AND error_reason LIKE '%HTTP 429%'",
+                    (est_day,),
+                ).fetchone()
+                if recent_429 and int(recent_429["c"]) >= 16:
+                    last_rem = 0
+            if quota_exhausted_est_day == est_day:
+                last_rem = 0
             has_pending_normal = any(bool(q) for q in normal_by_reg.values())
             has_pending_alpha0 = any(bool(q) for q in alpha0_by_reg.values())
             q_mode, q_reason = resolve_quota_queue_policy(
@@ -2134,6 +2164,8 @@ def run_ra_production_loop(
                 api_remaining=last_rem,
                 has_pending_normal=has_pending_normal and not only_free_alpha0,
                 has_pending_alpha0=has_pending_alpha0,
+                api_remaining_floor=api_remaining_floor,
+                allow_alpha0_below_floor=allow_alpha0_below_floor,
             )
             if q_mode == "SLEEP_CAP_REACHED":
                 print(
@@ -2176,9 +2208,12 @@ def run_ra_production_loop(
                 last_region = active_region
 
             completed_in_win = 0
+            consecutive_normal_429 = 0
             touched_regions: set[str] = set()
 
             def _should_stop_now() -> bool:
+                if quota_exhausted_est_day == est_day and q_mode == "NORMAL_ONLY":
+                    return True
                 rem_snap = quota.last_snapshot
                 rem_val = (
                     rem_snap.remaining_val
@@ -2197,14 +2232,34 @@ def run_ra_production_loop(
                     api_remaining=rem_val,
                     max_batches=max_batches,
                     batches_executed=batches_executed,
+                    api_remaining_floor=api_remaining_floor,
+                    allow_alpha0_below_floor=allow_alpha0_below_floor,
                 )
 
             def _on_done(bid: str, reg: str, n_items: int, res: dict[str, int], elapsed: float) -> None:
                 nonlocal batches_executed, total_completed, gate1_hits, gate3_hits, completed_in_win
+                nonlocal consecutive_normal_429, quota_exhausted_est_day
                 batches_executed += 1
                 total_completed += res["completed"]
                 completed_in_win += res["completed"]
                 touched_regions.add(reg)
+                if q_mode == "NORMAL_ONLY":
+                    if res["completed"] > 0:
+                        consecutive_normal_429 = 0
+                    elif res["unobserved"] > 0:
+                        err_row = ledger._conn.execute(
+                            "SELECT 1 FROM sim_tasks WHERE batch_id=? AND error_reason LIKE '%429%' LIMIT 1",
+                            (bid,),
+                        ).fetchone()
+                        if err_row is not None:
+                            consecutive_normal_429 += 1
+                            if consecutive_normal_429 >= 2:
+                                quota_exhausted_est_day = est_day
+                                print(
+                                    f"[RA-DAEMON] [TRACK:{track_name}] Detected 2 consecutive NORMAL HTTP 429 batches on EST {est_day}; "
+                                    f"marking NORMAL quota exhausted to switch cleanly to Phase-2 Alpha0!",
+                                    flush=True,
+                                )
                 rows = ledger._conn.execute(
                     "SELECT task_id, alpha_id, dataset_id, sharpe, fitness, turnover, margin, returns, checks_json "
                     "FROM sim_tasks WHERE batch_id=? AND status IN ('COMPLETED_FULL','COMPLETED_QUICK')",
@@ -2307,6 +2362,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--prune-jaccard", type=float, default=0.78, help="Max token Jaccard similarity before pruning redundant seeds")
     p.add_argument("--prune-max-per-field", type=int, default=2, help="Max promoted seeds kept per (region, dataset, field)")
     p.add_argument("--prune-max-per-dataset", type=int, default=6, help="Max promoted seeds kept per (region, dataset)")
+    p.add_argument("--api-remaining-floor", type=int, default=80, help="Stop NORMAL when live /simulations remaining <= this floor")
+    p.add_argument("--alpha0-on-quota-exhausted", action="store_true", help="Switch to FREE Alphas=0 Stage 1-2 queue once NORMAL hits daily_target or api-remaining-floor")
     p.add_argument("--loop", action="store_true", help="Continuously loop across EST platform days")
     args = p.parse_args(argv)
     if args.normal_spec_dir is not None and (
@@ -2348,6 +2405,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             normal_spec_dir=args.normal_spec_dir,
             alpha0_spec_dir=args.alpha0_spec_dir,
             external_only=args.external_only,
+            api_remaining_floor=args.api_remaining_floor,
+            allow_alpha0_below_floor=args.alpha0_on_quota_exhausted,
         )
         print("[RA-DAEMON] Pass finished:", json.dumps(res), flush=True)
         if not args.loop or args.max_batches is not None:
