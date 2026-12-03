@@ -908,7 +908,12 @@ def build_controller_prompt(
         top_audited=2,
     )
     exp_card = packet.render_compact_markdown(max_bytes=2400)
-    handoff = json.dumps(build_startup_handoff(), ensure_ascii=False, separators=(",", ":"))
+    startup = build_startup_handoff()
+    startup["latest_cases"] = {
+        kind: [case["case_id"] for case in cases]
+        for kind, cases in startup["latest_cases"].items()
+    }
+    handoff = json.dumps(startup, ensure_ascii=False, separators=(",", ":"))
 
     return (
         f"你是 WorldQuant BRAIN 路线 ④「{TRACK_NAME_ZH}」(`{TRACK_ID}`) 的 {controller} 主控 Agent。\n"

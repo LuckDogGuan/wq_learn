@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-12-02T08:09:30+08:00",
+  "updated_at": "2026-12-02T21:00:00+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -403,6 +403,46 @@
       "verdict": "[有效 · 路线⑥首条严格 Useful!] tail(0.20, 0.80, 0.5) 单轴同时拉升 Sharpe (+0.02)、Sub-Universe (+0.10)、IS Ladder (+0.10) 并将 PC 从 0.7079 (ge070=1) 一举压穿至 0.6864 (ge070=0, ge080=0)！官方 /check 100% 全绿 0-FAIL，已自动 PATCH Useful (SC 0.197 PC 0.686)！",
       "metric_delta": "d599NYkx (Sh=2.29, Sub=1.21/1.19, Lad=2.06/2.02, SC=0.1912, PC=0.7079 ge070=1) -> zqAgqzRd (Sh=2.31, Fit=1.04, TO=26.60%, Mgn=4.04bp, Sub=1.31/1.20 PASS, Lad=2.16/2.02 PASS, SC=0.1974 PASS, PC=0.6864 PASS ge070=0, PATCH Useful)；同批 np6mpb88 (PC=0.7092) 与 d59Y5wZv (PC=0.7220) 均官方 /check 全绿，按严控 PC<0.70 规则 PATCH SC_PASS。",
       "reusable_rule": "【路线⑥终极通关模板】if_else(rank(adv20) > 0.45, group_neutralize(tail(min(rank(A), rank(B)), lower=0.20, upper=0.80, newval=0.5), industry), 0) + COUNTRY d=2 tr=0.06！要求 A、B 两分支均已验过 2Y/Ladder>=1.58（反例见 OPT-22 盲融无 2Y 分支致 Ladder FAIL）。"
+    },
+    {
+      "case_id": "EFF-50",
+      "region_dataset": "[V][C] EUR/TOP2500/techindi_model + 5 蓝海新集 · Route 6 双因子实盘入库 OS（OS=104）+ 104-OS 实盘正交母版验真与 Wave-7 Pack-F 预部署",
+      "controlled_change": "1) 实盘复查 OS 池状态确认 zqAgqzRd (Useful, SC 0.197 PC 0.686) 与 wpNNaEN1 (SC_PASS, SC 0.330 PC 0.712) 均已入库 ACTIVE OS (102->104)；2) 对 Wave-7 OPT 候选母版做 104-OS 实时 /correlations/self 与 /prod 预筛，剔除已与 zqAgqzRd 碰撞的 tm_15 q4_p3 / tm_16 q5_p1 与 wpNNaEN1 簇；3) 预部署 Wave-7 Pack-F（244 批 1,952 条，32 OPT FULL + 1,920 QUICK 跨 6 蓝海集）至广州并通过 DSH hub-7-mx5iyxbu 10/10 审计。",
+      "verdict": "[有效 · 防碰撞前置预筛] 实盘证实 KPVVroop (tm_18: 104-OS SC=0.4098, PC=0.6604 ge070=0) 与 pwWWb91x (tm_8: 2Y=2.12, 104-OS SC=0.4759, PC=0.6289 ge070=0) 在 zqAgqzRd/wpNNaEN1 入库后仍保持极低 SC 与零 PC 碰撞，是纽约 2026-12-02 13:00 CST 开盘直出多条正交 Useful 的最优母版。",
+      "metric_delta": "OS 总数 102 -> 104（zqAgqzRd + wpNNaEN1 入库）；xAllJxQm 同源 SC 0.1873 -> 0.7332（成功拦截避免重复消耗额度）；Wave-7 244 批 1,952 条本地/广州双 load_wave+verify_parents PASS、DSH hub-7-mx5iyxbu 10/10 PASS。",
+      "reusable_rule": "每当有新 Useful/SC_PASS 入库 OS 后，下一波 S3-R6-OPT 与模板包生成前必须立即屏蔽已入库字段簇并对新母版执行 104-OS 实时 SC/PC 零额度预检，确保新日额度 100% 投向严格正交低 PC 矿脉。"
+    },
+    {
+      "case_id": "EFF-51",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 路线① 5:5 多模板轮动首包 R1PA 突破 158 样本（双未验证模板晋级 GOOD）+ 4 未点亮类别出苗",
+      "controlled_change": "在 EUR/TOP1200/D1 未点亮类别（排除 other/fundamental/pv/model/analyst/risk）上，用同字段同设置 4 GOOD + 4 UNVERIFIED 配对跑满 648 条 NORMAL QUICK（每模板 158 样本，超过 100 次路线①考核线）。",
+      "verdict": "[有效 · 5:5 轮动验证成功] 原 UNVERIFIED 模板 R1-cf85c9c0a40e (ts_av_diff 66 -> group_zscore) 拿到 5 命中/最高 Sh=1.35、R1-00755cf191e1 (signed_power 1.5 + country*industry) 拿到 4 命中/多条 12–25bp，双双反超原 GOOD 模板并正式晋级 GOOD 池；同时在 sentiment27 (1.4x, 6/72 命中 10–25.6bp)、macro27 (1.2x, 2Y=2.10)、imbalance5 (1.0x, Sh=1.35) 与 insider_agg_matrix (1.1x, 2 命中) 4 个 0-OS 空白类别挖出清晰信号。",
+      "metric_delta": "R1-cf85c9c0a40e: 158 samples, 5 hits >=0.80, 1 >=1.25 (maxSh=1.35 LL8EO0Gm; macro27 pwWxE0bv Sh=1.13 2Y=2.10); R1-00755cf191e1: 158 samples, 4 hits (sentiment27 LL8EX8l9 12.71bp, 2rG9ZLPx 25.38bp); 已自动晋级 000_S3 FULL 与 R1PD/R1PE Wave-2 278 批 (2,224 sims)。",
+      "reusable_rule": "EUR/TOP1200 非量价/事件类空白类别（sentiment27 / macro27 / imbalance5 / insider_agg_matrix）上，ts_av_diff(66) 与 signed_power(ts_mean(10), 1.5) 显著优于纯 decay 排名模板，正式晋级为路线①新 GOOD 主力模板并配对 4 个新未验证模板（avdiff126 / tsr252 / winsorize / delta22）继续 5:5 轮动。"
+    },
+    {
+      "case_id": "EFF-52",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 8×4 双环盲筛满 100 样本实证晋级（R1-unv-winz66-ci / R1-0254eecbb6c2）+ 4 弱模板拉黑 + 单集 ATOM 高 Margin 苗子爆发",
+      "controlled_change": "严格隔离纯一二阶段盲筛（剔除 23 个 Stage-3 二次精修模板），汇总 2,328 条 NY 2026-12-02 NORMAL 样本并按 100 次硬线淘汰/晋级。",
+      "verdict": "[有效 · 双环数据闭环生效] UNVERIFIED 模板 R1-unv-winz66-ci（114 样本 11 命中=9.65%，maxSh=1.49）与 R1-0254eecbb6c2（186 样本 8 命中=4.30%，maxSh=1.34）双双晋级 GOOD 环；同时自动揪出 4 个满 100 次低产模板永久拉黑（黑名单 7→11）；macro27（GrQK60J3 Sh=1.22/2Y=1.84 PASS/24.32bp、58GAjrAX Fit=1.54/35.69bp）与 sentiment27（LL8meO0M Sh=1.17/40.15bp/2Y=1.55）均冒出高 Margin 单集 ATOM 苗子，已即时热投 4 批 32 条 maxTrade=ON 单集 ATOM FULL（含 imbalance5/earnings ts_target_tvr_decay）。",
+      "metric_delta": "R1-unv-winz66-ci: 11/114 (9.65%, max 1.49); R1-0254eecbb6c2: 8/186 (4.30%, max 1.34); 新拉黑 4 模板: R1-eur-z126-cs-d10 (0/100), R1-unv-avdiff126-ci (2/184=1.09%), R1-eur-z66-ci-d5 (2/149=1.34%), R1-ac2aaf89c616 (3/222=1.35%); W6 148 批 (1,184 条) DSH hub-23 审计全绿 PASS。",
+      "reusable_rule": "EUR/TOP1200/D1 空白类别优先采用「同数据集内双支融合（保持 SINGLE_DATA_SET ATOM 豁免 IS_LADDER_SHARPE）」配 Stage 2–4 默认 maxTrade='ON'，高换手(>18%)接 ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02..0.12)，低换手(<8%)跳过降换手保 Margin 与 Sharpe。"
+    },
+    {
+      "case_id": "EFF-53",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 Wave-6 满载收官（3,610/4,200）：earnings_sent_matrix 首破 1.25 晋升好集 + news59 首现 Sh=1.50/2Y=2.20 单集 ATOM 苗子 + 刚晋级模板稳居命中率前 3",
+      "controlled_change": "运行升级版 18 GOOD / 24 UNV 双环（Wave-6 144 批 1,152 条，0 黑名单模板）横扫四大存活空白集新中性化，并复盘全量 3,610 条 NY 2026-12-02 战果。",
+      "verdict": "[有效 · 空白类别多点破冰] earnings_sent_matrix (1.2×) 在 COUNTRY 中性化下首破 >=1.25（GrQz03qJ Sh=1.26, Fit=0.74, TO=7.9%, Mgn=10.96bp，Sub PASS；N1KzWw58 Sh=1.23, 11.06bp）正式晋升 GOOD_DATASET；news59 (1.4×) 在刚晋级的新星模板 R1-unv-winz66-ci 下打出 kq8GmZGd（Sh=1.50, LOW_2Y_SHARPE=2.20 PASS, Sub PASS, TO=29.3%），成为首个高 2Y 单集新闻 ATOM 突破口；imbalance5 在 W6 刷新 QUICK 纪录至 Sh=2.00（MPgeZJOn）；新晋模板 R1-unv-winz66-ci（14/146=9.59%）与 R1-0254eecbb6c2（15/268=5.60%）分别位列全场命中率第 1 与第 3。",
+      "metric_delta": "GrQz03qJ Sh=1.26 Mgn=10.96bp; kq8GmZGd Sh=1.50 2Y=2.20; MPgeZJOn Sh=2.00; 已即时热投 5 批 40 条 maxTrade='ON' S3 FULL（000_S3-16..20，含 news59 9法降换手）+ Wave-7 144 批 1,152 条补足队列唤醒守护服务（DSH hub-25 全绿 PASS）。",
+      "reusable_rule": "EUR/TOP1200 空白类别上 COUNTRY 中性化对 earnings_sent_matrix 与 news59 提效显著；高 2Y(>2.0) 但高换手(>25%) 的单集 ATOM 苗子（如 news59 kq8GmZGd）优先用 Stage 3-4 固定流程 maxTrade='ON' + ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02..0.12) / decay ∈ {5,10,20} 降换手冲 Fitness>=1.0。"
+    },
+    {
+      "case_id": "EFF-54",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 Stage 3-4 冲刺（4,228→5,000）斩获三塔同点亮 Useful 冠军 LL8zo9o1（SC 0.271 / PC 0.464）+ 2 条高 Margin SC_PASS（O06zdPl1 / 0mGgZ3JK）",
+      "controlled_change": "针对纯 imbalance5×earnings_sent_matrix 双支卡死 IS_LADDER_SHARPE=1.56/1.58 的瓶颈，以 min(rank(imb5×earn), rank(news59_mws59_event_time_value)) 引入第 3 支高 2Y 新闻分支（news59 2Y=2.20-2.33），执行 576 FULL Stage 3-4 冲刺并完成 104-OS 本地 SC、3×3 池内正交与 pc_poller 实盘 PC + /check 终检。",
+      "verdict": "[有效 · 重大破冰 · 已自动 PATCH Useful] LL8zo9o1（REVERSION_AND_MOMENTUM, d=0, tr=0.06）全项 0-FAIL + 实盘 /check PASS + 104-OS SC=0.2708 (<0.65) + 远程 PC=0.4637 (<0.70, >=0.60 桶 0 个碰撞！)，一举同时点亮 3 个 EUR/D1 0-OS 空白塔（NEWS 1.4× + EARNINGS 1.2× + IMBALANCE 1.0×），已按红线自动 PATCH tags=['Useful'] 与 name='SC 0.271 PC 0.464'！同式 COUNTRY 变体 O06zdPl1（Sh=2.31, Fit=1.17, Mgn=5.14bp, Lad=1.98, SC=0.3888, PC=0.7095 仅超 0.0095 且 >=0.70 仅 4 个）与 0mGgZ3JK（Sh=2.30, Fit=1.15, Mgn=5.01bp, Lad=1.90, SC=0.4007, PC=0.7113 >=0.70 仅 2 个且 /check 豁免 PASS）均严格按 PC<0.70 铁律 PATCH tags=['SC_PASS']；且 REVERSION_AND_MOMENTUM 相对 COUNTRY 实证单轴降 PC 高达 -0.2458（0.7095→0.4637）且与 COUNTRY 池内正交（0.6630/0.5673 < 0.68）！",
+      "metric_delta": "LL8zo9o1: Sh=2.28, Fit=1.05, TO=23.07%, Mgn=4.22bp, Sub=1.67/1.40 PASS, Lad(2Y)=2.03/2.02 PASS, SC=0.2708, PPAC=0.0675, PC=0.4637 -> PATCH Useful; O06zdPl1 (5.14bp, SC=0.389, PC=0.710) & 0mGgZ3JK (5.01bp, SC=0.401, PC=0.711) -> PATCH SC_PASS; 已立即热投 14 批 112 FULL Trio Upgrade Pack（000_S3-R1-A_TRIO_UP-01..14）用 9 法降换手将 LL8zo9o1 Margin 冲向 8-12bp+ 并扫 CROWDING/STATISTICAL/SNF 把 O06zdPl1 PC 压穿 0.65！",
+      "reusable_rule": "EUR/TOP1200 空白类别跨集三支融合（imbalance5 × earnings_sent_matrix × news59）可一举打穿 IS_LADDER_SHARPE 并同时点亮三座空白高倍金字塔；同一表达式由 COUNTRY 切至 REVERSION_AND_MOMENTUM 可在保住 0-FAIL 的前提下猛降 PC ~0.25 并与 COUNTRY 形成 <0.68 正交双胎！"
     }
   ],
   "ineffective_cases": [
@@ -816,6 +856,38 @@
       "verdict": "[无效/Bug定位] 1) reverse(group_rank) 值域 [-1,0] 中心为 -0.5，else=0.5 将剔除小盘变成极值最大多头，导致 70 条 0 命中（maxSh=0.77）；2) O066lpkJ (1.41/1.58) 与 gJrrnZJK (1.51/1.58) 实时 /check 均为 IS_LADDER_SHARPE FAIL，属 PPA-First 掩盖假象。",
       "metric_delta": "R6-PE-ADM-04 (0/35, maxSh=0.77) vs 同字段正向 R6-PE-ADM-03 (4/35 >=1.25, maxSh=2.70)；O066lpkJ/gJrrnZJK 被拦截未误打标。",
       "reusable_rule": "反向分支做 if_else(..., 0.5) 门控时，必须把 reverse 放在 group_rank 内部（group_rank(reverse(x), grp)）确保输出恒在 [0,1] 中心 0.5，或统一采用后置 group_neutralize(..., industry) 配 else=0！"
+    },
+    {
+      "case_id": "INEFF-51",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 未点亮类别 Alphas=0 豁免字段初筛止损（news20/17/23/7, sentiment21, other553, socialmedia15）",
+      "controlled_change": "在 EUR/TOP1200/D1 路线① 5:5 多模板轮动下，对 18 个实盘核验 alphaCount==0 豁免字段执行 408 条 UNUSED_ALPHA0 QUICK 免费初筛。",
+      "verdict": "[无效/停跑] 408 条完成 0 条达到 Sharpe>=0.80（maxSh=0.66），信噪比极低；按用户指示停跑豁免字段，立刻切入多未点亮类别 NORMAL_ONLY 队列利用当日剩余 2,057 常规额度。",
+      "metric_delta": "408/408 COMPLETED_QUICK (unobs=0, 0×429): sentiment21(32, max 0.66), news23(64, max 0.66), news20(80, max 0.66), news7(32, max 0.65), other553(48, max 0.62), socialmedia15(80, max 0.52), news17(72, max 0.46)，0 条 >=0.80。",
+      "reusable_rule": "EUR/TOP1200 未点亮类别剩余 alphaCount==0 字段多为事件计数/低频弱向量，不再消耗时间跑豁免队列，优先用常规额度多类别并跑优质 MATRIX/VECTOR 主力字段（news46/17/50, sentiment21/27, insider_agg_matrix, fund_holdings_panel, institutions6, socialmedia12, macro27, imbalance5, earnings）。"
+    },
+    {
+      "case_id": "INEFF-52",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 跨集双支 imbalance5×earnings_sent_matrix 套 decay=5（000_S3-10/11）+ 5 个 Wave-5 新集早停止损",
+      "controlled_change": "对跨集非 ATOM 双支（P0PxAO0W Lad=1.54 / xAlVLO8J Lad=1.56）尝试 decay=5（RAM/CROWDING, 16 FULL），并对 news85/news84/news76/sentiment26/macro10 做 Wave-5 盲筛。",
+      "verdict": "[无效/天花板止损] 快速衰减信号 imbalance5 上加 decay=5 虽将 Margin 由 7.63bp 抬升至 9.71bp（QPWNr59r），但 Sharpe 由 2.17 跌至 1.84、IS_LADDER_SHARPE 由 1.56 跌至 1.45；跨集非 ATOM 均卡死在 Ladder 1.56/1.58，改切单集 ATOM 路线。同期 Wave-5 五个新集（news85 1/56、news84 0/48、news76 0/88、sentiment26 1/64、macro10 0/40）均触发 48 条自动早停及时止损。",
+      "metric_delta": "000_S3-10/11 (16 FULL): best QPWNr59r Sh=1.84 Fit=1.09 TO=9.1% Mgn=9.71bp Lad=1.45/1.58, akRQ2qv1 Sh=1.76 Lad=1.53/1.58; 5 个 W5 新集 0 条 >=1.25。",
+      "reusable_rule": "imbalance5 等快信号对 decay=5 敏感易折损近 2 年 Ladder；且跨集融合会丢失 ATOM 豁免，应优先同数据集内双支融合维持 SINGLE_DATA_SET，仅在 TO>18% 时用 maxTrade='ON' + ts_target_tvr_decay 控制换手。"
+    },
+    {
+      "case_id": "INEFF-53",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 000_S3-15 (earnings CROWDING 融合) 与 000_S3-18 (news59×imb5 CROWDING 融合) 衰减验证",
+      "controlled_change": "在 maxTrade='ON' + CROWDING 中性化下测试 earnings_sent_matrix 内部双支（000_S3-15）及 news59×imbalance5 双支融合（000_S3-18）。",
+      "verdict": "[无效/中性化错配] earnings_sent_matrix 在 CROWDING 中性化下从 COUNTRY 的 1.26 跌至 0.38（验证 earnings 强依赖 COUNTRY 中性化而非 CROWDING）；news59×imbalance5 在 CROWDING 下最高仅 1.01（VkMzO3KJ），虽 ts_target_tvr_decay(target_tvr=0.02) 将 Margin 抬至 21.71bp（E5mzkeoP, TO=2.4%），但双支方向与中性化未对齐，主攻改守 COUNTRY 中性化下的单集 ATOM（000_S3-16/17/20）。",
+      "metric_delta": "000_S3-15 max Sh=0.38 (mLK0K126); 000_S3-18 max Sh=1.01 (VkMzO3KJ), max Mgn=21.71bp (E5mzkeoP TO=2.4%)。",
+      "reusable_rule": "Stage 3 精修必须先锁死母版胜出的中性化（如 earnings_sent_matrix 与 news59 的 COUNTRY），不可在首次精修时顺手切换至 CROWDING 以免抹掉核心 Alpha。"
+    },
+    {
+      "case_id": "INEFF-54",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 Sprint-17..65 (maxTrade='ON' 对中小盘新闻/失衡信号硬限流实证) & O06zdPl1/0mGgZ3JK COUNTRY 轻度 PC 拥挤",
+      "controlled_change": "1) 在 SPRINT-17..65（49 批 392 条 FULL）中对 imbalance5/macro27/sentiment27/news59 批量施加 maxTrade='ON'；2) 核验 O06zdPl1 与 0mGgZ3JK 的 investabilityConstrained 子指标及 COUNTRY 中性化下的远程 PC。",
+      "verdict": "[无效/限流折损定位] 1) EUR/TOP1200 中盘流动性较 USA 偏薄，无门槛开启 maxTrade='ON' 会直接触发平台 investabilityConstrained 成交额截断（实测 LL8zo9o1/O06zdPl1 在 investabilityConstrained 下 Sharpe 从 2.28-2.31 腰斩至 1.04-1.16），导致 SPRINT-17..65 连续 49 批 0 条达 Sh>=1.58（最高仅 earnings j2VxR8r9 Sh=1.16/12.28bp）；2) O06zdPl1/0mGgZ3JK 在 COUNTRY 下 PC=0.7095/0.7113 略超 0.70（>=0.70 仅 2-4 个），而同式切 REVERSION_AND_MOMENTUM（LL8zo9o1）立刻将 PC 砸至 0.4637。",
+      "metric_delta": "SPRINT-17..65 (maxTrade='ON'): 0/392 >= 1.58 (max Sh=1.16, Mgn=12.28bp)；同期 SPRINT-15..16 (maxTrade='OFF' Unlit Trio): 3/16 达成 0-FAIL（LL8zo9o1 Useful SC 0.271 PC 0.464, O06zdPl1/0mGgZ3JK SC_PASS）。",
+      "reusable_rule": "EUR/TOP1200 Stage 3-4 开启 maxTrade='ON' 时仅保留与 ts_target_tvr_decay(target_tvr=0.02..0.05) 配对的精准对照批（如 A_TRIO_UP-13），高胜率精修主线必须以无截断 Trio 母版配 Gold-81 9 法降换手（decay∈{5,10,20} + ts_target_tvr_decay + ts_decay_linear + hump + 流动性分层衰减）冲 Margin 与 Fitness。"
     }
   ]
 }
