@@ -1,0 +1,357 @@
+{
+  "schema_version": "route1_dual_ring_8x4_v1",
+  "updated_at": "2026-12-03T03:00:00+08:00",
+  "format": "8x4 = 32 per group (1G01+2G02 = 16 verified GOOD first, 3U01+4U02 = 16 UNVERIFIED second)",
+  "stage3_separation_rule": "Stage-3 secondary-refinement templates NEVER count into blind Stage-1/2 stats or GOOD ring.",
+  "blacklist_rule": "Blind Stage-1/2 >= 100 samples with 0 >= 1.25 and <= 1.5% >= 0.80 -> permanently BLACKLISTED.",
+  "cursors": {
+    "good_cursor": 0,
+    "unv_cursor": 0
+  },
+  "good_ring_count": 19,
+  "unverified_ring_count": 23,
+  "blacklisted_count": 11,
+  "stage3_excluded_count": 23,
+  "good_ring": [
+    {
+      "id": "R1-30d0f2820363",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_zscore({x}, industry)"
+    },
+    {
+      "id": "R1-671ffc575acd",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_zscore(ts_mean({x}, 22), subindustry)"
+    },
+    {
+      "id": "R1-43dff8d9cd31",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"
+    },
+    {
+      "id": "R1-2c69f8a9bfcc",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_decay_linear({x}, 10), subindustry)"
+    },
+    {
+      "id": "R1-7de0cbb25b20",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-6f14bfbb61ee",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_zscore({x}, 120), industry)"
+    },
+    {
+      "id": "R1-0211769e031b",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_rank({x}, 252), subindustry)"
+    },
+    {
+      "id": "R6-PB-TOP-03",
+      "side": "TOP100_2026Q4",
+      "fmt": "winsorize(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, subindustry)), std=3)"
+    },
+    {
+      "id": "R6-PB-ADM-01",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_zscore(ts_decay_linear({x}, 20), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-winz66-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"
+    },
+    {
+      "id": "R1-0254eecbb6c2",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "rank(ts_zscore({x}, 66))"
+    },
+    {
+      "id": "R1-4ac476ab662b",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"
+    },
+    {
+      "id": "R1-87deda3f768e",
+      "side": "TOP100_2026Q4",
+      "fmt": "signed_power(group_zscore({x}, industry), 1.5)"
+    },
+    {
+      "id": "R1-7b66bd1fc394",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_neutralize(ts_decay_linear({x}, 10), subindustry)"
+    },
+    {
+      "id": "R1-e094ac0913a7",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "tail(group_rank(ts_decay_linear({x}, 10), subindustry), lower=0.20, upper=0.80, newval=0.5)"
+    },
+    {
+      "id": "R6-PB-TOP-01",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_rank(ts_mean({x}, 10), 126), subindustry)"
+    },
+    {
+      "id": "R1-cf85c9c0a40e",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-00755cf191e1",
+      "side": "TOP100_2026Q4",
+      "fmt": "signed_power(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, industry)), 1.5)"
+    },
+    {
+      "id": "R1-unv-tsr252-d10-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_rank(ts_decay_linear({x}, 10), 252), group_cartesian_product(country, industry))",
+      "promoted_at": "2026-12-03T03:00:00+08:00",
+      "promotion_evidence": "n=210, ge125=1 (max=1.38), ge080=8 (3.81%)"
+    }
+  ],
+  "unverified_ring": [
+    {
+      "id": "R1-unv-winz126-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"
+    },
+    {
+      "id": "R1-031ae307d101",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_sum(ts_zscore({x}, 22), 10), subindustry)"
+    },
+    {
+      "id": "R1-unv-dec5-gneut-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-tsir252-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_ir({x}, 252), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-dlt22-dec10-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_delta(ts_decay_linear({x}, 10), 22), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-tsir66-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_zscore(ts_ir({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-unv-tsir126-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_ir({x}, 126), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-sp05-gz-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"
+    },
+    {
+      "id": "R1-unv-sp05-dec10-sub",
+      "side": "TOP100_2026Q4",
+      "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)"
+    },
+    {
+      "id": "R1-unv-tsr66-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_rank({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-unv-tsr66-m5-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_rank(ts_mean({x}, 5), 66), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-gscale-dec10-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_scale(ts_decay_linear({x}, 10), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-gscale-z66-sub",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-unv-qnorm-m10-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "quantile(group_rank(ts_mean({x}, 10), subindustry), driver=gaussian)"
+    },
+    {
+      "id": "R1-unv-qnorm-z66-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "quantile(group_rank(ts_zscore({x}, 66), group_cartesian_product(country, industry)), driver=gaussian)"
+    },
+    {
+      "id": "R1-unv-tssum22-gz-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_zscore(ts_sum({x}, 22), subindustry)"
+    },
+    {
+      "id": "R1-unv-tsm5-gz-sub",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"
+    },
+    {
+      "id": "R1-unv-avdiff252-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"
+    },
+    {
+      "id": "R1-unv-dlt66-gz-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_zscore(ts_delta(ts_mean({x}, 10), 66), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-tail25-z66-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"
+    },
+    {
+      "id": "R1-unv-tail25-m22-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "tail(group_rank(ts_mean({x}, 22), group_cartesian_product(country, industry)), lower=0.25, upper=0.75, newval=0.5)"
+    },
+    {
+      "id": "R1-unv-gneut-z66-ind",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"
+    },
+    {
+      "id": "R1-unv-tsstd-ratio-sub",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_zscore(ts_decay_linear({x}, 20), 252), subindustry)"
+    }
+  ],
+  "blacklisted_templates": {
+    "R6-PD-ADM-03-volscale": {
+      "skeleton": "group_rank(divide(ts_mean({x}, 10), ts_std_dev(returns, 22)), industry)",
+      "stage12_samples": 126,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.77,
+      "reason": "0/126 >= 0.80 in blind EUR Stage-1/2 QUICK (INEFF-49)",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R6-PB-ADM-03-adv20-hardcut": {
+      "skeleton": "if_else(rank(adv20) > 0.40, group_rank(ts_decay_linear({x}, 10), subindustry), 0)",
+      "stage12_samples": 250,
+      "hits_ge_080": 1,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.92,
+      "reason": "0/250 >= 1.25 in blind EUR Stage-1/2 QUICK; adv20 hard-cut belongs only to Stage-3 (INEFF-48)",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R6-PD-TOP-01-tvr12-ci-gz": {
+      "skeleton": "ts_target_tvr_decay(group_zscore({x}, group_cartesian_product(country, industry)), target_tvr=0.12)",
+      "stage12_samples": 126,
+      "hits_ge_080": 4,
+      "hits_ge_125": 0,
+      "max_sharpe": 1.11,
+      "reason": "0/126 >= 1.25 in blind EUR Stage-1/2 QUICK (rev side 0/63 >= 0.80)",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R6-PC-TOP-01-sub-gz-d22": {
+      "skeleton": "group_zscore(ts_delta(ts_mean({x}, 5), 22), subindustry)",
+      "stage12_samples": 190,
+      "hits_ge_080": 1,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.83,
+      "reason": "0/190 >= 1.25 and 0.5% >= 0.80 in blind EUR Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R1-00c73524bb41": {
+      "skeleton": "group_rank(ts_av_diff({x}, 22), industry)",
+      "stage12_samples": 100,
+      "hits_ge_080": 1,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.83,
+      "reason": "0/100 >= 1.25 and 1.0% >= 0.80 in blind EUR/TOP1200 Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R1-09a8ea74c1ad": {
+      "skeleton": "group_rank(ts_scale(ts_mean({x}, 5), 126), subindustry)",
+      "stage12_samples": 100,
+      "hits_ge_080": 1,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.89,
+      "reason": "0/100 >= 1.25 and 1.0% >= 0.80 in blind EUR/TOP1200 Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R6-PE-ADM-04-rev-adv20-bug": {
+      "skeleton": "if_else(rank(adv20) > 0.20, reverse(group_rank(ts_zscore(ts_decay_linear({x}, 10), 126), group_cartesian_product(country, subindustry))), 0.5)",
+      "stage12_samples": 70,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.77,
+      "reason": "0/70 >= 0.80 due to [-1,0] reverse center vs else=0.5 mismatch (INEFF-50)",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R1-eur-z126-cs-d10": {
+      "skeleton": "group_rank(ts_zscore(ts_decay_linear({x}, 10), 126), group_cartesian_product(country, subindustry))",
+      "stage12_samples": 100,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.68,
+      "reason": "0/100 >= 0.80 in blind EUR/TOP1200 Stage-1/2 QUICK (same skeleton as R6-PD-TOP-03)",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R1-unv-avdiff126-ci": {
+      "skeleton": "group_zscore(ts_av_diff({x}, 126), group_cartesian_product(country, industry))",
+      "stage12_samples": 184,
+      "hits_ge_080": 2,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.89,
+      "reason": "2/184 (1.09% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R1-eur-z66-ci-d5": {
+      "skeleton": "group_rank(ts_zscore(ts_decay_linear({x}, 5), 66), group_cartesian_product(country, industry))",
+      "stage12_samples": 149,
+      "hits_ge_080": 2,
+      "hits_ge_125": 0,
+      "max_sharpe": 1.06,
+      "reason": "2/149 (1.34% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK (same skeleton as R6-PE-TOP-01)",
+      "blacklisted_at": "2026-12-02"
+    },
+    "R1-ac2aaf89c616": {
+      "skeleton": "group_rank(ts_decay_linear({x}, 10), group_cartesian_product(country, subindustry))",
+      "stage12_samples": 222,
+      "hits_ge_080": 3,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.86,
+      "reason": "3/222 (1.35% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-02"
+    }
+  },
+  "stage3_refiner_only_ids": [
+    "R1-173bbd0c1768",
+    "R1-1d8b73e68e28",
+    "R1-23126552bb56",
+    "R1-285438d5906e",
+    "R1-416c47bee94b",
+    "R1-44c16cffcf37",
+    "R1-462951b8c23c",
+    "R1-4890154d931b",
+    "R1-4ce354725619",
+    "R1-5a963bf4c474",
+    "R1-72c59993e681",
+    "R1-73a4e345a07f",
+    "R1-881728c66027",
+    "R1-b3fc3e420327",
+    "R1-c00ae679768b",
+    "R1-c0fe427f1e2d",
+    "R1-cd84caf02799",
+    "R1-daf7304d2735",
+    "R1-db76ee68253f",
+    "R1-e3c703139ce6",
+    "R1-eb698cb3c54d",
+    "R1-f3da6d849c9a",
+    "ZQAG-POSTNEUT-TAIL20"
+  ]
+}
