@@ -19,10 +19,6 @@ EVIDENCE_TTL_MINUTES = 30
 BUSY_DELAY_SECONDS = 10
 
 
-class PollWindowEnded(Exception):
-    """The next request would begin after this polling window."""
-
-
 class ScreenEvidence:
     def __init__(self, store: ScreenStore, client: Any, cache: LocalSCEngine, *, pace=1.0):
         self.store = store
@@ -31,7 +27,6 @@ class ScreenEvidence:
         self.pace = pace
         self.last_request = 0.0
         self.paused_until = 0.0
-        self.deadline: float | None = None
         self.network_available = getattr(client, "network_available", None)
         self.detail_reads = 0
         self.pool_fresh = False
@@ -45,11 +40,7 @@ class ScreenEvidence:
         return self._send(self.client.patch, endpoint, **kwargs)
 
     def _send(self, method, endpoint: str, **kwargs):
-        now = time.monotonic()
-        next_request = max(now, self.last_request + self.pace, self.paused_until)
-        if self.deadline is not None and next_request >= self.deadline:
-            raise PollWindowEnded
-        wait = next_request - now
+        wait = max(self.last_request + self.pace, self.paused_until) - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         self.last_request = time.monotonic()

@@ -48,9 +48,10 @@ def add_actions(parser: argparse.ArgumentParser) -> None:
             action.add_argument("--sc-cache", type=Path, default=SC_CACHE_DB_PATH)
             action.add_argument("--live", action="store_true", help="Reconcile eligible candidates against the current platform")
             action.add_argument("--apply-tags", action="store_true", help="Persist verified project tags and aliases. Requires --live.")
-            action.add_argument("--max-live", type=int, default=250, help="Maximum uncached detail fetches per pass, 0 for unlimited")
+        if name == "scan":
+            action.add_argument("--max-live", type=int, default=0, help="Optional cap on uncached detail fetches for a one-off scan")
         if name == "serve":
-            action.add_argument("--poll-seconds", type=int, default=POLL_SECONDS, help="Seconds between sequential polling starts")
+            action.add_argument("--poll-seconds", type=int, default=POLL_SECONDS, help="Seconds to wait for new work after draining the queue")
         if name == "export":
             action.add_argument("--out", type=Path, required=True)
             action.add_argument("--group", choices=("all", "ready", "ra-optimize", "sc-failed", "pc-rescue", "cluster-reserve", "atom", "ppa", "pending", "excluded"), default="all")
@@ -123,7 +124,8 @@ def screen_command(args) -> int:
         return 0
     if args.apply_tags and not args.live:
         raise SystemExit("--apply-tags requires --live")
-    if args.max_live < 0:
+    max_live = args.max_live if action == "scan" else 0
+    if max_live < 0:
         raise SystemExit("--max-live cannot be negative")
     if action == "serve" and args.poll_seconds < 1:
         raise SystemExit("--poll-seconds must be positive")
@@ -136,27 +138,36 @@ def screen_command(args) -> int:
         client = stack.enter_context(closing(BrainAuthSession())) if args.live else None
         cache = stack.enter_context(closing(LocalSCEngine(args.sc_cache))) if client else None
         evidence = ScreenEvidence(store, client, cache) if client else None
+        next_heartbeat = time.monotonic() + POLL_SECONDS
+
+        def log_progress() -> None:
+            nonlocal next_heartbeat
+            now = time.monotonic()
+            if now >= next_heartbeat:
+                status = store.status()
+                status["activity"] = "WORKING"
+                print(json.dumps(status, ensure_ascii=False, indent=2), flush=True)
+                next_heartbeat = now + POLL_SECONDS
+
         while True:
-            started = time.monotonic()
-            deadline = started + args.poll_seconds if action == "serve" else None
             themes = load_themes(args.themes)
             options = {"sources": {name: str(path.resolve()) for name, path in sources.items()},
                        "live": args.live, "apply_tags": args.apply_tags, "themes": themes}
             if evidence:
                 evidence.detail_reads = 0
-            scan = BatchScreen(store, evidence, themes, args.max_live)
-            scan.scan(sources, options, apply_tags=args.apply_tags, deadline=deadline)
+            scan = BatchScreen(store, evidence, themes, max_live)
+            scan.scan(sources, options, apply_tags=args.apply_tags, on_progress=log_progress if action == "serve" else None)
             status = store.status()
-            wait = max(0.0, deadline - time.monotonic()) if deadline is not None else 0.0
             if action == "serve":
+                status["activity"] = "WAITING_FOR_NEW_FACTORS"
                 status["poll_seconds"] = args.poll_seconds
-                status["next_poll_at_utc"] = (datetime.now(timezone.utc) + timedelta(seconds=wait)).isoformat()
+                status["next_poll_at_utc"] = (datetime.now(timezone.utc) + timedelta(seconds=args.poll_seconds)).isoformat()
                 if evidence:
                     status["platform_cooldown_seconds"] = round(max(0.0, evidence.paused_until - time.monotonic()), 1)
             print(json.dumps(status, ensure_ascii=False, indent=2), flush=True)
             if action == "scan":
                 return 0 if status["run"]["phase"] == "DONE" else 3
-            time.sleep(wait)
+            time.sleep(args.poll_seconds)
 
 
 def export_csv(store: ScreenStore, output: Path, group: str) -> int:
