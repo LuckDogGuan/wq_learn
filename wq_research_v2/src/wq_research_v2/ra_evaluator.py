@@ -42,10 +42,11 @@ def evaluate_turnover_action(
       (avoids diluting Sharpe or hitting LOW_TURNOVER < 1% failure).
     - `low_turnover_skip <= turnover <= high_turnover_trigger` (8%..18%): `KEEP_NORMAL` — no mandatory reduction.
     - `turnover > high_turnover_trigger` (> 18%): `REDUCE_HIGH_TURNOVER` — apply controlled-variable single-axis
-      reduction ladder:
-        1) Decay sweep `decay in {0, 5, 20}` (Wang Ge anti-cliff check)
-        2) Pre-rank or post-min smoothing (`ts_decay_linear(..., 10/22)` / `ts_mean(..., 5/10/22)`)
-        3) `ts_target_tvr_decay(..., lambda_min=0, lambda_max=0.9, target_tvr=0.08..0.15)` (never lambda_max > 1)
+      reduction ladder (with `maxTrade="ON"` mandatory across Stage 2-4):
+        1) Decay sweep `decay in {0, 5, 10, 20}` (Stage 1-2 locked to 0; Stage 3+ picks from {5, 10, 20})
+        2) Pre-rank or post-min smoothing (`ts_decay_linear(..., 5/10/20)` / `ts_mean(..., 5/10/20)`)
+        3) Stage 3-4 canonical `maxTrade="ON"` + `ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)`
+           (or `ts_target_tvr_hump`, never `lambda_max > 1`)
         4) `hump(..., hump=0.01)` ONLY if expression does NOT contain `tail(..., newval=0)` and region != ASI.
       NEVER uses `trade_when` (permanently banned by Decision #3).
     """
@@ -64,22 +65,33 @@ def evaluate_turnover_action(
         return {
             "action": "KEEP_NORMAL",
             "turnover": round(tvr, 4),
-            "reason": f"TO={tvr:.4f} 处于健康区间 [{low_turnover_skip:.2f}, {high_turnover_trigger:.2f}]，仅在 Fitness<1.0 且 TO>0.125 时轻试 decay",
-            "recommended_steps": ["optional_decay_poll_0_5"],
+            "reason": f"TO={tvr:.4f} 处于健康区间 [{low_turnover_skip:.2f}, {high_turnover_trigger:.2f}]，Stage 2-4 保持 maxTrade='ON'，仅在 Fitness<1.0 且 TO>0.125 时轻试 decay ∈ {{5,10,20}}",
+            "recommended_steps": ["stage2_to_4_maxTrade_ON", "optional_decay_poll_0_5_10_20"],
             "forbidden_ops": ["trade_when"],
         }
     expr_low = (expression or "").lower()
     has_tail_zero = "tail(" in expr_low and "newval=0" in expr_low.replace(" ", "")
     steps = [
-        "1) 控制变量扫频 decay ∈ {0, 5, 20}（检验无断崖下跌）",
-        "2) 前置/融合后平滑 ts_decay_linear(..., 10/22) 或 ts_mean(..., 5/10/22)",
-        "3) 软约束 ts_target_tvr_decay(..., lambda_min=0, lambda_max=0.9, target_tvr=0.08..0.15)",
+        "1) 设置层 maxTrade='ON'（Stage 2-4 默认开启）：限制单日交易尖峰并与 TVR 算子协同压测",
+        "2) 设置层 decay ∈ {0, 5, 10, 20}（Stage 1-2 锁定 0，Stage 3+ 选用 5/10/20，王哥防断崖检验）",
+        "3) Stage 3-4 首选自适应 TVR：maxTrade='ON' + ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)（可调 0.02..0.15）",
+        "4) 自适应 TVR 死区备选：ts_target_tvr_hump(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02..0.15)（EUR/TOP2500 避开嵌套 if_else）",
+        "5) 时序线性衰减：ts_decay_linear(x, 5/10/20)（前置或融合后，先衰减再 rank/group_rank）",
+        "6) 滚动平滑与回填：ts_mean(x, 5/10/20) / ts_sum(x, 5/10/20) + ts_backfill(x, 21/66) 消稀疏假换手",
+        "7) 流动性分层衰减与极值截断：if_else(rank(adv20)>0.5, ts_decay_linear(x,5), ts_decay_linear(x,20)) + winsorize/tail/truncation",
+        "8) 离散分档与宽中性化切换：bucket(...) 稳定档位，或切换 COUNTRY/SECTOR/MARKET/CROWDING/SLOW 中性化",
     ]
-    forbidden = ["trade_when", "ts_target_tvr_decay(lambda_max>1)"]
+    forbidden = [
+        "trade_when",
+        "ts_target_tvr_decay(lambda_max>1)",
+        "ts_target_tvr_delta_limit(missing_at_gold)",
+        "hump_decay(missing_at_gold)",
+        "ts_decay_exp_window(missing_at_gold)",
+    ]
     if has_tail_zero or region.upper() == "ASI":
         forbidden.append("hump(outside tail newval=0 or ASI MINVOL1M)")
     else:
-        steps.append("4) 温和防抖 hump(..., hump=0.01)（仅限无 tail(..., newval=0) 外壳时使用）")
+        steps.append("9) 固定死区去抖：hump(x, hump=0.01)（仅限无 tail(..., newval=0) 外壳且非 ASI MINVOL1M）")
     return {
         "action": "REDUCE_HIGH_TURNOVER",
         "turnover": round(tvr, 4),

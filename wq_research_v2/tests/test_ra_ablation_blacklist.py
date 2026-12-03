@@ -1,6 +1,7 @@
 """Offline tests for D1RAEvaluator, AblationEngine (Decision #3), and BlacklistRegistry (200-sample scope & restore)."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -112,13 +113,13 @@ def test_evaluate_turnover_action_high_vs_low_skip_and_tail_guard() -> None:
     # High turnover (> 18%) -> REDUCE_HIGH_TURNOVER, and blocks hump when tail(newval=0) or ASI
     hi_ok = evaluate_turnover_action(0.28, expression="group_rank(x, subindustry)", region="USA")
     assert hi_ok["action"] == "REDUCE_HIGH_TURNOVER"
-    assert any("hump" in s for s in hi_ok["recommended_steps"])
+    assert any(re.search(r"\bhump\(", s) for s in hi_ok["recommended_steps"])
     assert "trade_when" in hi_ok["forbidden_ops"]
 
     hi_tail = evaluate_turnover_action(0.28, expression="tail(vector_neut(x, y), lower=-0.25, upper=0.25, newval=0)", region="USA")
     assert hi_tail["action"] == "REDUCE_HIGH_TURNOVER"
-    assert not any("hump" in s for s in hi_tail["recommended_steps"])
+    assert not any(re.search(r"\bhump\(", s) for s in hi_tail["recommended_steps"])
 
     hi_asi = evaluate_turnover_action(0.32, expression="group_rank(x, country)", region="ASI")
     assert hi_asi["action"] == "REDUCE_HIGH_TURNOVER"
-    assert not any("hump" in s for s in hi_asi["recommended_steps"])
+    assert not any(re.search(r"\bhump\(", s) for s in hi_asi["recommended_steps"])

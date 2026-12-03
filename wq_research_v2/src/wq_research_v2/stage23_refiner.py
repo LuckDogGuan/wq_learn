@@ -33,7 +33,7 @@ def _make_settings(
     *,
     decay: int = 0,
     truncation: float = 0.04,
-    max_trade: str = "OFF",
+    max_trade: str = "ON",
 ) -> dict[str, Any]:
     return {
         "region": region,
