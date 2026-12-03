@@ -7,10 +7,13 @@ from numbers import Real
 
 from wq_research_v2.ra_evaluator import BLOCKING_WARNING_CHECKS
 
-RULE_VERSION = "d1-screen-v1"
+RULE_VERSION = "d1-screen-v2"
 SC_LIMIT = 0.65
 PC_LIMIT = 0.70
 PAIR_LIMIT = 0.68
+MIN_SHARPE = 0.5
+MIN_ACTIVE_YEARS = 8
+MAX_FLAT_STREAK_DAYS = 200
 ATOM_GROUPS = {"country", "exchange", "market", "sector", "industry", "subindustry"}
 PPA_GROUPS = ATOM_GROUPS | {"currency"}
 ATOM_CLASS = "DATA_USAGE:SINGLE_DATA_SET"
@@ -79,6 +82,30 @@ def quality_checks(checks: list[dict], required: set[str], omitted: set[str]) ->
     if missing or not applicable:
         return Decision("PENDING", "REQUIRED_CHECKS_UNOBSERVED", evidence)
     return Decision("PASS", "APPLICABLE_CHECKS_PASS", evidence)
+
+
+def prescreen(detail: dict) -> Decision | None:
+    """低成本预筛：全段夏普 < 0.5 或厂字型（Flat-PnL）直接排除，返回 Decision 或 None。
+
+    依据：王哥 skill + 管理员发帖 + 社区共识（JR23144「自动剔除厂 Alpha」、ZS59763「批量隐藏厂」、
+    JG21054「近两年 Sharpe 为 0 即厂」）与项目 ra_evaluator Gate 0（active_years<8 / flat streak>=200）。
+      - 全段 Sharpe < 0.5                       → EXCLUDED_LOW_SHARPE
+      - 厂字型（近两年 Sharpe 为 0 / 有效年份<8 / 平坦≥200天） → EXCLUDED_FACTORY
+    """
+    isd = detail.get("is") or {}
+    sharpe = number(isd.get("sharpe"))
+    if sharpe is not None and sharpe < MIN_SHARPE:
+        return Decision("EXCLUDED_LOW_SHARPE", "SHARPE_BELOW_0.5", {"sharpe": sharpe})
+    two_year = next((row for row in check_rows(detail) if row.get("name") == "LOW_2Y_SHARPE"), None)
+    if two_year is not None and number(two_year.get("value")) == 0:
+        return Decision("EXCLUDED_FACTORY", "TWO_YEAR_SHARPE_ZERO", {"two_year_sharpe": 0})
+    active_years = detail.get("active_years")
+    if isinstance(active_years, int) and active_years < MIN_ACTIVE_YEARS:
+        return Decision("EXCLUDED_FACTORY", "FLAT_ACTIVE_YEARS", {"active_years": active_years})
+    max_flat = detail.get("max_flat_streak_days")
+    if isinstance(max_flat, int) and max_flat >= MAX_FLAT_STREAK_DAYS:
+        return Decision("EXCLUDED_FACTORY", "FLAT_PNL_STREAK", {"max_flat_streak_days": max_flat})
+    return None
 
 
 def correlation(value, limit: float, evidence: dict) -> Decision:

@@ -12,7 +12,7 @@ STAGES = ("ra_hard", "ra_sc", "ra_pc", "ra_final", "atom", "ppa", "tag_sync")
 PAGE_SIZE = 256
 LEDGER_ROWS = """
 SELECT task_id AS source_key, status, alpha_id, expression, settings_json, simulation_mode, region, universe, delay,
-       completed_at_utc, checks_json, sharpe, fitness, margin, turnover, returns
+       completed_at_utc, checks_json, sharpe, fitness, margin, turnover, returns, active_years, max_flat_streak_days
 FROM sim_tasks WHERE task_id > ? ORDER BY task_id LIMIT ?
 """
 ARCHIVE_ROWS = """
@@ -217,7 +217,8 @@ def source_payload(origin: sqlite3.Connection, source: str, row: dict) -> tuple[
         payload = {"expression": row["expression"], "settings": settings,
                    "mode": mode if complete else None, "source_status": row["status"], "at": row["completed_at_utc"],
                    "is": {key: row[key] for key in ("sharpe", "fitness", "margin", "turnover", "returns")},
-                   "checks": read_json(row["checks_json"], [])}
+                   "checks": read_json(row["checks_json"], []),
+                   "active_years": row["active_years"], "max_flat_streak_days": row["max_flat_streak_days"]}
         rank = 3 if complete and mode == "FULL" else (1 if complete else 0)
         return payload, rank, row["status"]
     alpha_id = row["alpha_id"]

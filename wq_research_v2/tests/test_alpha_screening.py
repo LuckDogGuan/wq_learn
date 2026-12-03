@@ -1,7 +1,7 @@
+import argparse
 import csv
 import json
 import sqlite3
-import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
@@ -10,11 +10,12 @@ import pandas as pd
 import pytest
 import requests
 
+from wq_research_v2 import alpha_screen_cli
 from wq_research_v2.alpha_screen_cli import export_csv, snapshot_db
-from wq_research_v2.alpha_screen_evidence import PollWindowEnded, ScreenEvidence
+from wq_research_v2.alpha_screen_evidence import ScreenEvidence
 from wq_research_v2.alpha_screen_rules import (
     ATOM_CLASS, PC_LIMIT, SC_LIMIT, QUALITY_REQUIRED, Structure, atom_precheck,
-    correlation, ppa_precheck, ra_final, ra_hard,
+    correlation, ppa_precheck, prescreen, ra_final, ra_hard,
 )
 from wq_research_v2.alpha_screen_store import ScreenStore
 from wq_research_v2.alpha_screening import BatchScreen, pool_decision
@@ -120,6 +121,39 @@ def test_historical_mirror_is_deduplicated_and_cannot_infer_full(tmp_path):
         runner.scan({"ledger": source}, {"scope": "primary"}, apply_tags=False)
         assert store.status()["candidates"] == {"FULL": 1, "QUICK": 1}
         assert sum(store.status()["input_counts"].values()) == 4
+
+
+def test_prescreen_low_sharpe_and_factory():
+    # 全段夏普 < 0.5 → 排除
+    assert prescreen({"is": {"sharpe": 0.3}}).state == "EXCLUDED_LOW_SHARPE"
+    assert prescreen({"is": {"sharpe": -0.5}}).state == "EXCLUDED_LOW_SHARPE"
+    # 夏普 == 0.5 边界不排除（严格小于）
+    assert prescreen({"is": {"sharpe": 0.5}}) is None
+    # 近两年 Sharpe 为 0 → 厂字型排除
+    assert prescreen({"is": {"sharpe": 1.2, "checks": [
+        {"name": "LOW_2Y_SHARPE", "result": "FAIL", "value": 0}]}}).state == "EXCLUDED_FACTORY"
+    # 有效年份 < 8 → 厂字型排除
+    assert prescreen({"is": {"sharpe": 1.2}, "active_years": 5}).state == "EXCLUDED_FACTORY"
+    # 最大平坦天数 >= 200 → 厂字型排除
+    assert prescreen({"is": {"sharpe": 1.2}, "max_flat_streak_days": 250}).state == "EXCLUDED_FACTORY"
+    # 正常因子 / 夏普缺失 / 近两年 Sharpe 正常 → 不排除
+    assert prescreen({"is": {"sharpe": 1.2}}) is None
+    assert prescreen({"is": {}}) is None
+    assert prescreen({"is": {"sharpe": 1.2, "checks": [
+        {"name": "LOW_2Y_SHARPE", "result": "PASS", "value": 1.9}]}}) is None
+    assert prescreen({"is": {"sharpe": 1.2}, "active_years": 8, "max_flat_streak_days": 199}) is None
+
+
+def test_prescreen_applied_before_hard_check(tmp_path):
+    source = tmp_path / "source.db"
+    make_ledger(source)
+    with sqlite3.connect(source) as conn:
+        conn.execute("UPDATE sim_tasks SET sharpe=0.3 WHERE task_id='a'")
+    with closing(ScreenStore(tmp_path / "screen.db")) as store:
+        runner = BatchScreen(store, None, EMPTY_THEMES, 0)
+        runner.scan({"ledger": source}, {"scope": "test"}, apply_tags=False)
+        assert store.status()["candidates"] == {"EXCLUDED_LOW_SHARPE": 1, "QUICK": 1}
+        assert store.status()["stages"]["ra_hard"] == {}
 
 
 def test_atom_and_ppa_structural_checks_keep_separate_evidence():
@@ -259,15 +293,43 @@ def test_stale_endpoint_evidence_blocks_tagging(tmp_path):
         assert not platform.patches
 
 
-def test_poll_deadline_preserves_checkpoint_for_next_cycle(tmp_path):
+def test_serve_drains_more_than_250_alphas_before_waiting(monkeypatch, tmp_path):
     source = tmp_path / "source.db"
+    dest = tmp_path / "screen.db"
     make_ledger(source)
-    with closing(ScreenStore(tmp_path / "screen.db")) as store:
-        screen = BatchScreen(store, None, EMPTY_THEMES, 0)
-        run = screen.scan({"ledger": source}, {}, apply_tags=False, deadline=time.monotonic() - 1)
-        assert store.run(run)["phase"] == "EVALUATE"
-        assert screen.scan({"ledger": source}, {}, apply_tags=False) == run
-        assert store.run(run)["phase"] == "DONE"
+    with closing(sqlite3.connect(source)) as conn, conn:
+        conn.execute("""WITH RECURSIVE ids(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM ids WHERE n < 250)
+            INSERT INTO sim_tasks (task_id,batch_id,payload_fingerprint,canonical_dedup_key,source_side,queue_type,
+                region,universe,delay,simulation_mode,expression,settings_json,status,alpha_id,sharpe,fitness,margin,turnover,checks_json)
+            SELECT 'x' || n,batch_id,'x' || n,'x' || n,source_side,queue_type,region,universe,delay,simulation_mode,
+                   expression,settings_json,status,'sample' || n,sharpe,fitness,margin,turnover,checks_json
+            FROM sim_tasks, ids WHERE task_id='a'""")
+
+    class Platform:
+        def get(self, endpoint, **_kwargs):
+            alpha_id = endpoint.removeprefix("/alphas/")
+            assert "/" not in alpha_id
+            return response(200, {"id": alpha_id, "status": "UNSUBMITTED", "regular": {"code": "rank(close)"},
+                "settings": SETTINGS, "is": {"sharpe": 0.8, "checks": [{"name": "LOW_SHARPE", "result": "FAIL"}]}})
+
+        def close(self):
+            pass
+
+    def stop_when_idle(seconds):
+        assert seconds == 600
+        with closing(ScreenStore(dest, read_only=True)) as store:
+            assert store.status()["run"]["phase"] == "DONE"
+            assert store.db.execute("SELECT count(*) FROM screen_reads WHERE endpoint='detail'").fetchone()[0] == 251
+        raise StopIteration
+
+    monkeypatch.setattr(alpha_screen_cli, "BrainAuthSession", Platform)
+    monkeypatch.setattr(alpha_screen_cli, "ScreenEvidence", lambda store, client, cache: ScreenEvidence(store, client, cache, pace=0))
+    monkeypatch.setattr(alpha_screen_cli.time, "sleep", stop_when_idle)
+    parser = argparse.ArgumentParser()
+    alpha_screen_cli.add_actions(parser)
+    args = parser.parse_args(["serve", "--live", "--db", str(dest), "--ledger", str(source), "--sc-cache", str(tmp_path / "sc.db")])
+    with pytest.raises(StopIteration):
+        alpha_screen_cli.screen_command(args)
 
 
 def test_busy_delay_applies_to_other_endpoints_without_overlapping(monkeypatch, tmp_path):
@@ -299,11 +361,6 @@ def test_busy_delay_applies_to_other_endpoints_without_overlapping(monkeypatch, 
     with closing(ScreenStore(tmp_path / "screen.db")) as store, closing(LocalSCEngine(tmp_path / "cache.db")) as cache:
         transport = ScreenEvidence(store, platform, cache, pace=1.0)
         assert transport.get("/alphas/one").status_code == 429
-        transport.deadline = 1300
-        with pytest.raises(PollWindowEnded):
-            transport.get("/users/self/alphas")
-        assert platform.calls == [("/alphas/one", 1000)]
-        transport.deadline = 1600
         assert transport.get("/users/self/alphas").status_code == 503
         transport.get("/alphas/two")
         assert platform.calls == [("/alphas/one", 1000), ("/users/self/alphas", 1420), ("/alphas/two", 1430)]

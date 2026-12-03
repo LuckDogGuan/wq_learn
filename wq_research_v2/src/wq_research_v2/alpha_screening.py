@@ -3,14 +3,14 @@
 import hashlib
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 import requests
 
-from wq_research_v2.alpha_screen_evidence import EVIDENCE_TTL_MINUTES, PollWindowEnded, ScreenEvidence
+from wq_research_v2.alpha_screen_evidence import EVIDENCE_TTL_MINUTES, ScreenEvidence
 from wq_research_v2.alpha_screen_rules import (
     ATOM_CLASS, PAIR_LIMIT, PC_LIMIT, Decision, Structure, atom_final, atom_precheck,
-    check_rows, classes, correlation, number, ppa_final, ppa_precheck, ra_final, ra_hard,
+    check_rows, classes, correlation, number, ppa_final, ppa_precheck, prescreen, ra_final, ra_hard,
 )
 from wq_research_v2.alpha_screen_store import ScreenStore, encode, read_json, utc_now
 from wq_research_v2.expr_validator import ExprValidator, normalize_expression
@@ -39,18 +39,13 @@ class BatchScreen:
         self.max_live = max_live
         self.validator = ExprValidator()
 
-    def scan(self, sources: dict, options: dict, *, apply_tags: bool, deadline: float | None = None) -> int:
+    def scan(self, sources: dict, options: dict, *, apply_tags: bool, on_progress: Callable[[], None] | None = None) -> int:
         run = self.store.begin(options)
-        if self.live:
-            self.live.deadline = deadline
-        try:
-            self.advance(run, sources, apply_tags=apply_tags, deadline=deadline)
-        except PollWindowEnded:
-            pass
+        self.advance(run, sources, apply_tags=apply_tags, on_progress=on_progress)
         self.store.db.execute("PRAGMA wal_checkpoint(PASSIVE)")
         return run
 
-    def advance(self, run: int, sources: dict, *, apply_tags: bool, deadline: float | None) -> None:
+    def advance(self, run: int, sources: dict, *, apply_tags: bool, on_progress: Callable[[], None] | None) -> None:
         db = self.store.db
         state = self.store.run(run)
         if state["phase"] == "IMPORT":
@@ -63,12 +58,13 @@ class BatchScreen:
             cursor = state["alpha_cursor"]
             while rows := self.store.input_page(run, cursor):
                 for row in rows:
-                    if ((deadline is not None and time.monotonic() >= deadline)
-                            or (self.live and self.max_live and self.live.detail_reads >= self.max_live)):
+                    if self.live and self.max_live and self.live.detail_reads >= self.max_live:
                         return
                     alpha_id = row["alpha_id"]
                     self.evaluate(run, alpha_id, row)
                     cursor = alpha_id
+                    if on_progress:
+                        on_progress()
             with db:
                 self.store.phase(run, "POOL")
         if self.store.run(run)["phase"] == "POOL":
@@ -96,6 +92,21 @@ class BatchScreen:
             disposition = "OUTSIDE_REGULAR_TYPE"
         detail = {**payload, "regular": {"code": payload["expression"]}}
         historic_sharpe = number((payload.get("is") or {}).get("sharpe"))
+        # 预筛：在拉取 live 详情前，用历史证据直接排除低夏普与厂字型（省 API 与硬检）
+        if disposition == "FULL":
+            pre = prescreen(detail)
+            if pre is not None:
+                with self.store.db:
+                    self.store.candidate(run, alpha_id, pre.state, {
+                        "expression": payload["expression"], "settings": settings,
+                        "is": payload.get("is") or {}, "source": row["source"],
+                        "source_key": row["source_key"],
+                        "source_observed_at": payload.get("at") or row["updated_at_utc"],
+                        "revision": revision, "errors": [],
+                        "prescreen": {"reason": pre.reason, **pre.evidence}})
+                    if checkpoint:
+                        self.store.phase(run, "EVALUATE", alpha_id)
+                return
         action_states = {"FULL", "PENDING_MODE"}
         live_detail = {}
         if self.live and disposition in action_states and (
@@ -366,10 +377,6 @@ class BatchScreen:
         code = None
         try:
             code = self.live.patch(endpoint, explicit_user_confirmed=True, json=target, timeout=30).status_code
-        except PollWindowEnded:
-            with self.store.db:
-                self.store.decision(run, "tag_sync", alpha_id, Decision("PENDING", "PATCH_DEFERRED_TO_NEXT_POLL", evidence))
-            raise
         except requests.RequestException:
             pass
         if code == 429:
