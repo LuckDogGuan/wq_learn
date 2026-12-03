@@ -4,71 +4,781 @@
   "region": "EUR",
   "universe": "TOP1200",
   "delay": 1,
-  "updated_at": "2026-12-02T09:44:00+08:00",
-  "os_cache_synced_count": 103,
+  "updated_at": "2026-12-03T00:12:00+08:00",
+  "os_cache_synced_count": 104,
   "user_directives_enforced": [
     "wpNNaEN1 已由用户提交，OS 缓存已同步至 103/103",
     "若某候选 PC 无法降低则停止继续优化，不反复死磕 PC",
     "用户已提交的 EUR D1 category（other/fundamental/pv/model/analyst/risk）不再重复优化",
-    "切换回路线①（baseline_v1 · EUR/TOP1200/D1），专心点亮 0-OS 空白类别，保持 5:5 多模板轮动记录，并在 2026-12-06 前充分利用 Alphas=0 豁免字段验证"
+    "切换回路线①（baseline_v1 · EUR/TOP1200/D1），停跑低效 Alphas=0 豁免字段（408 条 0 命中 maxSh=0.66），专注用常规额度多未点亮类别并行推进并保持 5:5 多模板轮动记录"
   ],
   "eur_d1_pyramid_status_20261202": {
     "already_lit_excluded": {
-      "fundamental": {"os": 14, "multiplier": 1.1},
-      "pv": {"os": 11, "multiplier": 1.1},
-      "other": {"os": 5, "multiplier": 1.5},
-      "model": {"os": 2, "multiplier": 1.3},
-      "analyst": {"os": 1, "multiplier": 1.3},
-      "risk": {"os": 1, "multiplier": 1.0}
+      "fundamental": {
+        "os": 14,
+        "multiplier": 1.1
+      },
+      "pv": {
+        "os": 11,
+        "multiplier": 1.1
+      },
+      "other": {
+        "os": 5,
+        "multiplier": 1.5
+      },
+      "model": {
+        "os": 2,
+        "multiplier": 1.3
+      },
+      "analyst": {
+        "os": 1,
+        "multiplier": 1.3
+      },
+      "risk": {
+        "os": 1,
+        "multiplier": 1.0
+      }
     },
     "unlit_0_os_targets": {
-      "news": {"os": 0, "multiplier": 1.4, "alpha0_fields": 10, "normal_datasets": ["news46", "news17", "news20", "news50", "news7", "news36", "news73"]},
-      "sentiment": {"os": 0, "multiplier": 1.4, "alpha0_fields": 3, "normal_datasets": ["sentiment21", "sentiment27"]},
-      "socialmedia": {"os": 0, "multiplier": 1.2, "alpha0_fields": 5, "normal_datasets": ["socialmedia12", "socialmedia15"]},
-      "earnings": {"os": 0, "multiplier": 1.2, "alpha0_fields": 0, "normal_datasets": ["earnings6_pending_numeric_audit"]},
-      "macro": {"os": 0, "multiplier": 1.2, "alpha0_fields": 0, "normal_datasets": ["macro27"]},
-      "institutions": {"os": 0, "multiplier": 1.1, "alpha0_fields": 0, "normal_datasets": ["fund_holdings_panel", "institutions6"]},
-      "insiders": {"os": 0, "multiplier": 1.1, "alpha0_fields": 0, "normal_datasets": ["insider_agg_matrix"]},
-      "imbalance": {"os": 0, "multiplier": 1.0, "alpha0_fields": 0, "normal_datasets": ["imbalance5"]}
+      "news": {
+        "os": 0,
+        "multiplier": 1.4,
+        "alpha0_fields": 10,
+        "normal_datasets": [
+          "news46",
+          "news17",
+          "news20",
+          "news50",
+          "news7",
+          "news36",
+          "news73"
+        ]
+      },
+      "sentiment": {
+        "os": 0,
+        "multiplier": 1.4,
+        "alpha0_fields": 3,
+        "normal_datasets": [
+          "sentiment21",
+          "sentiment27"
+        ]
+      },
+      "socialmedia": {
+        "os": 0,
+        "multiplier": 1.2,
+        "alpha0_fields": 5,
+        "normal_datasets": [
+          "socialmedia12",
+          "socialmedia15"
+        ]
+      },
+      "earnings": {
+        "os": 0,
+        "multiplier": 1.2,
+        "alpha0_fields": 0,
+        "normal_datasets": [
+          "earnings_sent_matrix",
+          "earnings6"
+        ]
+      },
+      "macro": {
+        "os": 0,
+        "multiplier": 1.2,
+        "alpha0_fields": 0,
+        "normal_datasets": [
+          "macro27"
+        ]
+      },
+      "institutions": {
+        "os": 0,
+        "multiplier": 1.1,
+        "alpha0_fields": 1,
+        "normal_datasets": [
+          "fund_holdings_panel",
+          "institutions6"
+        ]
+      },
+      "insiders": {
+        "os": 0,
+        "multiplier": 1.1,
+        "alpha0_fields": 0,
+        "normal_datasets": [
+          "insider_agg_matrix"
+        ]
+      },
+      "imbalance": {
+        "os": 0,
+        "multiplier": 1.0,
+        "alpha0_fields": 0,
+        "normal_datasets": [
+          "imbalance5"
+        ]
+      }
     }
   },
-  "rotation_ratio_target": "5:5 (4 GOOD + 4 UNVERIFIED per 8-alpha batch, same field & settings)",
+  "rotation_ratio_target": "5:5 优先跑已验证高概率模板（每批前 4 位 = 已验证高概率 GOOD，后 4 位 = 未验证 UNVERIFIED，同字段同设置配对）",
   "min_samples_per_template": 100,
   "template_packs": {
     "R1PA": {
       "good": [
-        {"id": "R1-ac2aaf89c616", "skeleton": "group_rank(ts_decay_linear(X, 10), group_cartesian_product(country, subindustry))", "prior_samples": 27},
-        {"id": "R1-4481f708df40", "skeleton": "tail(group_rank(ts_decay_linear(X, 10), subindustry), lower=0.20, upper=0.80, newval=0.5)", "prior_samples": 71}
+        {
+          "id": "R1-ac2aaf89c616",
+          "skeleton": "group_rank(ts_decay_linear(X, 10), group_cartesian_product(country, subindustry))",
+          "prior_samples": 27
+        },
+        {
+          "id": "R1-4481f708df40",
+          "skeleton": "tail(group_rank(ts_decay_linear(X, 10), subindustry), lower=0.20, upper=0.80, newval=0.5)",
+          "prior_samples": 71
+        }
       ],
       "unverified": [
-        {"id": "R1-cf85c9c0a40e", "skeleton": "group_zscore(ts_av_diff(X, 66), subindustry)", "prior_samples": 70},
-        {"id": "R1-00755cf191e1", "skeleton": "signed_power(group_zscore(ts_mean(X, 10), group_cartesian_product(country, industry)), 1.5)", "prior_samples": 5}
+        {
+          "id": "R1-cf85c9c0a40e",
+          "skeleton": "group_zscore(ts_av_diff(X, 66), subindustry)",
+          "prior_samples": 70
+        },
+        {
+          "id": "R1-00755cf191e1",
+          "skeleton": "signed_power(group_zscore(ts_mean(X, 10), group_cartesian_product(country, industry)), 1.5)",
+          "prior_samples": 5
+        }
       ]
     },
     "R1PB": {
       "good": [
-        {"id": "R1-eur-z66-ci-d5", "skeleton": "group_rank(ts_zscore(ts_decay_linear(X, 5), 66), group_cartesian_product(country, industry))", "prior_samples": 0},
-        {"id": "R1-eur-z126-cs-d10", "skeleton": "group_rank(ts_zscore(ts_decay_linear(X, 10), 126), group_cartesian_product(country, subindustry))", "prior_samples": 0}
+        {
+          "id": "R1-eur-z66-ci-d5",
+          "skeleton": "group_rank(ts_zscore(ts_decay_linear(X, 5), 66), group_cartesian_product(country, industry))",
+          "prior_samples": 0
+        },
+        {
+          "id": "R1-eur-z126-cs-d10",
+          "skeleton": "group_rank(ts_zscore(ts_decay_linear(X, 10), 126), group_cartesian_product(country, subindustry))",
+          "prior_samples": 0
+        }
       ],
       "unverified": [
-        {"id": "R1-00c73524bb41", "skeleton": "group_rank(ts_av_diff(X, 22), industry)", "prior_samples": 0},
-        {"id": "R1-09a8ea74c1ad", "skeleton": "group_rank(ts_scale(ts_mean(X, 5), 126), subindustry)", "prior_samples": 0}
+        {
+          "id": "R1-00c73524bb41",
+          "skeleton": "group_rank(ts_av_diff(X, 22), industry)",
+          "prior_samples": 0
+        },
+        {
+          "id": "R1-09a8ea74c1ad",
+          "skeleton": "group_rank(ts_scale(ts_mean(X, 5), 126), subindustry)",
+          "prior_samples": 0
+        }
       ]
     },
     "R1PC": {
       "good": [
-        {"id": "R1-raw-gz-ind", "skeleton": "group_zscore(X, industry)", "prior_samples": 0},
-        {"id": "R1-tsr126-sub", "skeleton": "group_rank(ts_rank(ts_mean(X, 10), 126), subindustry)", "prior_samples": 0}
+        {
+          "id": "R1-raw-gz-ind",
+          "skeleton": "group_zscore(X, industry)",
+          "prior_samples": 0
+        },
+        {
+          "id": "R1-tsr126-sub",
+          "skeleton": "group_rank(ts_rank(ts_mean(X, 10), 126), subindustry)",
+          "prior_samples": 0
+        }
       ],
       "unverified": [
-        {"id": "R1-0254eecbb6c2", "skeleton": "rank(ts_zscore(X, 66))", "prior_samples": 0},
-        {"id": "R1-031ae307d101", "skeleton": "group_rank(ts_sum(ts_zscore(X, 22), 10), subindustry)", "prior_samples": 0}
+        {
+          "id": "R1-0254eecbb6c2",
+          "skeleton": "rank(ts_zscore(X, 66))",
+          "prior_samples": 0
+        },
+        {
+          "id": "R1-031ae307d101",
+          "skeleton": "group_rank(ts_sum(ts_zscore(X, 22), 10), subindustry)",
+          "prior_samples": 0
+        }
+      ]
+    },
+    "R1PD": {
+      "good": [
+        "R1-cf85c9c0a40e",
+        "R1-00755cf191e1"
+      ],
+      "unverified": [
+        "R1-unv-avdiff126-ci",
+        "R1-unv-tsr252-d10-ci"
+      ]
+    },
+    "R1PE": {
+      "good": [
+        "R1-4481f708df40",
+        "R1-eur-z66-ci-d5"
+      ],
+      "unverified": [
+        "R1-unv-winz66-sub",
+        "R1-unv-delta22-cs"
       ]
     }
   },
   "deployed_queues_20261202": {
     "zip_sha256": "2b34e89ac10694a765af305baf8407d9befbccf2d178e9f75147fc1e154d231a",
-    "alpha0_inbox": {"batches": 126, "sims": 1008, "categories": ["news", "sentiment", "socialmedia"], "neutralizations": ["SUBINDUSTRY", "COUNTRY", "REVERSION_AND_MOMENTUM"], "status": "ACTIVE_PHASE2_FREE_NOW"},
-    "normal_inbox": {"batches": 375, "sims": 3000, "categories": ["news", "sentiment", "insiders", "institutions", "socialmedia", "macro", "imbalance"], "neutralizations": ["SUBINDUSTRY"], "status": "QUEUED_AUTO_LAUNCH_AT_1300_CST_NY_ROLLOVER"}
+    "a0w2_zip_sha256": "d99ed35823a24ae20e82207cb145246f786b99015488490ecb702610f5c1508b",
+    "norm_earnings_zip_sha256": "5e0c942fe185fe675247b703b124656de8656cb1cee6a116ac355527c1a2428f",
+    "alpha0_inbox": {
+      "batches": 126,
+      "sims": 1008,
+      "completed_before_stop": 408,
+      "hits_ge_080": 0,
+      "max_sharpe": 0.66,
+      "status": "STOPPED_BY_USER_LOW_SIGNAL"
+    },
+    "normal_inbox": {
+      "batches": 399,
+      "sims": 3192,
+      "categories": [
+        "news",
+        "sentiment",
+        "insiders",
+        "institutions",
+        "socialmedia",
+        "macro",
+        "imbalance",
+        "earnings"
+      ],
+      "neutralizations": [
+        "SUBINDUSTRY"
+      ],
+      "status": "ACTIVE_NORMAL_ONLY_MULTI_CATEGORY"
+    },
+    "wave2_normal_w2": {
+      "zip_sha256": "5c3f92c302f584ca75c2c0c8f09ded055eadf6976eceee7a2864954e3ea62bce",
+      "batches": 278,
+      "sims": 2224,
+      "priority_s2_s3": [
+        "000_RA-R1-S2-20261202-01-SENTIMENT27_DUAL_CTY",
+        "000_S3-R1-20261202-02-MACRO27_2Y210_FULL",
+        "000_S3-R1-20261202-03-IMBALANCE5_SH135_FULL"
+      ],
+      "total_normal_inbox_files": 677,
+      "service_pid": 3852133,
+      "latest_rl_remaining": 1393
+    }
+  },
+  "alpha0_exempt_enabled": false,
+  "r1pa_100_milestone_review_20261202_1153": {
+    "completed_quick": 648,
+    "unobserved": 24,
+    "hits_ge_080": 14,
+    "hits_ge_125": 1,
+    "max_sharpe": 1.35,
+    "graduated_to_good": [
+      "R1-cf85c9c0a40e (158 samples, 5 hits, maxSh=1.35)",
+      "R1-00755cf191e1 (158 samples, 4 hits, maxSh=1.13, 25bp)"
+    ],
+    "auto_early_stopped_datasets": [
+      "news46",
+      "news17",
+      "news20",
+      "news50",
+      "news7",
+      "news36",
+      "news73",
+      "sentiment21",
+      "fund_holdings_panel",
+      "institutions6"
+    ],
+    "winning_unlit_datasets": {
+      "sentiment27": {
+        "category": "sentiment",
+        "multiplier": 1.4,
+        "completed": 72,
+        "hits_08": 6,
+        "max_sh": 0.93,
+        "max_mgn_bp": 25.59
+      },
+      "macro27": {
+        "category": "macro",
+        "multiplier": 1.2,
+        "completed": 40,
+        "hits_08": 1,
+        "max_sh": 1.13,
+        "max_2y": 2.1
+      },
+      "imbalance5": {
+        "category": "imbalance",
+        "multiplier": 1.0,
+        "completed": 16,
+        "hits_08": 4,
+        "hits_125": 1,
+        "max_sh": 1.35
+      },
+      "insider_agg_matrix": {
+        "category": "insiders",
+        "multiplier": 1.1,
+        "completed": 72,
+        "hits_08": 2,
+        "max_sh": 0.85
+      }
+    }
+  },
+  "template_progress_20261202_1335": {
+    "graduated_to_good_gt100": {
+      "R1-cf85c9c0a40e": {
+        "samples": 254,
+        "hits_080": 8,
+        "hits_125": 2,
+        "max_sh": 1.41
+      },
+      "R1-00755cf191e1": {
+        "samples": 254,
+        "hits_080": 11,
+        "hits_125": 1,
+        "max_sh": 1.28
+      }
+    },
+    "good_gt100": {
+      "R1-4481f708df40": {
+        "samples": 176,
+        "hits_080": 5,
+        "hits_125": 0,
+        "max_sh": 1.11
+      },
+      "R1-ac2aaf89c616": {
+        "samples": 174,
+        "hits_080": 3,
+        "hits_125": 0,
+        "max_sh": 0.86
+      }
+    },
+    "in_progress_lt100": {
+      "R1-unv-tsr252-d10-ci": {
+        "samples": 94,
+        "hits_080": 2,
+        "max_sh": 0.93
+      },
+      "R1-unv-avdiff126-ci": {
+        "samples": 94,
+        "hits_080": 1,
+        "max_sh": 0.89
+      },
+      "R1-09a8ea74c1ad": {
+        "samples": 62,
+        "hits_080": 1,
+        "max_sh": 0.89
+      },
+      "R1-00c73524bb41": {
+        "samples": 62,
+        "hits_080": 1,
+        "max_sh": 0.83
+      },
+      "R1-eur-z66-ci-d5": {
+        "samples": 62,
+        "hits_080": 0,
+        "max_sh": 0.74
+      },
+      "R1-eur-z126-cs-d10": {
+        "samples": 62,
+        "hits_080": 0,
+        "max_sh": 0.68
+      },
+      "R1-raw-gz-ind": {
+        "samples": 48,
+        "hits_080": 4,
+        "hits_125": 1,
+        "max_sh": 1.92
+      },
+      "R1-0254eecbb6c2": {
+        "samples": 48,
+        "hits_080": 3,
+        "hits_125": 1,
+        "max_sh": 1.34
+      },
+      "R1-031ae307d101": {
+        "samples": 48,
+        "hits_080": 2,
+        "max_sh": 0.98
+      },
+      "R1-tsr126-sub": {
+        "samples": 48,
+        "hits_080": 2,
+        "max_sh": 0.93
+      }
+    }
+  },
+  "early_stopped_eur_top1200_datasets": [
+    "earnings6",
+    "fund_holdings_panel",
+    "insider_agg_matrix",
+    "institutions6",
+    "news17",
+    "news20",
+    "news23",
+    "news36",
+    "news46",
+    "news50",
+    "news7",
+    "news73",
+    "other553",
+    "sentiment21",
+    "socialmedia12",
+    "socialmedia15"
+  ],
+  "wave3_deployed_20261202_1337": {
+    "zip_sha256": "68783448c53aad84e217f294ba3ee79115f0f1c1fb44d3dea7419e3d6662b4eb",
+    "s3_full_batches": 4,
+    "s3_full_items": 32,
+    "w3_quick_batches": 180,
+    "w3_quick_items": 1440,
+    "total_runnable_unrun_batches": 290,
+    "total_runnable_unrun_items": 2320,
+    "new_pack_R1PF": {
+      "good": [
+        "R1-raw-gz-ind (country*industry)",
+        "R1-0254eecbb6c2 (country*subindustry)"
+      ],
+      "unverified": [
+        "R1-unv-winz66-ci",
+        "R1-unv-dlt22-dec10-ci"
+      ]
+    },
+    "daily_target_reset": 4200,
+    "service_pid": 3876216
+  },
+  "template_5_5_priority_rule": "5:5 多模板轮动严格执行【前 50% = 已验证高概率模板（GOOD），后 50% = 未验证模板（UNVERIFIED），且优先跑已验证高概率模板】：每批 8 条固定前 4 位排已验证高概率模板、后 4 位排未验证模板；新数据集探测与精修晋级一律优先跑已验证高概率模板，达 100 次后表现优者晋升前 50% 良好池。",
+  "template_progress_20261202_1334": {
+    "passed_100_verified_good": {
+      "R1-cf85c9c0a40e": {
+        "samples": 254,
+        "ge080": 8,
+        "ge125": 2,
+        "max_sh": 1.41,
+        "status": "GRADUATED_GOOD"
+      },
+      "R1-00755cf191e1": {
+        "samples": 254,
+        "ge080": 11,
+        "ge125": 1,
+        "max_sh": 1.28,
+        "status": "GRADUATED_GOOD"
+      },
+      "R1-4481f708df40": {
+        "samples": 176,
+        "ge080": 5,
+        "ge125": 0,
+        "max_sh": 1.11,
+        "status": "VERIFIED_GOOD"
+      },
+      "R1-ac2aaf89c616": {
+        "samples": 174,
+        "ge080": 3,
+        "ge125": 0,
+        "max_sh": 0.86,
+        "status": "VERIFIED_GOOD"
+      }
+    },
+    "high_prob_verified_climbing_to_100": {
+      "R1-raw-gz-ind": {
+        "samples": 48,
+        "ge080": 4,
+        "ge125": 1,
+        "max_sh": 1.92,
+        "hit_rate": "8.3%"
+      },
+      "R1-0254eecbb6c2": {
+        "samples": 48,
+        "ge080": 3,
+        "ge125": 1,
+        "max_sh": 1.34,
+        "hit_rate": "6.3%"
+      },
+      "R1-tsr126-sub": {
+        "samples": 48,
+        "ge080": 2,
+        "ge125": 0,
+        "max_sh": 0.93,
+        "hit_rate": "4.2%"
+      },
+      "R1-031ae307d101": {
+        "samples": 48,
+        "ge080": 2,
+        "ge125": 0,
+        "max_sh": 0.98,
+        "max_2y": 2.45
+      }
+    },
+    "unverified_in_progress": {
+      "R1-unv-tsr252-d10-ci": {
+        "samples": 94,
+        "ge080": 2,
+        "max_sh": 0.93
+      },
+      "R1-unv-avdiff126-ci": {
+        "samples": 94,
+        "ge080": 1,
+        "max_sh": 0.89
+      },
+      "R1-09a8ea74c1ad": {
+        "samples": 62,
+        "ge080": 1,
+        "max_sh": 0.89
+      },
+      "R1-00c73524bb41": {
+        "samples": 62,
+        "ge080": 1,
+        "max_sh": 0.83
+      },
+      "R1-unv-winz66-ci": {
+        "samples": 0,
+        "status": "QUEUED_W3_R1PF"
+      },
+      "R1-unv-dlt22-dec10-ci": {
+        "samples": 0,
+        "status": "QUEUED_W3_R1PF"
+      }
+    }
+  },
+  "deployed_wave3_20261202": {
+    "zip_sha256": "68783448c53aad84e217f294ba3ee79115f0f1c1fb44d3dea7419e3d6662b4eb",
+    "priority_s3_full_batches": 4,
+    "priority_s3_full_sims": 32,
+    "w3_quick_batches": 180,
+    "w3_quick_sims": 1440,
+    "daily_target_reset": 4200,
+    "verified_first_enforced": true
+  },
+  "dual_ring_8x4": {
+    "module": "wq_research_v2/src/wq_research_v2/route1_dual_ring.py",
+    "registry": "wq_research_v2/config/route1_dual_ring_state.json",
+    "good_ring_count": 18,
+    "unverified_ring_count": 24,
+    "blacklisted_count": 11,
+    "stage3_excluded_count": 23,
+    "cursors": {
+      "good_cursor": 0,
+      "unv_cursor": 0
+    },
+    "wave4_deployed": {
+      "groups": 63,
+      "batches": 252,
+      "sims": 2016,
+      "zip_sha256": "4b8653fa536dc0f1ce455af713be720c74a1d1a0e2361655fe818c21be6035f5"
+    },
+    "blacklisted_templates": {
+      "R6-PD-ADM-03-volscale": {
+        "skeleton": "group_rank(divide(ts_mean({x}, 10), ts_std_dev(returns, 22)), industry)",
+        "stage12_samples": 126,
+        "hits_ge_080": 0,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.77,
+        "reason": "0/126 >= 0.80 in blind EUR Stage-1/2 QUICK (INEFF-49)",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R6-PB-ADM-03-adv20-hardcut": {
+        "skeleton": "if_else(rank(adv20) > 0.40, group_rank(ts_decay_linear({x}, 10), subindustry), 0)",
+        "stage12_samples": 250,
+        "hits_ge_080": 1,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.92,
+        "reason": "0/250 >= 1.25 in blind EUR Stage-1/2 QUICK; adv20 hard-cut belongs only to Stage-3 (INEFF-48)",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R6-PD-TOP-01-tvr12-ci-gz": {
+        "skeleton": "ts_target_tvr_decay(group_zscore({x}, group_cartesian_product(country, industry)), target_tvr=0.12)",
+        "stage12_samples": 126,
+        "hits_ge_080": 4,
+        "hits_ge_125": 0,
+        "max_sharpe": 1.11,
+        "reason": "0/126 >= 1.25 in blind EUR Stage-1/2 QUICK (rev side 0/63 >= 0.80)",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R6-PC-TOP-01-sub-gz-d22": {
+        "skeleton": "group_zscore(ts_delta(ts_mean({x}, 5), 22), subindustry)",
+        "stage12_samples": 190,
+        "hits_ge_080": 1,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.83,
+        "reason": "0/190 >= 1.25 and 0.5% >= 0.80 in blind EUR Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R1-00c73524bb41": {
+        "skeleton": "group_rank(ts_av_diff({x}, 22), industry)",
+        "stage12_samples": 100,
+        "hits_ge_080": 1,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.83,
+        "reason": "0/100 >= 1.25 and 1.0% >= 0.80 in blind EUR/TOP1200 Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R1-09a8ea74c1ad": {
+        "skeleton": "group_rank(ts_scale(ts_mean({x}, 5), 126), subindustry)",
+        "stage12_samples": 100,
+        "hits_ge_080": 1,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.89,
+        "reason": "0/100 >= 1.25 and 1.0% >= 0.80 in blind EUR/TOP1200 Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R6-PE-ADM-04-rev-adv20-bug": {
+        "skeleton": "if_else(rank(adv20) > 0.20, reverse(group_rank(ts_zscore(ts_decay_linear({x}, 10), 126), group_cartesian_product(country, subindustry))), 0.5)",
+        "stage12_samples": 70,
+        "hits_ge_080": 0,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.77,
+        "reason": "0/70 >= 0.80 due to [-1,0] reverse center vs else=0.5 mismatch (INEFF-50)",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R1-eur-z126-cs-d10": {
+        "skeleton": "group_rank(ts_zscore(ts_decay_linear({x}, 10), 126), group_cartesian_product(country, subindustry))",
+        "stage12_samples": 100,
+        "hits_ge_080": 0,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.68,
+        "reason": "0/100 >= 0.80 in blind EUR/TOP1200 Stage-1/2 QUICK (same skeleton as R6-PD-TOP-03)",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R1-unv-avdiff126-ci": {
+        "skeleton": "group_zscore(ts_av_diff({x}, 126), group_cartesian_product(country, industry))",
+        "stage12_samples": 184,
+        "hits_ge_080": 2,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.89,
+        "reason": "2/184 (1.09% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R1-eur-z66-ci-d5": {
+        "skeleton": "group_rank(ts_zscore(ts_decay_linear({x}, 5), 66), group_cartesian_product(country, industry))",
+        "stage12_samples": 149,
+        "hits_ge_080": 2,
+        "hits_ge_125": 0,
+        "max_sharpe": 1.06,
+        "reason": "2/149 (1.34% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK (same skeleton as R6-PE-TOP-01)",
+        "blacklisted_at": "2026-12-02"
+      },
+      "R1-ac2aaf89c616": {
+        "skeleton": "group_rank(ts_decay_linear({x}, 10), group_cartesian_product(country, subindustry))",
+        "stage12_samples": 222,
+        "hits_ge_080": 3,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.86,
+        "reason": "3/222 (1.35% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-02"
+      }
+    },
+    "stage3_refiner_only_ids": [
+      "R1-173bbd0c1768",
+      "R1-1d8b73e68e28",
+      "R1-23126552bb56",
+      "R1-285438d5906e",
+      "R1-416c47bee94b",
+      "R1-44c16cffcf37",
+      "R1-462951b8c23c",
+      "R1-4890154d931b",
+      "R1-4ce354725619",
+      "R1-5a963bf4c474",
+      "R1-72c59993e681",
+      "R1-73a4e345a07f",
+      "R1-881728c66027",
+      "R1-b3fc3e420327",
+      "R1-c00ae679768b",
+      "R1-c0fe427f1e2d",
+      "R1-cd84caf02799",
+      "R1-daf7304d2735",
+      "R1-db76ee68253f",
+      "R1-e3c703139ce6",
+      "R1-eb698cb3c54d",
+      "R1-f3da6d849c9a",
+      "ZQAG-POSTNEUT-TAIL20"
+    ],
+    "promoted_to_good_1753": [
+      "R1-unv-winz66-ci (11/114=9.65%, max 1.49)",
+      "R1-0254eecbb6c2 (8/186=4.30%, max 1.34)"
+    ],
+    "newly_blacklisted_1753": [
+      "R1-eur-z126-cs-d10 (0/100)",
+      "R1-unv-avdiff126-ci (2/184=1.09%)",
+      "R1-eur-z66-ci-d5 (2/149=1.34%)",
+      "R1-ac2aaf89c616 (3/222=1.35%)"
+    ],
+    "wave6_deployed_1757": {
+      "atom_s3_full_batches": 4,
+      "atom_s3_full_sims": 32,
+      "atom_s3_maxTrade": "ON",
+      "w6_quick_groups": 36,
+      "w6_quick_batches": 144,
+      "w6_quick_sims": 1152,
+      "zip_sha256": "a6059be3e5d787e2d5ccc2c265b6c9337be709db69256a856a2cd2167456d870",
+      "dsh_audit_job": "hub-23-mx5ycyf8 (PASS)"
+    },
+    "wave7_deployed_2056": {
+      "s3_full_batches": 5,
+      "s3_full_sims": 40,
+      "s3_maxTrade": "ON",
+      "w7_quick_groups": 36,
+      "w7_quick_batches": 144,
+      "w7_quick_sims": 1152,
+      "zip_sha256": "59f0e4c601d236b1e08bb413a8962964f2a7496211973fe03286f9dc00720538",
+      "dsh_audit_job": "hub-25-mx64qx01 (PASS)",
+      "service_pid": 3982569
+    },
+    "sprint5000_and_trio_upgrade_20261203_0012": {
+      "service_pid": 4011376,
+      "three_tier_policy": "0-4200 DualRing -> 4200-5000 S3/4 FULL Sprint -> >5000 (or api_rem<=16) Free Alpha0 S1/2",
+      "ny_20261202_normal_completed": 4740,
+      "os_cache_synced": 104,
+      "auto_patched_winners": [
+        {
+          "alpha_id": "LL8zo9o1",
+          "tags": ["Useful"],
+          "name": "SC 0.271 PC 0.464",
+          "sharpe": 2.28,
+          "fitness": 1.05,
+          "turnover": 0.2307,
+          "margin_bp": 4.22,
+          "is_ladder_2y": "2.03/2.02 PASS",
+          "local_sc": 0.2708,
+          "ppac_sc": 0.0675,
+          "remote_pc": 0.4637,
+          "live_check": "PASS (0 FAIL)",
+          "pyramids_lit": ["EUR/D1/NEWS (1.4x)", "EUR/D1/EARNINGS (1.2x)", "EUR/D1/IMBALANCE (1.0x)"]
+        },
+        {
+          "alpha_id": "O06zdPl1",
+          "tags": ["SC_PASS"],
+          "name": "SC 0.389 PC 0.710",
+          "sharpe": 2.31,
+          "fitness": 1.17,
+          "turnover": 0.2278,
+          "margin_bp": 5.14,
+          "is_ladder_7y": "1.98/1.75 PASS",
+          "local_sc": 0.3888,
+          "remote_pc": 0.7095,
+          "alphas_ge_070": 4,
+          "live_check": "FAIL: PROD_CORRELATION=0.7095"
+        },
+        {
+          "alpha_id": "0mGgZ3JK",
+          "tags": ["SC_PASS"],
+          "name": "SC 0.401 PC 0.711",
+          "sharpe": 2.30,
+          "fitness": 1.15,
+          "turnover": 0.2365,
+          "margin_bp": 5.01,
+          "is_ladder_7y": "1.90/1.75 PASS",
+          "local_sc": 0.4007,
+          "remote_pc": 0.7113,
+          "alphas_ge_070": 2,
+          "live_check": "PASS (+10% Sharpe exemption, held at SC_PASS under strict PC<0.70)"
+        }
+      ],
+      "trio_upgrade_pack_hot_dropped": {
+        "batches": 14,
+        "full_sims": 112,
+        "zip_sha256": "58049c9c4a14816a32c6696e48ab66f701c9f75b59ef75a047b6af62a9869462",
+        "prefix": "000_S3-R1-A_TRIO_UP-01..14",
+        "dsh_audits": {
+          "hub-32-mx6bq8rb": "CAUGHT non-existent snt27_value_1 & 7 pv1 adv20 leaks -> FIXED to catalog-verified snt27_relpopularity1 + zero pv1",
+          "hub-33-mx6bqabd": "PASS (20/20 pytest green, AGENTS/run_config/rules consistent)"
+        },
+        "daemon_429_to_alpha0_fix_sha256": "80a3768773d5c5ad9d312697e0475ea71373505a453db953534207af31570538"
+      }
+    }
   }
 }

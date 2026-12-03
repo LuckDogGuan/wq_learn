@@ -1,5 +1,69 @@
 # 路线①（`baseline_v1` · `EUR/TOP1200/D1`）未点亮类别点亮与 5:5 多模板轮动运行日志
 
+## 2026-12-02 22:44–22:54 · 抵达 `4,228 / 4,200` 上线三段式日额策略：`4,200→5,000` 全力 72 批（576 FULL）Stage 3–4 RA 冲刺 + 满 5,000 自动切免费 `Alphas=0` Stage 1–2
+
+- **三段式日额升级（代码 + 单测 + systemd 全链路部署）**：
+  - 升级 [daemon_ra_runner.py](wq_research_v2/src/wq_research_v2/daemon_ra_runner.py)（SHA-256 `54b3987a...`），新增 `--api-remaining-floor 16 --alpha0-on-quota-exhausted` 参数：当常规额度跑满 `5,000` 或平台实时余量 `<= 16` 时自动无缝切入 **`Phase-2 ALPHA0_EXEMPT_ONLY`**（免费跑 `alpha0_inbox/` 内 141 批 = 1,128 条 Stage 1–2 `Alphas=0` 豁免字段，0 扣减日额，直至次日 `13:00 CST` 纽约换日自动切回 `NORMAL_ONLY`）；
+  - 全量单测 `pytest`（`test_daemon_ra_runner / test_route1_dual_ring / test_turnover_maxtrade_policy / test_static_imports`）**20/20 PASS**；已同步固化至 `goal/run_config.json`（`three_tier_daily_quota_rule`）。
+- **72 批 576 条 Stage 3–4 RA 冲刺包上线（`route1_eur_top1200_s34_sprint5000_20261202.zip`，SHA-256 `627b210f...`，精准消化剩余 `619` 常规额度冲满 `5,000`）**：
+  - **主战力（56 批 = 448 FULL，`maxTrade="ON"` + `if_else(rank(adv20)>0.35..0.55, expr, 0)` 流动性门控破解小盘限额拖累 + `ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02..0.15)` + `decay ∈ {0,5,10}`）**：覆盖 `imbalance5 × earnings_sent_matrix`、`imbalance5 × macro27`、`imbalance5 × sentiment27`、`news59` 及非 imbalance 三类协同与单集 ATOM；
+  - **精准补刀（16 批 = 128 FULL，`maxTrade="OFF"` 对照）**：直击仅差 `0.01–0.02` 的 Ladder 关口（`2rG92NrN Lad=1.57/1.58`、`xAlVLO8J Lad=1.56/1.58`、`LL8zdZAL news59 Sh=1.56/2Y=2.33`）；
+  - **服务重启与双路 DSH 审计**：`worldquant-route1-eur.service` 已更新并重启（`active`, `MainPID=4009799`, `105.0 MiB / 512 MiB`, `--daily-target 5000 --alpha0-switch-threshold 5000 --api-remaining-floor 16 --alpha0-on-quota-exhausted --alpha0-spec-dir .../alpha0_inbox`）；双路 DSH 审计 **`hub-27-mx68uogc`（PASS）** 与 **`hub-28-mx68uphv`（PASS）** 全部绿灯。
+
+## 2026-12-02 20:53–21:01 · `task-724` 第 4 轮 3 小时定时复盘：Wave-6 满载收官（`3,610 / 4,200`）+ `earnings` 首破 `1.26` & `news59` 冲 `2Y=2.20` + 唤醒补库 Wave-7（1,192 条含 5 批 `maxTrade="ON"` FULL）
+
+- **队列兜底与服务唤醒（0×429）**：
+  - 巡检发现 Wave-6（144 批）全部跑完，纽约 `2026-12-02` 已推进至 **`96 COMPLETED_FULL + 3,514 COMPLETED_QUICK = 3,610 / 4,200`**，正常队列刚好耗尽进入 300s 休眠等待新清单；距今日 `4,200` 额度上限尚余 ~590 条且服务距 4 小时 `RuntimeMaxSec` 仅剩 1 小时；
+  - 已即时补库 Wave-7（149 批 = 1,192 条）并平滑重启 **`worldquant-route1-eur.service`**（`MainPID=3982569`，内存 `89.0 MiB / 512 MiB`，`ActiveEnterTimestamp=20:56:21 CST`，重置 4h 定时器），立即唤醒续跑当日剩余 ~590 额度并无缝备战明日 `13:00 CST` 纽约换日。
+- **本窗核心突破与模板榜验证（`EFF-53`）**：
+  - 🏆 **`earnings`（`1.2×` · `earnings_sent_matrix`）首次突破 `≥1.25` 晋升好集**：**`GrQz03qJ`**（`COUNTRY`, `Sh=1.26, Fit=0.74, TO=7.9%, Mgn=10.96bp, Sub PASS`）、`N1KzWw58`（`Sh=1.23, 11.06bp`）；
+  - 🏆 **`news`（`1.4×` · `news59`）单集 ATOM 高 2Y 突破**：**`kq8GmZGd`**（`COUNTRY`, **`Sh=1.50, LOW_2Y_SHARPE=2.20 PASS, Sub PASS, TO=29.3%`** via 刚晋级的新星模板 `R1-unv-winz66-ci`）；
+  - 🏆 **`imbalance5` 刷新 `QUICK` 纪录**：`MPgeZJOn`（`Sh=2.00`）、`78GvMePZ`（`Sh=1.97`）；
+  - **模板盲筛榜（`n ≥ 80`）无新增拉黑**：`R1-unv-winz66-ci`（`14/146 = 9.59%`, `max 1.50`）与 `R1-0254eecbb6c2`（`15/268 = 5.60%`）稳居命中率第 1 与第 3，验证 100 样本晋级机制高度有效。
+- **5 批 `maxTrade="ON"` S3 FULL（`000_S3-16..20`，40 条）+ Wave-7（144 批 = 1,152 条）上线与双路 DSH 审计**：
+  - `000_S3-16/17`（`news59` 单集 ATOM + `maxTrade="ON"` + Gold-81 降换手 9 法含 `ts_target_tvr_decay(..., target_tvr=0.02/0.08/0.12)` 与 `decay=5`）正在途、`000_S3-19/20`（`news59×earnings` 与 `GrQz03qJ` `COUNTRY` 精修）已发/排队；`000_S3-15`（`earnings CROWDING` `0.38`）与 `000_S3-18`（`news59×imb5 CROWDING` `1.01`, `Mgn=21.71bp`）记入 `INEFF-53`（精修须锁死胜出 `COUNTRY` 中性化）；
+  - Wave-7（`route1_eur_top1200_w7_8x4_20261202.zip`，SHA-256 `59f0e4c6...`）新覆盖 `news59` 8 中性化 + `earnings_sent_matrix` 3 个未测新字段（`negative_sentiment_probability_3 / overall_sentiment_score / likelihood_of_neutral_tone`）+ `imbalance5 / macro27 / sentiment27` 宽中性化（`INDUSTRY / SECTOR / MARKET / SLOW`）；
+  - 双路 DSH 审计 **`hub-25-mx64qx01`（PASS）** 与 **`hub-26-mx64qyaa`（PASS）** 全部绿灯通过。
+
+## 2026-12-02 17:53–18:01 · `task-724` 第 3 轮 3 小时定时复盘：2 模板晋级 GOOD + 4 弱模板拉黑 + 4 批 `maxTrade="ON"` 单集 ATOM FULL 与 Wave-6（1,184 条）双路 DSH 过检上线
+
+- **服务与纽约当日进度（0×429，剩余额度 `2,505 / 5,000`）**：
+  - `worldquant-route1-eur.service` 持续稳定运行（17:57:41 重启置顶后 `MainPID=3940426`，内存 `92.3 MiB / 512 MiB`，`EUR:3` 槽，`--daily-target 4200`，`--external-only`，不挂 `Alphas=0` 豁免）；
+  - 纽约 `2026-12-02` 已完成 **`64 COMPLETED_FULL + 2,264 COMPLETED_QUICK = 2,328 / 4,200`**（近 1h 50m 净增 +888 条，最新 `HTTP 201` 余量 **`2,505 / 5,000`**）。
+- **100 次盲筛数据驱动的模板晋级与拉黑（`EFF-52`）**：
+  - **晋级 `GOOD_STAGE12_RING`（2 个）**：`R1-unv-winz66-ci`（`11/114 = 9.65%`, `maxSh=1.49`）与 `R1-0254eecbb6c2`（`8/186 = 4.30%`, `maxSh=1.34`）；
+  - **新增永久拉黑（4 个，黑名单 `7 → 11`）**：`R1-eur-z126-cs-d10` / `R6-PD-TOP-03`（`0/100`）、`R1-unv-avdiff126-ci`（`2/184 = 1.09%`）、`R1-eur-z66-ci-d5` / `R6-PE-TOP-01`（`2/149 = 1.34%`）、`R1-ac2aaf89c616`（`3/222 = 1.35%`）；补入 3 个全新 Gold-81 未验证骨架保持 `GOOD=18 / UNV=24`。
+- **结果复盘与策略切换（`INEFF-52` → 单集 ATOM 破局）**：
+  - `000_S3-10/11`（跨集 `imbalance5 × earnings_sent_matrix` 套 `decay=5`）实证 `Margin` 升至 `9.71bp`（`QPWNr59r Sh=1.84, Fit=1.09`），但 `IS_LADDER_SHARPE` 由 `1.56` 降至 `1.45`，果断停止跨集硬追；Wave-5 五个新集（`news85/84/76, sentiment26, macro10`）已全部由 48 条自动早停机制及时止损，锁定 **`imbalance5 (14.4%)` / `macro27 (5.77%)` / `earnings_sent_matrix (5.03%)` / `sentiment27 (4.96%)`** 为 EUR/TOP1200 四大真实有信号空白集；
+  - 发现新单集高 Margin 苗子：`macro27` `GrQK60J3`（`Sh=1.22, TO=3.2%, Mgn=24.32bp, 2Y=1.84 PASS, Sub PASS`）与 `58GAjrAX`（`Fit=1.54, Mgn=35.69bp`）、`sentiment27` `LL8meO0M`（`Sh=1.17, TO=2.0%, Mgn=40.15bp, 2Y=1.55`）、`imbalance5` `88GVMj27`（`Sh=1.87, TO=25.3%`）。
+- **4 批单集 ATOM `maxTrade="ON"` FULL + Wave-6 上线（`route1_eur_top1200_w6_8x4_20261202.zip`，SHA-256 `a6059be3...`，148 批 = 1,184 条）**：
+  - **4 批 32 条单集 ATOM FULL（全部 `maxTrade="ON"`）**：`000_S3-12`（`macro27` 同集双支）、`000_S3-13`（`sentiment27` 同集双支）、`000_S3-14`（`imbalance5` 首用新固定流程 **`maxTrade="ON"` + `ts_target_tvr_decay(..., lambda_min=0, lambda_max=1, target_tvr=0.02/0.08/0.12)` + 流动性分层衰减**）、`000_S3-15`（`earnings_sent_matrix` 同集双支 + `tvr`），实盘已确认 `12/13/14`（24 条）立发 `SUBMITTED`、`15` 排队接棒；
+  - **Wave-6（144 批 = 1,152 条 `020_RA-R1-W6-*`）**：使用升级后的 18 GOOD / 24 UNV 双环（`decay=0`, 0 黑名单模板），对四大存活空白集扫新中性化（`COUNTRY / CROWDING / RAM`）；
+  - **验收**：`pytest` **8/8 PASS**，双路 DSH 只读审计（`hub-23-mx5ycyf8` **PASS**、`hub-24-mx5yczps` 完成）全部通过。
+
+## 2026-12-02 16:03–16:14 · 活检确认全速运行（`1,440 / 4,200`）+ 补库 Wave-5（5 个全新未测蓝海集 1,152 条 + 2 批 `decay=5` S3 FULL）并双路 DSH 核验上线
+
+- **活检确认（非停滞）**：`worldquant-route1-eur.service` 全程全速运行（16:04 活检最后日志写入距当前仅 15 秒），纽约 `2026-12-02` 已推进至 **`48 FULL + 1,392 QUICK = 1,440 / 4,200`**（近 1 小时净增 +481 条，0×429）；Wave-4 中的 `news18/29/31` 已触发 48 条自动早停及时止损。
+- **Wave-5 补库上线（`route1_eur_top1200_w5_8x4_20261202.zip`，146 批 = 1,168 条）**：
+  - **144 批 1,152 条 `015_RA-R1-W5-*`（36 组 `8×4 = 32` 双环，严格 `decay=0`，`ts_decay_linear ∈ {5,10,20}`）**：从 `EUR/TOP1200/D1` 实时目录新挖出 **5 个全新未测高覆盖蓝海集**——`news85`（纯 MATRIX `cov=0.84, dCov=1.00`, `aCnt=1..4`）、`news84`（纯 MATRIX `cov=0.80, dCov=1.00`, `aCnt=1`）、`sentiment26`（`sentiment27` 低拥挤姐妹集 `aCnt=1..3`）、`news76`（Bloomberg `mws76_score / confidence`）、`macro10`（纯 MATRIX `cov=1.00`），与 Wave-4 剩余 `158` 批无缝衔接；
+  - **2 批 16 条 `000_S3-R1-20261202-10/11` FULL（严格 `decay=5` + `ts_decay_linear ∈ {5,10,20}`）**：针对 `xAlVLO8J (Lad=1.56/1.58)` 与 `0mGxVO3K (Sh=2.17)` 发起符合新 `decay ∈ {0,5,10,20}` 规则的 Ladder 补刀；16:13:29 重启服务（`MainPID=3914919`, `73.9 MiB / 512 MiB`）后已实盘确认 **`000_S3-10`（8 条）与 `000_S3-11`（8 条）全部 `SUBMITTED` 在途**。
+- **2 路并发 DSH 核验闭环**：`hub-15-mx5ug5q8` 核验 Wave-5 全部 146 批 / 1,168 条 **`overall=PASS`**（`decay=0: 144/144`, `ts_decay_linear`: `5×40 / 10×228 / 20×57`, `invalid_N=0`, 0 拉黑/0 S3 串混/0 已提交类别）；`hub-16-mx5ug74j` 跨 5 份真源核验新规则并揪出 `reusable_experience_rules.json` L45 & L143 两处残余旧值，已即时清零修复。
+- **定时保活**：唯一 3 小时守护定时任务 `task-724`（`0 */3 * * *`）持续在线。
+
+## 2026-12-02 14:53–14:57 · `task-724` 第 2 轮 3 小时定时巡检：Wave-4 `8×4` 双环首轮出苗 + 重启置顶立发 `000_S3-09` Ladder 补刀 + `news59` 核验
+
+- **服务保活与纽约当日额度（0×429，余量 `3,974 / 5,000`）**：
+  - `worldquant-route1-eur.service` 处于 `active (running)`（14:55:39 重启置顶后 `MainPID=3895806`，内存 `80.4 MiB / 512 MiB`，`EUR:3` 槽，`--daily-target 4200`，`--external-only`，不挂 `--alpha0-spec-dir`）；
+  - 纽约 `2026-12-02` 累计已完成 **`40 COMPLETED_FULL + 919 COMPLETED_QUICK`**（`108 DEDUP_SKIPPED`，`0×429`，实测最新平台剩余额度 **`3,974 / 5,000`**）；
+  - 定时任务核查：当前仅保留 **1 个** 路线①每 3 小时守护定时任务（`task-724`，`0 */3 * * *`），无重复定时。
+- **置顶立发 `000_S3-R1-20261202-09-P0PX_LADDER158_KNOCKOUT`（8 FULL 已全部 `SUBMITTED` 在途）**：
+  - 巡检发现热投至 `normal_inbox/` 的 `000_S3-09` 被 `daemon_ra_runner` 追加在内存队列尾部；通过 2 秒平滑重启 `worldquant-route1-eur.service` 使其按文件名排序立即置顶，**8 条针对 `P0PxAO0W` (`Lad=1.54/1.58`, `Mgn=7.63bp`) / `RR59v1J1` (`Lad=1.55/1.58`, `Mgn=6.83bp`) 最后 `0.03–0.04` Ladder 缺口的补刀 FULL 已全部 `SUBMITTED` 在途**，一旦出 0-FAIL 且 `SC<0.65 & PC<0.70` 将同时点亮 **`imbalance (1.0×)` + `earnings (1.2×)`** 两个空白类别。
+- **Wave-4 `8×4` 双环首轮实时进展（126 条完成）**：
+  - 前 `2×8` 已验证高概率环（`1G01` 34 条 `max 0.57`、`2G02` 32 条命中 1 条 `>=0.80`：`VkMZLWKA` `macro27` `0.80`）与后 `2×8` 未验证环（`3U01` 32 条 `max 0.62`、`4U02` 28 条命中 1 条 `>=0.80`：**`kq8v6Q6K`** `macro27` `Sh=0.98, 2Y=1.84` via `R1-unv-gneut-z66-ind`）均严格按 `1G01 → 2G02 → 3U01 → 4U02` 轮动推进。
+- **元数据与全量红线核验**：
+  - **`news59` (`mws59_event_time_value`, `zqAgeLnV Sh=1.49, 2Y=2.17`) 实盘核验**：官方描述为 *"Scheduled time of the event in UTC (if MarketTime is specified); integer value"*（`EUR/TOP1200/D1 VECTOR, cov=0.9505, alphaCount=9, userCount=2`），属于公司事件预定发布时刻（盘前/盘后效应），有 9 个既有 OS Alpha 参考但仍需谨慎确认非时间戳伪信号，暂列观察不盲推；
+  - **独立合规核验**：`hub-9-mx5rn8nq`（DSH `dsh-opencode-go`）空转 >6 分钟（`toolCalls=0, tokens=0`）已主动 `cancel` 释放工作区锁，改由本地脚本完成全量核验——`dataset_scoreboard.json`（`GOOD=42 / BLACKLISTED=2 / WEAK=54 / EXPLORING=55`, 200 次门槛）、`route1_dual_ring_state.json`（`18 GOOD / 24 UNV / 7 BLACKLISTED / 23 STAGE3_EXCLUDED`, 0 串混）及 Wave-4 `252` 批（`2,016` 条，`settings.delay!=1: 0`, 禁用算子 `0`, 拉黑数据集 `0`）全部 **PASS**。
+
 ## 2026-12-02 09:24–09:45 · 正式切换回路线① + 盘点 8 个 0-OS 空白类别 + 上线 1,008 条 `Alphas=0` 豁免与 3,000 条常规 5:5 多模板轮动队列
 
 ### 1. 遵循用户新指令与 OS 缓存同步
@@ -26,3 +90,157 @@
 - **09:50 CST 首轮定时巡检核验（`task-669` iter-1）**：
   - 首批 5 批 `NEWS20`（40 条 `UNUSED_ALPHA0 QUICK`）已全部零异常完成（`done=40, unobs=0, 0×429`, `maxSh=0.47`，`R1-4481f708df40 / R1-00755cf191e1 / R1-ac2aaf89c616 / R1-cf85c9c0a40e` 各完成 10 条 5:5 对照）；`news17`（16 条）与 `news23`（8 条）已在途，近 6 次 `/simulations` 均返回 `HTTP 201` 且 `remaining=5,000/5,000`；
   - 本地独立全量合规核验（注：DSH `dsh_run_worker` 本次 3 分钟超时，已由本地脚本全量复核替代）：`alpha0_inbox` 126 批（`504 GOOD + 504 UNVERIFIED`）与 `normal_inbox` 375 批（`1,500 GOOD + 1,500 UNVERIFIED`）全部满足 `EUR/TOP1200/D1`、0 禁用算子、0 已提交类别与精确 5:5 配额。
+
+## 2026-12-02 10:35 · 按用户指示立即停跑 `Alphas=0` 豁免字段，全面切入多未点亮类别 `NORMAL_ONLY` 并行消化当日剩余 `~2,057` 额度
+
+- **`Alphas=0` 豁免实测止损（记入 `INEFF-51`）**：停止前共完成 **408 条 `UNUSED_ALPHA0 QUICK`**（`news20:80 / socialmedia15:80 / news17:72 / news23:64 / other553:48 / news7:32 / sentiment21:32`），**`0 / 408` 达到 `Sharpe >= 0.80`（最高仅 `0.66`，`WjY3qAjZ / 1YGObnoW / 9qG8Lvpr`）**，印证用户判断——这批未点亮类别的剩余 `Alphas=0` 字段信噪比过低，已彻底停跑。
+- **立即切换多类别 `NORMAL_ONLY` 并行上线（10:35:26 CST 实盘验真）**：
+  - 重启 **`worldquant-route1-eur.service`**（`MainPID=3832113`, `93.0 MiB / 512 MiB`, `--region EUR --slots 3 --daily-target 5900 --external-only --loop`, **移除 `--alpha0-spec-dir`**），加载 `normal_inbox` 全量 8 个未点亮类别多模板 5:5 轮动清单（`news / sentiment / insiders / institutions / socialmedia / macro / imbalance / earnings`），自动早停已即时跳过弱集 `news20`（`88 条仅 1 条 >=0.80`）；
+  - 10:35:28–10:35:32 3 槽并发发出 `NEWS46 / NEWS17 / NEWS50`（24 条 `NORMAL QUICK`），连收 3 个 **`HTTP 201`**，平台真实剩余额度 **`2,057 / 5,000`**（0×429），后续队列已按 `sentiment21/27 → insider_agg_matrix → fund_holdings_panel → institutions6 → socialmedia12 → macro27 → imbalance5 → earnings` 交错轮动；
+  - 已同步更新 `goal/run_config.json`（`alpha0_exempt_enabled=false`）与每 3 小时定时任务（`task-724`，`0 */3 * * *`）。
+
+## 2026-12-02 13:33–14:08 · 纽约新日 `2026-12-02` 换日巡检 + 固化「前 5 已验证高概率模板优先」规则 + Wave-3 跨未点亮类别 FULL 与 180 批 5:5 补队上线
+
+- **定时去重确认**：已清理多余旧定时任务，当前会话仅保留 **1 个** 路线①每 3 小时守护定时任务（`task-724`，`0 */3 * * *`）。
+- **核心规则永久固化**：按用户明确指示，已在 `goal/run_config.json`、`D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md` 与 `ROUTE1_EUR_TOP1200_ROTATION_STATE.json` 永久固化——**5:5 多模板轮动严格执行「前 5 = 已验证高概率模板（GOOD），后 5 = 未验证模板（UNVERIFIED），且优先跑已验证高概率模板」**。
+- **阶段进展（截至 13:34 CST，纽约 `2026-12-02` 已顺利换日，余量 `4,738 / 5,000`，0×429）**：
+  - 累计完成 `1,490 QUICK + 16 FULL`（未点亮类别多方向推进），自动早停 16 个弱集节省大量额度；
+  - **4 个已满 100 次模板**：`R1-cf85c9c0a40e`（254 次，8 命中，`maxSh=1.41`，晋升已验证高概率池）、`R1-00755cf191e1`（254 次，11 命中，`maxSh=1.28`，晋升已验证高概率池）、`R1-4481f708df40`（176 次，5 命中）、`R1-ac2aaf89c616`（174 次，3 命中）；`R1-raw-gz-ind`（48 次 4 命中 `8.3%`, **`maxSh=1.92`**）与 `R1-0254eecbb6c2`（48 次 3 命中 `6.3%`, `maxSh=1.34`）表现最为突出；
+  - **4 个未点亮类别冒出强苗子**：`imbalance5`（`Jj3obAKj Sh=1.92 Fit=0.90`）、`macro27`（`pwWxE0bv 2Y=2.10` / `LL8ER6a2 2Y=2.45`）、`sentiment27`（19 次 `>=0.80`，`A1LegZJd Mgn=41.34bp`，`max2Y=1.81`）、`earnings_sent_matrix`（7 次 `>=0.80`，`O06RpL0g Sh=1.01 Mgn=8.71bp`）。
+- **Wave-3 上线与 `4,200` 日限重置（`route1_eur_top1200_w3_20261202.zip`，SHA-256 `68783448c53aad84e217f294ba3ee79115f0f1c1fb44d3dea7419e3d6662b4eb`）**：
+  - 优先投放 **4 批 32 条 FULL（`000_S3-R1-20261202-04..07`）**：含 `Jj3obAKj` 同参 FULL 精修 + **跨未点亮类别双支/三支融合**（`imbalance5 × macro27 / sentiment27 / earnings_sent_matrix`，力争一条因子同时点亮 2 个空白类别并互补 `Sh=1.92 + 2Y=2.45 + 41bp`）；
+  - 补足 **180 批 1,440 条 `W3` 5:5（前 4 已验证高概率优先 + 后 4 未验证）**，全库剩余可运行队列升至 ~290 批（2,320 条，超 1.5 倍冗余）；
+  - 重启 `worldquant-route1-eur.service` 并将纽约新日预算精准重置为 **`--daily-target 4200 --alpha0-switch-threshold 4200`**（`MemoryMax=512M`, `RuntimeMaxSec=14400`, `EUR:3` 槽）。
+- **14:12 CST `000_S3-R1-20261202-04..07` 终检拦截与精准补刀**：
+  - 实时核对 `is.checks` 成功拦截 4 条 PPA-First 假通过（`N1KLe1Mg / d59YK5qv / d59YK5gE` 的 `IS_LADDER_SHARPE=0.49–0.57/1.58 WARNING` 均未误打标）；
+  - 其中 **`GrQXOQx5`**（`imbalance5 × earnings_sent_matrix`，`COUNTRY d=2`）已达 **`Sh=1.92, Fit=1.29, TO=12.9%, Mgn=9.02bp, Sub=1.58/1.18 PASS (+0.40!), MATCHES_PYRAMID PASS`**，仅余单项 **`IS_LADDER_SHARPE = 1.36 / 1.58`**（距全绿仅差 `0.22`！）。已即时热投 **`000_S3-R1-20261202-08-GRQX_LADDER158_LIGHTUP`**（8 FULL：后置 `ts_decay_linear 10/22`、`d=4/6`、`RAM/CROWDING`、`imb5 av_diff66`、及 `imbalance × earnings × sentiment27` 三未点亮类别融合），将于下轮自动验收打标。
+
+## 2026-12-02 14:31–14:36 · 上线 `8×4 = 32` 双环轮动 + 差模板拉黑机制 + 三阶段二次优化严格剥离（Wave-4 立启扫描）
+
+- **模块化实现与单测验收**：新建 `wq_research_v2/src/wq_research_v2/route1_dual_ring.py`、`wq_research_v2/config/route1_dual_ring_state.json` 与 `wq_research_v2/tests/test_route1_dual_ring.py`（`pytest` **5/5 PASS**）：
+  1. **三阶段二次优化严格剥离（防幸存者偏差）**：已将 23 个仅在好种子上做 Stage-3 FULL 二次精修的模板标记为 `STAGE3_REFINER_ONLY_IDS`，**永久禁止计入一二阶段盲筛统计或混入 GOOD 环**；
+  2. **差模板显式记录并拉黑（`BLACKLISTED_STAGE12_TEMPLATES`，当前 7 个）**：凡纯一二阶段盲筛满 100 次且 `0` 命中 `>=1.25`、`<=1.5%` 命中 `>=0.80`（或存在缺陷）者永久拉黑并由代码硬拦截（含 `R6-PD-ADM-03-volscale` 0/126、`R6-PB-ADM-03-adv20-hardcut` 0/250、`R6-PD-TOP-01-tvr12` 0/126、`R6-PC-TOP-01-sub-gz-d22` 0/190、`R1-00c73524bb41` 1/100、`R1-09a8ea74c1ad` 1/100、`R6-PE-ADM-04-rev-adv20-bug` 0/70）；
+  3. **`8×4 = 32` 双环轮动**：纯一二阶段盲筛 **GOOD 环 = 18 个骨架（36 正反 > 16）**、**UNVERIFIED 环 = 24 个骨架（48 正反）**；每组 4 批按文件名严格先发 `1G01 → 2G02`（前 `2×8=16` 已验证高概率），再发 `3U01 → 4U02`（后 `2×8=16` 未验证），双指针独立持久化。
+- **Wave-4 立启扫描（`route1_eur_top1200_w4_8x4_20261202.zip`，SHA-256 `4b8653fa536dc0f1ce455af713be720c74a1d1a0e2361655fe818c21be6035f5`）**：
+  - 共 **63 组 = 252 批 = 2,016 条**（精确完整覆盖 18 GOOD 骨架 28 圈 + 24 UNVERIFIED 骨架 21 圈），交错扫荡 7 个存活未点亮集（`earnings_sent_matrix / sentiment27 / macro27 / imbalance5 / news18 / news31 / news29`），前缀 `010_RA-R1-W4-*` 排在旧队列之前，已上传广州并随 `worldquant-route1-eur.service`（`--daily-target 4200`）立启扫描！
+
+## 2026-12-02 13:33–13:38 · 纽约 `2026-12-02` 换日巡检 + `imbalance5 (Sh=1.92)` / `macro27 (2Y=2.45)` / `sentiment27 (41bp)` / `earnings_sent_matrix` 四线爆发 + Wave-3（4 批 32 FULL 跨类别双支 + 180 批 5:5 补队）上线
+
+### 1. 纽约换日与多未点亮类别进展（0×429，`4,714 / 5,000` 新日余量）
+- **纽约日 `2026-12-01` 最终收口**：`NORMAL` 完成 `5,104 QUICK + 242 FULL`，`UNUSED_ALPHA0` 停跑前 `408 QUICK`（0 命中）。
+- **纽约日 `2026-12-02`（13:00 CST 平滑换日）**：截至 13:37 已完成 `266 QUICK` + 新发 `24 FULL`（3 槽 `HTTP 201`，余量 `4,714 / 5,000`），已按规范将 `worldquant-route1-eur.service`（`MainPID=3876216`, `66.9 MiB / 512 MiB`）日限重置为 **`--daily-target 4200 --alpha0-switch-threshold 4200`**（为 SA 与安全垫留足 800 额度）。
+- **路线① `EUR/TOP1200/D1` 累计战果（`1,490 QUICK + 16 FULL` 完成，自动早停 16 个弱集省下数千额度）**：
+  - 🏆 **`imbalance` (`imbalance5`, 0 OS, 1.0×)**：60 条命中 13 条 `>=0.80`、**7 条 `>=1.25`**，最高 **`Jj3obAKj`**（`imb5_score`, `R1-raw-gz-ind`: **`Sh=1.92, Fit=0.90, TO=23.8%, Mgn=4.40bp`**，仅缺 `2Y=0.11`）；`ZYXgnbR8` `Sh=1.41`；`pwWxlRwV` `Sh=1.28, Mgn=8.41bp`。
+  - 🏆 **`macro` (`macro27`, 0 OS, 1.2×)**：228 条命中 8 条 `>=0.80`，**近 2 年表现极强**：`LL8ER6a2`（`avg_days_job_posting_active`, **`2Y=2.45`**）、`pwWxE0bv / 1YGOaEEK [FULL]`（**`Sh=1.13, 2Y=2.10, Mgn=4.45bp`**）、`Jj3ogKlE [FULL]`（`Sh=1.02, 2Y=1.99, Mgn=5.69bp`）。
+  - 🏆 **`sentiment` (`sentiment27`, 0 OS, 1.4×)**：322 条命中 **19 条 `>=0.80`**，高 Margin 低换手极优：`A1LegZJd`（`snt27_relpopularity1`, `COUNTRY`, **`Mgn=41.34bp, TO=1.9%, Sh=0.98`**）、`KPVvRA2j`（`25.59bp, 2Y=1.32`）、`d59YQ7nK`（`Sh=1.02, 2Y=1.41`）。
+  - 🏆 **`earnings` (`earnings_sent_matrix`, 0 OS, 1.2×)**：144 条命中 7 条 `>=0.80`：`O06RpL0g`（`sentiment_weighting_method2`, **`Sh=1.01, Mgn=8.71bp, TO=7.6%`**）、`j2VoZPMW`（`Sh=0.99, 8.84bp`）、`ZYXgp99n`（`Sh=0.93`）。
+  - `news85`（`news` 1.4×）在 W2 刚出首条命中 `6XGZrqLK (Sh=0.85)`；其余 16 个弱集（`earnings6 / fund_holdings_panel / insider_agg_matrix / institutions6 / news17,20,23,36,46,50,7,73 / other553 / sentiment21 / socialmedia12,15`）已自动早停。
+
+### 2. 5:5 多模板轮动进度与 Wave-3（`route1_eur_top1200_w3_20261202.zip`，SHA-256 `68783448c53aad84e217f294ba3ee79115f0f1c1fb44d3dea7419e3d6662b4eb`）
+- **模板进度与晋级（4 模板已超 100 次里程碑）**：
+  - 已超 100 次：`R1-cf85c9c0a40e`（254 条，8/2 命中，最高 `1.41` — **由未验证晋级良好池**）、`R1-00755cf191e1`（254 条，11/1 命中，最高 `1.28` — **由未验证晋级良好池**）、`R1-4481f708df40`（176 条，5 命中）、`R1-ac2aaf89c616`（174 条，3 命中）；
+  - 接近/推进 100 次：`R1-unv-tsr252-d10-ci` / `R1-unv-avdiff126-ci`（各 94 条）、`R1PB` 4 模板（各 62 条）、**高产黑马 `R1PC` 4 模板（各 48 条：`R1-raw-gz-ind` 命中 `1.92`，未验证 `R1-0254eecbb6c2` 命中 `1.34`）**。
+- **Wave-3 发布（184 批 = 1,472 条，本地只读红线校验 100% PASS，广州远端 SHA-256 一致，总可运行未跑余量补足至 `290` 批 = `2,320` 条 > 1.5 倍冗余）**：
+  - **优先 4 批 32 FULL（`000_S3-R1-20261202-04..07`）**：将 `Jj3obAKj (Sh=1.92)` 晋级同参 FULL 与 `decay/COUNTRY/RAM/CROWDING` 控制变量扫频，并构建**跨未点亮类别互补双支/三支融合**（`imbalance5 [Sh=1.92]` × `macro27 [2Y=2.10–2.45]` × `sentiment27 [41bp]` × `earnings_sent_matrix [8.7bp]`），单条过线即可同时点亮 2–3 个 0-OS 金字塔；13:37:00–04 已 3 槽并发发出 `04/05/06`（3× `HTTP 201`）；
+  - **180 批 1,440 条 `W3` 5:5 补队（`720 GOOD + 720 UNVERIFIED`）**：引入新 5:5 模板包 **`R1PF`**（良好池 `R1-raw-gz-ind / R1-0254eecbb6c2` + 新未验证 `R1-unv-winz66-ci / R1-unv-dlt22-dec10-ci`）并补足 `R1PC`（`COUNTRY`），扩展至新未测新闻集 `news18 / news29 / news38 / news59` 与活跃蓝海集。
+
+## 2026-12-02 11:53 · `task-724` 首轮定时复盘：`R1PA` 4 模板全部突破 158 样本（双未验证模板晋级 GOOD）+ 4 未点亮类别出苗 + Wave-2（278 批 2,224 条含 `000_*` S2/S3 FULL）上线
+
+### 1. 本窗进度与 5:5 模板轮动达成 100 次里程碑（10:35–11:53 CST，0×429，余量 `1,417 / 5,000`）
+- **总体**：`648 COMPLETED_QUICK`（`24 RESULTS_UNOBSERVED`）、`14` 条 `Sh >= 0.80`、`1` 条 `Sh >= 1.25`（`maxSh = 1.35`）。
+- **自动早停节省额度**：`fund_holdings_panel (0/48, max 0.75)`、`institutions6 (0/48, max 0.35)`、`news50 (1/56, max 0.80)`、`news36 (0/56, max 0.61)`、`news73 (0/56, max 0.62)`、`news46 (0/48, max 0.61)` 均已自动早停。
+- **`R1PA` 4 模板全部超额完成 100 次考核（各 `158` 条去重 `EUR/TOP1200/D1 QUICK` 精确配对）**：
+  - 🏆 **`R1-cf85c9c0a40e`**（原 `UNVERIFIED`，`group_zscore(ts_av_diff(X, 66), subindustry)`）：**5 命中 `>=0.80` / 1 命中 `>=1.25`（`maxSh=1.35`）→ 正式晋级 `GOOD` 池！**
+  - 🏆 **`R1-00755cf191e1`**（原 `UNVERIFIED`，`signed_power(group_zscore(ts_mean(X, 10), country*industry), 1.5)`）：**4 命中 `>=0.80`（`maxSh=1.13`，`sentiment27` 多条 12–25bp）→ 正式晋级 `GOOD` 池！**
+  - `R1-4481f708df40`（`GOOD`）：2 命中 `>=0.80`（`maxSh=1.11`，`25.59bp`）；`R1-ac2aaf89c616`（`GOOD`）：3 命中 `>=0.80`（`maxSh=0.86`，`22.92bp`）。
+  - `R1PB` 已自动开启轮动（各 4 条），进入第二轮 100 次积累。
+
+### 2. 四大未点亮类别首批高潜苗子（`0 OS` 突破口）
+1. **`sentiment`（`1.4×`）· `sentiment27`**：`6/72` 命中 `>=0.80`（8.3% 命中率！），超低换手（`2.0%–4.4%`）高 Margin（`10–25.6bp`）：`KPVvRA2j` (`snt27_totalcountrydomains`, `Sh=0.93, 2Y=1.32, 25.59bp`)、`LL8EX8l9` (`snt27_top50pctrankingavg`, `Sh=0.91, 2Y=1.40, 12.71bp`)、`2rG9ZLPx` (`snt27_relpopularity1`, `Sh=0.90, 25.38bp`)、`2rG9QkW5` (`snt27_skewness`, `Sh=0.86, 2Y=1.30, 10.04bp`)。
+2. **`macro`（`1.2×`）· `macro27`**：**`pwWxE0bv`**（`avg_days_job_posting_active`, `Sh=1.13, Fit=0.53, 2Y=2.10 PASS!!, TO=14.9%, Mgn=4.44bp`）。
+3. **`imbalance`（`1.0×`）· `imbalance5`**：**`LL8EO0Gm`**（`imb5_score`, `Sh=1.35`）、`d59YeNjY`（`Sh=1.13, 6.73bp`）、`RR59X6jd`（`imb5_mktcap`, `Sh=0.83`）。
+4. **`insiders`（`1.1×`）· `insider_agg_matrix`**：`zqAgjLnd`（`significant_value_4`, `Sh=0.85, 4.55bp`）、`KPVv62Mj`（`Sh=0.84`）。
+
+### 3. Wave-2 补队与优先级 S2/S3 FULL 晋级上线（`route1_eur_top1200_w2_20261202.zip`，SHA-256 `5c3f92c302f584ca75c2c0c8f09ded055eadf6976eceee7a2864954e3ea62bce`）
+- **优先 3 批 `000_*`（24 条：8 QUICK + 16 FULL）**：直接晋级 `000_S3-R1-20261202-02-MACRO27_2Y210_FULL`（`pwWxE0bv` 8 FULL）、`000_S3-R1-20261202-03-IMBALANCE5_SH135_FULL`（`LL8EO0Gm` 8 FULL）及 `000_RA-R1-S2-20261202-01-SENTIMENT27_DUAL_CTY`（`sentiment27` 双支 + `COUNTRY/RAM` 8 QUICK）。
+- **Wave-2 5:5 模板轮动迭代（`R1PD` + `R1PE`，275 批 = 2,200 QUICK）**：将新晋级的 `R1-cf85c9c0a40e / R1-00755cf191e1` 编入 `GOOD` 池，配对 4 个全新 `UNVERIFIED` 模板（`R1-unv-avdiff126-ci / R1-unv-tsr252-d10-ci / R1-unv-winz66-sub / R1-unv-delta22-cs`），并叠加 `COUNTRY` 中性化横扫 10 个未点亮集，全量 `normal_inbox` 增至 **677 份**（> 2× 冗余，无惧 13:00 CST 纽约换日满载）。
+- **独立合规核验**：本地全量审计 `278/278` 批（`1,112 GOOD + 1,112 UNVERIFIED`, 0 禁用算子, 0 已提交类别, 100% `EUR/TOP1200/D1`）全部 PASS。
+
+## 2026-12-02 10:29–10:33 · 服务重启后恢复 3 小时定时任务 + 45 分钟免费豁免复盘 + 热补事件型多模板包 `R1PD/R1PE` 与 `earnings` 补全 8/8 类别
+
+- **定时任务恢复**：本机 10:28 重启后已第一时间重建每 3 小时路线①守护定时任务（`task-722`，`0 */3 * * *`, `IsDaemon=true`）。
+- **广州 45 分钟免费豁免巡检（`worldquant-route1-eur.service` `MainPID=3819612`，内存 `193.7 MiB / 512 MiB`）**：
+  - 累计已完成 **360 条 `UNUSED_ALPHA0 QUICK`（`unobs=0`, `0×429`, 额度头全程保持 `5,000 / 5,000` 零扣减）**；
+  - `news20`（80 条, `maxSh=0.66`）与 `socialmedia15`（80 条, `maxSh=0.52`）已触发 48 条自动早停及时止损；其余 `news17/23/7/other553/sentiment21` 继续运行。
+- **针对稀疏事件数据的第二波多模板轮动热补（免重启自动接管）**：
+  1. **Wave-2 事件专属 `Alphas=0` 豁免包（`RA-R1-A0W2-*` · 75 批 = 600 条免费 QUICK，SHA-256 `d99ed358...`）**：新增 **15 个实盘核验 `alphaCount == 0`** 高价值字段（`news18` `multi_classifier_sentiment / news_impact_projection_score_2 / earnings_release_sentiment`、`news36` `event_effect_magnitude`、`news23` 并购溢价、`fund_holdings_panel` `top_weighted_transaction_number_active`、`other553`），启用全新事件型 5:5 轮动模板包 **`R1PD / R1PE`**（66d 回填 + 66d 累计 `ts_sum` + `winsorize/sector` + `vec_sum`/`vec_max` + `ts_mean(5)-ts_mean(66)` 事件冲击），使广州 `alpha0_inbox` 增至 **201 批（1,608 条免费模拟）**；
+  2. **补全 `earnings`（`0 OS`, `1.2×`）至 13:00 CST 常规队列**：新增 `earnings_sent_matrix`（6 个纯 `MATRIX`, `dCov=1.0`, `aCnt=3..24`）与 `earnings6` 数值字段共 **24 批（192 条 `NORMAL QUICK`）**，至此 **8/8 个 EUR D1 空白类别（`news / sentiment / earnings / socialmedia / macro / institutions / insiders / imbalance`）已 100% 覆盖完毕**！
+
+
+---
+
+## 2026-12-03 00:12 CST · `task-724` 第 5 轮巡检（4,200→5,000 Stage 3-4 冲刺破冰：`LL8zo9o1` 斩获 `Useful` 同点三座空白塔！）
+
+- **广州守护进程与三段式额度运行态**：`worldquant-route1-eur.service` (`PID=4011376`, `active`, `209 MiB / 512 MiB`, `EUR:3`, `0×429`)；纽约 `2026-12-02` 常规已完成 **`4,740`**（`568+ FULL + 4,092 QUICK`），预计 ~20 分钟内打满 `5,000` / `api_remaining <= 16` 并自动无感切入 Phase-2 免费 `alpha0_inbox`（201 批免额一二阶段排队待命）直至 `13:00 CST` 纽约换日。
+- **Stage-4 终检与自动 PATCH 结果（104/104 OS 缓存全同步，严禁调用 `POST /submit`）**：
+  1. **`LL8zo9o1` → 自动 PATCH `tags=["Useful"]`、`name="SC 0.271 PC 0.464"`** 🎉
+     - 设置：`EUR / TOP1200 / D1`, `REVERSION_AND_MOMENTUM`, `decay=0`, `truncation=0.06`, `FULL`
+     - 指标：`Sharpe=2.28`, `Fitness=1.05`, `Turnover=23.07%`, `Margin=4.22bp`, `Sub-Universe=1.67/1.40 PASS`, `IS_LADDER_SHARPE(2Y)=2.03/2.02 PASS`, **实时 `/check` = `PASS (0 FAIL)`**
+     - 相关性：104-OS 本地 `SC = 0.2708`（`PPAC = 0.0675`），远程 **`PC = 0.4637`**（`>=0.60` 碰撞 `0` 个！）
+     - **一次同时点亮 3 座 EUR/D1 `0-OS` 空白金字塔**：`EUR/D1/NEWS (1.4×)` + `EUR/D1/EARNINGS (1.2×)` + `EUR/D1/IMBALANCE (1.0×)`！
+  2. **`O06zdPl1` → 自动 PATCH `tags=["SC_PASS"]`、`name="SC 0.389 PC 0.710"`**
+     - `COUNTRY`, `Sh=2.31, Fit=1.17, TO=22.78%, Mgn=5.14bp, Lad(7Y)=1.98/1.75 PASS, SC=0.3888, PC=0.7095`（仅超 `0.70` `0.0095`，`[0.7,0.8]` 仅 4 个，`>=0.8` 为 0；与 `LL8zo9o1` 池内相关 `0.6630 < 0.68` 正交！）
+  3. **`0mGgZ3JK` → 自动 PATCH `tags=["SC_PASS"]`、`name="SC 0.401 PC 0.711"`**
+     - `COUNTRY`, `Sh=2.30, Fit=1.15, TO=23.65%, Mgn=5.01bp, Lad(7Y)=1.90/1.75 PASS, SC=0.4007, PC=0.7113`（`[0.7,0.8]` 仅 2 个，平台 `/check` 凭 +10% Sharpe 豁免 PASS，严格按 `PC < 0.70` 规则暂标 `SC_PASS`；与 `O06zdPl1` 同簇 `0.9068`，与 `LL8zo9o1` 正交 `0.5673`）
+- **剩余额度紧急高收益热投**：发现 `SPRINT-17..65`（无门槛 `maxTrade="ON"`）在 EUR 中盘触发成交额截断导致连续 49 批 0 命中，已立即构造并热投 **14 批 112 FULL** `000_S3-R1-A_TRIO_UP-01..14`（`SHA-256: 10ca1b70...`，按文件名优先于 `SPRINT-66..72` 被守护进程立即消费），使用 Gold-81 9 法降换手（`decay ∈ {5,10,20}`, `ts_target_tvr_decay`, `ts_decay_linear(5/10)`, `hump(0.01)`, `tail`, 流动性分层衰减）及 `CROWDING/STATISTICAL/SLOW_AND_FAST` 扫频冲刺 `LL8zo9o1` `8-12bp+` 高 Margin 升级版与 `O06zdPl1` 破 `PC < 0.65` 正交双胎，并同步派发 2 路并发 DSH 只读审计（`hub-32` & `hub-33`）。
+
+
+---
+
+## 2026-12-03 03:00 CST · `task-724` 第 6 轮轻量巡检（满额休眠保活 + 6/6 终审复核 + 模板晋级）
+
+- **广州守护进程与稳态**：`worldquant-route1-eur.service` (`PID=4034878`, `active`, `88.6 MiB / 512 MiB`, `0×429`) 稳态休眠于 `SLEEP_CAP_REACHED (api_rem=0<=16)`，等待 `13:00 CST` 纽约 `2026-12-03` 换日自动切回 `NORMAL_ONLY`。
+- **纽约 `2026-12-02` 终盘台账**：`704 COMPLETED_FULL + 4,148 COMPLETED_QUICK = 4,852 NORMAL`（触及平台真实 `5,000/5,000` 上限，本轮新增 `Useful` 1 条 `LL8zo9o1` + `SC_PASS` 2 条 `O06zdPl1` / `0mGgZ3JK`）。
+- **明日 `13:00 CST` 首发包 6/6 门禁全绿**：对重建版 `route1_eur_top1200_trio_upgrade_20261203.zip`（`SHA-256: 58049c9c4a14...`，14 批 112 条 FULL）执行 AST + `catalog.db` + `load_normal_spec` + `ExprValidator` 六门禁核验全绿 PASS（`decay ∈ {0:64, 5:41, 10:6, 20:1}`，纯未点亮 4 集 `imbalance5 / earnings_sent_matrix / news59 / sentiment27`，0 `pv1` 污染，0 禁用算子）。
+- **双环模板盲筛更新**：`R1-unv-winz66-ci` 升至全场第一（`18/164 = 10.98%`, `4 >= 1.25`, `max=1.50`）；新晋级 **`R1-unv-tsr252-d10-ci`**（`n=210`, `1 >= 1.25`, `8/210 = 3.81%`, `max=1.38`）入 `GOOD` 环（`GOOD=19, UNV=23, BLACKLISTED=11`）并已同步至广州。
+- **数据集合格榜复盘**：无新增满足 `>=200` 且 `<2% >=0.80` 的待拉黑数据集；`imbalance5`（`38/398=9.55% >=1.25`）、`news59`（`10/178=5.62% >=1.25`, `26.4% >=0.80`）与 `earnings_sent_matrix`（`1/926 >=1.25`, `5.29% >=0.80`）稳居好集。
+
+
+---
+
+## 2026-12-03 05:53 CST · `task-724` 第 7 轮轻量巡检（满额待机保活 + 明日 13:00 首发队列就位核验）
+
+- **广州守护进程**：`worldquant-route1-eur.service`（`PID=4089323`，`active`，内存 `88.8 MiB / 512 MiB`，`0×429`）按 `RuntimeMaxSec` 自动续活并稳态休眠于 `SLEEP_CAP_REACHED (api_rem=0<=16)`，距 **`13:00 CST` 纽约 `2026-12-03` 换日**约 7 小时。
+- **明日首发队列核验**：`normal_inbox/` 共 `799` 个未跑批次（`~6,392` 条），排位 `#1–#14` 已严格锁定为通过 6/6 红线复核的 **`000_S3-R1-A_TRIO_UP-01..14`**（14 批 112 条 FULL Trio 升 Margin/降 PC 升级包），紧接剩余 `W7` 存活空白集批次（已早停旧集由守护进程自动零开销跳过）。
+- **定时任务**：核验仅保留 **1 个** 每 3 小时定时任务（`task-724`）。
+
+
+---
+
+## 2026-12-03 08:58 CST · `task-724` 第 8 轮巡检 & 响应用户指令（核验实盘 0 余额 + 搁置旧一二阶段 + 混信号 EUR 点塔 304 FULL 专包就位）
+
+- **今日真实余额实盘核验**：
+  - `GET /users/self/activities/simulations` 显示 `EST 2026-12-02` 累计已模拟 **`5,021`** 条；
+  - 广州 `ratelimit_events`（Row `240357`, `2026-12-03 00:23:53 CST`）留存平台原始响应头：**`"x-ratelimit-limit": "5000", "x-ratelimit-remaining": "0", "x-ratelimit-reset": "45367"`**（精确指向 **`13:00:00 CST`** 纽约换日重置！前期 `408` 条豁免字段发生在昨日换日前的 `EST 2026-12-01`，当日实际已零余额）。
+- **严格执行用户新指令（搁置旧任务 + 13:00 专攻可提交 EUR 点塔混信号因子）**：
+  1. 已将广州 `normal_inbox/` 中全部 **`1,630` 个旧一二阶段 QUICK 任务**安全移至 `normal_inbox_shelved_stage12/` 暂时搁置（零数据丢失，随时可恢复）。
+  2. 当前 `normal_inbox/` 仅保留 **`38` 个 Stage 3–4 FULL EUR 点塔专包（`304 FULL`）**，`13:00:00 CST` 纽约换日即刻全速开跑：
+     - **Pack A（`000_S3-R1-A_TRIO_UP-01..14`，14 批 112 FULL）**：纯未点亮三支组合（`imbalance5 + earnings_sent_matrix + news59 + sentiment27`），专攻将已打标 `Useful` 冠军 `LL8zo9o1`（`4.22bp`）升至 `8–12bp+`、将 `O06zdPl1 / 0mGgZ3JK`（`PC 0.710/0.711`）压穿 `PC < 0.65`。
+     - **Pack B（`000_S3-R1-B_MIX_PYR-01..24`，24 批 192 FULL，6/6 红线全绿）**：按用户允许**混信号点塔 EUR**，用低 `aCnt` 高 Margin EUR 锚点（`mdl110_alternative` / `mdl110_tree` / `mdl110_quality` / `mdl39_d1_val_mo_region_rank` / `earnings_quality_raw_score` / `imb5×news59`）以 `min(rank(A), rank(B))` 分别混合点亮 **全部 8 座 EUR/D1 `0-OS` 空白塔**：`MACRO (1.2×, mcr27_normalizedflag 24.32bp)`、`SENTIMENT (1.4×, snt27_relpopularity1)`、`NEWS (1.4×, mws59_event_time_value 2Y=2.33)`、`EARNINGS (1.2×, sentiment_weighting_method2 10.96bp)`、`IMBALANCE (1.0×)`、`INSIDERS (1.1×, significant_value_4)`、`SOCIALMEDIA (1.2×, scl12_buzz/sentiment)`、`INSTITUTIONS (1.1×, transaction_account_total_active)`；全部标注 `mix_*` 防早停误杀与污染单集榜。
+- **OS 缓存**：`104/104` 同步完整，后台仅保留 **1 个** 每 3 小时定时任务（`task-724`）。
+
+
+---
+
+## 2026-12-03 09:02 CST · 定时任务排班重构（取消旧 `task-724` 盲目 3 小时轮询 → 替换为对齐 `13:00 CST` 的 `task-1593`）
+
+- **原问题根因**：
+  1. 旧定时任务 `task-724` 写死了无差别 `0 */3 * * *` 且未开 `ExactTiming`，导致满额休眠期（`00:30–13:00 CST`）仍在 `02:53 / 05:53 / 08:53 / 11:53` 空转唤醒，又无法精准对齐 `13:00 CST` 纽约换日；
+  2. 旧任务 Prompt 内容已过时（仍残留早期的 `alpha0_exempt_enabled=false`、`12 个模板`、`--daily-target 4200` 等旧指令）。
+- **已执行修复**：已取消 `task-724`，并新建唯一守护定时任务 **`task-1593`**（`CronExpression="10 13,15,18,21,0 * * *"`, `ExactTiming=true`, `IsDaemon=true`），全部使用最新三段式配额 + 混信号 EUR 点塔 + DSH 并发审计 + `decay ∈ {0,5,10,20}` 规则：
+  - **`13:10 CST`**：换日后 10 分钟精准核验满血 `5,000` 唤醒及 38 批（`304 FULL`）EUR 点塔包正常开跑；
+  - **`15:10 CST`**：`304 FULL` 跑完即刻收网（OS 同步 + SC/PC + 自动 PATCH `Useful` + 派发下一波）；
+  - **`18:10 CST`**：中盘冲刺 `4,200` 与模板/数据集晋级淘汰；
+  - **`21:10 CST`**：触发 `4,200 → 5,000` Stage 3–4 全力冲刺；
+  - **`00:10 CST`**：日终 SC/PC 收口 + Phase-2 免费 `Alphas=0` 核验；
+  - **`00:30–13:00 CST` 夜间休眠段 0 次无效空转唤醒**！

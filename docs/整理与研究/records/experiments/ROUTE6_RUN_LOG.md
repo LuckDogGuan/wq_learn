@@ -220,3 +220,25 @@
   - **官方 `/check` 全绿 0-FAIL 但严格 `PC ∈ [0.708, 0.722]` 的 `SC_PASS` 备胎**：**`4` 条**（`d599NYkx` `0.708`、`np6mpb88` `0.709`、`wpNNaEN1` `0.712`、`d59Y5wZv` `0.722`），另有 **4 条** RA 硬检 0-FAIL `SC_PASS`（`gJrrjk2O`、`YPllPOWo`、`88GGl5WX`、`xAllJxQm`），累计 **9 条 0-FAIL 过检因子**！
   - **`OPT-22` 经验教训（指导纽约 `2026-12-02` Pack-F）**：`OPT-22` 横向换对 8 条全部死于 `IS_LADDER_SHARPE`（`-0.06 ~ 1.52 / 1.58`），证明**跨字段双支融合前，每个单支必须先在 Stage-1/2 验过近 2 年（`2Y / Ladder >= 1.58`）稳定性**（如 `tm_15` `2Y=2.40` + `tm_16` `2Y=1.64` 组合 `d599NYkx` 才能打出 `Ladder=2.16`），切忌把未验 2Y 的高全期 Sharpe 字段（如 `tm_17`/`tm_1`）盲目融合。
   - 下次定时巡检：**11:00 CST**（备好纽约 `2026-12-02` **Pack-F** 1.5× 冗余库存，聚焦 `2Y>=1.58` 筛选 + `zqAgqzRd` 黄金通关结构），并于 **13:00 CST 纽约换日**后立刻全速冲刺单日 **`>= 4` 条正交 `Useful`**！
+
+## 2026-12-02 10:36–10:50 · 实盘确认 `zqAgqzRd` / `wpNNaEN1` 双双入库 OS（OS=104）+ 纽约日 `2026-12-02` Wave-7（Pack-F 244 批 1,952 条）预部署与 DSH 10/10 审计通过
+
+### 1. 实盘 OS 确认与 `xAllJxQm` / `O066lpkJ` 复核
+- **双喜临门（平台 OS 池由 102 → 104）**：实盘 `GET /alphas/zqAgqzRd` 与 `/users/self/alphas?status=ACTIVE` 确认，路线⑥纽约日 `2026-12-01` 产出的两条高分因子均已成功提交入库 OS：
+  - **`zqAgqzRd`**（`Useful`, `SC 0.197 PC 0.686`）：`ACTIVE OS`（`dateSubmitted=2026-12-01T20:31:25-05:00`）。
+  - **`wpNNaEN1`**（`SC_PASS`, `SC 0.330 PC 0.712`）：`ACTIVE OS`（`dateSubmitted=2026-12-01T19:48:25-05:00`）。
+- **`xAllJxQm` / `O066lpkJ` 复检验证**：因 `zqAgqzRd` 已进入 OS，`xAllJxQm`（同源 `tm_15 q4_p3` 单字段）实盘 `SC` 已由 `0.1873` 升至 `0.7332`（`SELF_CORRELATION FAIL`）；`O066lpkJ` 确认为 `IS_LADDER_SHARPE=1.41/1.58 FAIL` + `SC=0.7803 FAIL`。据此 **Wave-7 彻底屏蔽 `tm_15 q4_p3`、`tm_16 q5_p1`、`probability_fourth_quantile_*` 等已入库簇字段**，杜绝与 104-OS 碰撞。
+- **104-OS 实盘正交母版验真（均满足 `SC < 0.65` 且 `PC < 0.70` 零碰撞！）**：
+  - **`KPVVroop`**（`tm_18`, `Sh=3.12, 2Y=1.78, Fit=1.58`）：**`104-OS SC=0.4098 PASS` | `PC=0.6604 PASS (ge070=0)`**；
+  - **`pwWWb91x`**（`tm_8`, `Sh=2.79, 2Y=2.12, Fit=1.03`）：**`104-OS SC=0.4759 PASS` | `PC=0.6289 PASS (ge070=0)`**；
+  - **`kq88pLnl`**（`tm_19`, `Sh=2.16, 2Y=1.89, Fit=0.97`）：**`104-OS SC=0.5974 PASS`**。
+
+### 2. Wave-7（`Pack-F: pack_f_d599_postneut_tm_ortho_v1` · 244 批 1,952 条）预部署至广州与 DSH 独立审计
+- **清单与压缩包**：`data/exports/route6_wave7_20261202/` + `data/exports/route6_wave7_20261202.zip`（`218,027` 字节，SHA-256 `acec7411355a0393d29f436ccd1bdeed9ec9af1d369771451fbaaebeae0a3bf7`）：
+  - **优先 4 批 32 条 `S3-R6-OPT-20261202-23..26` FULL**：在 `KPVVroop`、`pwWWb91x`、`kq88pLnl` 及跨集 `model238 (88G9Kk9o)` / `shortinterest6 (VkMJ5KqY)` 严格正交 `2Y>=1.68` 母版上直接复用 `zqAgqzRd` 黄金通关公式（`if_else(rank(adv20)>0.45, group_neutralize(tail(min(...),0.20,0.80,0.5), industry), 0)` + `COUNTRY d=2..4 tr=0.06`），13:05 CST 换日即刻并发起跑，力争开局 5 分钟连出多条严格 `Useful`。
+  - **240 批 1,920 条 Pack-F QUICK（`R6_PACK_F_POSTNEUT_ORTHO_V1`，1.5× 三小时冗余，严格 50/50 拆分 `960 TOP100 + 960 ADMIN`）**：全部修复 Pack-E 反向中心位 Bug（`group_rank(reverse(...))` 内置反向 + 后置行业中性零权重门控），轮询覆盖 6 大未触达蓝海集：`techindi_model`（100 批未测 `tm_*`）、`multifactor_return_pred`（40 批 `aCnt=0`）、`pattern_scores`（30 批）、`continuation_score`（30 批）、`multi_source_model`（24 批）、`analyst_factor_signals`（16 批），并由广州 `EARLY_STOP_SAMPLE=48` 自动早停低产集。
+- **广州远端校验 PASS**：已 SCP 上传并解压至 `/root/worldquont/data/route6_20261201/inbox/`（`TOTAL INBOX JSONs=942`），远端 SHA-256 100% 匹配，远端 `load_wave + verify_parents` 对全部 `244` 批 `1,952` 条 **100% PASS**。
+- **DSH 只读独立核验**：`hub-7-mx5iyxbu`（`dsh-opencode-go/deepseek-v4.1-flash`，`36,219 in / 13,482 out tokens`）**10/10 红线检查全部 `PASS`**（0 Decision #3 违规、0 元数据陷阱、0 复发 OS 碰撞字段、0 `reverse(group_rank)` Bug、0 重复指纹）。
+- **定时调度与 13:05 CST 自动起跑**：
+  - 持续运行会话守护定时 **`task-415`**（`0 */3 * * *`, `IsDaemon=true`）+ 持久化 Automation **`WorldQuant 路线⑥ 每3小时巡检与模板轮动`**（`CRON_TZ=Asia/Shanghai 0 */3 * * *`）；
+  - 同步挂起 **13:05 CST 纽约换日起跑一次性定时器**，在 `13:00 CST` 纽约新平台日 `2026-12-02` 刷新 `5,000` / `4,200` 预算后立即拉起广州 `worldquant-route6-inbox.service`（`--slots 3 --auto-promote`, `MemoryMax=512M`, `RuntimeMaxSec=12600`）并验真首波 HTTP 201 与 `OPT-23..26` 终检打标。

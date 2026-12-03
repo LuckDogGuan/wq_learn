@@ -3,8 +3,8 @@
   "region": "EUR",
   "universe": "TOP2500",
   "delay": 1,
-  "updated_at": "2026-12-02T09:13:00+08:00",
-  "active_pack_id": "pack_e_tm_z126_champion_v1",
+  "updated_at": "2026-12-02T10:50:00+08:00",
+  "active_pack_id": "pack_f_d599_postneut_tm_ortho_v1",
   "rotation_order": [
     "pack_a_core_50_50",
     "pack_b_smooth_subuni_v1",
@@ -114,8 +114,12 @@
       "key_finding": "Pack-E 诞生 9qGGnXOV (Sh=3.58), E5mmdlMJ (Sh=2.91), d599GOWg (Sh=2.90, PC=0.6794 ge070=0), pwWWb91x (tm_8 Sh=2.79), P0PPLXnL (tm_19 Sh=2.63), YPll31wq (tm_1 Sh=2.36), e711jvwM (tm_17 Sh=2.25)，并直接孵化出 0-FAIL 单字段 xAllJxQm (SC 0.187 PC 0.733) 与全绿官方 /check 双支 d599NYkx (Sh=2.29, Fit=1.07, SC=0.1912, PC=0.7079 ge070=1)！"
     },
     "pack_f_d599_postneut_tm_ortho_v1": {
-      "status": "PLANNED_NY_2026_12_02",
-      "description": "纽约 2026-12-02（13:00 CST 换日）主力轮动模板包：1) 修复 reverse 置内 group_rank(reverse(...)) 保中性值 0.5；2) 批量推广 d599NYkx 后置行业中性零权重门控蓝图 if_else(rank(adv20)>0.45, group_neutralize(..., industry), 0) + COUNTRY d=2；3) 横向扫荡剩余 200+ 未触达低拥挤 tm_* 字段与新蓝海数据集，目标单日 >=4 条独立 Useful。",
+      "status": "STAGED_IN_GUANGZHOU_FOR_NY_2026_12_02",
+      "description": "纽约 2026-12-02（13:00 CST 换日）主力轮动模板包（Wave-7，244 批 1,952 条，SHA-256 acec7411355a0393d29f436ccd1bdeed9ec9af1d369771451fbaaebeae0a3bf7，DSH hub-7-mx5iyxbu 10/10 PASS）：1) 优先 4 批 32 FULL（OPT-23..26）在 104-OS 实测正交母版 KPVVroop (SC=0.41, PC=0.66) × pwWWb91x (2Y=2.12, SC=0.48, PC=0.63) × kq88pLnl (SC=0.60) 及跨集 model238/shortinterest6 上复制 zqAgqzRd 通关蓝图；2) 240 批 1,920 QUICK 彻底修复 reverse 置内中心位 Bug 并内嵌后置行业中性零权重门控，轮询 6 大蓝海集（techindi_model 100 / multifactor_return_pred 40 / pattern_scores 30 / continuation_score 30 / multi_source_model 24 / analyst_factor_signals 16），完全避开已入库 OS 的 zqAgqzRd 与 wpNNaEN1 字段簇。",
+      "zip_sha256": "acec7411355a0393d29f436ccd1bdeed9ec9af1d369771451fbaaebeae0a3bf7",
+      "dsh_audit_job": "hub-7-mx5iyxbu",
+      "staged_manifests": 244,
+      "staged_items": 1952,
       "samples_completed": 0
     }
   }
