@@ -4,6 +4,12 @@
 
 **建议先做三件事**。校准 Stage 4 检查与 PC 证据，修正 Stage 0 字段检索的精确匹配，再把 Alpha 诊断做成现有 `wq-d1-closed-loop` 的按需入口。三件事均可用已有结果或离线样本验收。首轮新增回测预算建议为 0，后续按单个假设分配小批额度。
 
+## 代理共用入口
+
+- **王哥 Skill** · [SKILL.md](<C:/Users/31186/.gemini/config/skills/worldquant-brain-cyber-game-king/SKILL.md>) · [帖文索引](<C:/Users/31186/.gemini/config/skills/worldquant-brain-cyber-game-king/references/forum_posts/index.md>)
+- **管理员发帖** · [仓库归档](../../../../reference/forum/admin_posts/) · [来源索引](../../../../reference/forum/audit/标题筛选与来源清单.json) · [WL13229 的 Agent、Skills、MCP 与提示词合集](https://support.worldquantbrain.com/hc/zh-cn/community/posts/43672751791255)
+- **cnhkmcp** · 同一宿主的代理直接用已注册的 `cnhkmcp`。配置位于 `%USERPROFILE%/.codex/config.toml`（`[mcp_servers.cnhkmcp]`）和 `%USERPROFILE%/.dsh/profiles/web/cordis.patch.yml`（`servers.cnhkmcp`）。两者都通过 stdio，用 `C:/Program Files/Python312/python.exe` 启动 [cnhkmcp_server.py](<C:/Users/31186/Documents/Codex/mcp_wrappers/cnhkmcp_server.py>)。BRAIN API 基址为 `https://api.worldquantbrain.com`。[安装包](https://pypi.org/project/cnhkmcp/)
+
 ## 一、已经有什么
 
 | 来源 | 现有内容 | 在本项目的用法 |

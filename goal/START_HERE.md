@@ -2,6 +2,8 @@
 
 默认路线以 [运行配置](run_config.json) 的 `default_track_id` 为准。启动前应用 `AGENTS.md` 和 `wq-d1-closed-loop`。
 
+王哥 Skill、管理员原帖和 `cnhkmcp` 配置见 [代理共用入口](../docs/整理与研究/records/rules/CNHKMCP_WORKFLOW_SKILLS_OPTIMIZATION_20261126.md#代理共用入口)。
+
 ## 路线 ① · 基础优化
 
 在 `EUR/TOP1200/D1` 从[路线①运行日志](../docs/整理与研究/records/experiments/ROUTE1_EUR_TOP1200_RUN_LOG.md)接续。先核对广州服务、纽约日额度和在途批次，再根据 [运行配置](run_config.json) 决定巡检或派发。选字段、补队和派发前读[续队与启动验收](../docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md#续队发布与启动验收)，按 `baseline_v1` 读取双环登记和数据集筛选规则。冻结参数见[基础版运行手册](../docs/整理与研究/workflow/D1_RA_BASELINE_V1_MANUAL.md)。

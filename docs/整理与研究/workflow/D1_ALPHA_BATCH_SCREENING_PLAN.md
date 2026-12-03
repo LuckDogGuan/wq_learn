@@ -196,7 +196,7 @@ python -m wq_research_v2 alpha-screen export --db /path/screen.db --group pc-res
 
 `scan --live` 补读当前回执，仍是预演。同参数重跑可续接。退出码 `3` 表示达到本次读取预算，应继续观察持久化阶段，直到 `DONE`。首次全量核对通过后，常驻服务使用 `--live --apply-tags`。服务文件默认不启用写标签，可由广州 `goal/alpha-screen.env` 提供 `ALPHA_SCREEN_OPTIONS=--apply-tags`。每次 PATCH 前重查属性和有效证据，结果再次回读。
 
-`serve --poll-seconds 600` 每 10 分钟开始一轮。只启动一个筛选进程，所有平台读取、OS 缓存分页和标签请求依次执行。普通请求起始间隔至少 1 秒，HTTP 5xx 后至少等 10 秒，429 后至少等 5 分钟并遵守更长的 `Retry-After`。如果下一次请求落在本轮时间窗外，保存进度并在下轮续接。认证由串行请求按现有 10 分钟周期刷新。
+`serve --poll-seconds 600` 有候选时持续处理，当前库存扫完后才等待 10 分钟检查新结果。活动筛选每 10 分钟记一次进度，继续执行。只启动一个筛选进程，所有平台读取、OS 缓存分页和标签请求依次执行。普通请求起始间隔至少 1 秒，HTTP 5xx 后至少等 10 秒，429 后至少等 5 分钟并遵守更长的 `Retry-After`。认证由串行请求按现有 10 分钟周期刷新。
 
 广州 tmux 预演用独立结果库和不可变快照，可以核对实际相邻轮次、阶段漏斗和断点。通过预演后，生产服务改读当前主台账以发现新回测。
 
@@ -230,3 +230,8 @@ tmux capture-pane -p -t worldquant-alpha-screen-test -S -100
 - tmux 离线预演结束为 `DONE`。主台账 39,363 条和历史镜像 11,659 条全部入账，合并后有 47,636 个 Alpha ID。在线小样从 BRAIN 依次读回 4 条 HTTP 200 的 Alpha 详情，已验证阶段断点，两套预演使用独立结果库。
 - 生产单元 `worldquant-alpha-screen.service` 于上海时间 09:14:19 启动并设置为开机启动，单进程运行，`MemoryMax=512M`，每轮 600 秒。结果写到 `/root/worldquont/data/wq_v2_ledger.db`。tmux 会话 `worldquant-alpha-screen` 跟踪生产日志，预演日志在 `/root/worldquont/data/alpha-screen-20261203/`。
 - 上海时间 09:24:19，生产日志确认 600 秒轮询边界。09:24:20 起从原断点继续记入详情回执，进程 PID `4158399` 未重启。到 09:24:46 共观测 263 条 HTTP 200 的详情回执，首轮正式终检仍在进行。快照本地复跑也为 `DONE`，导出 `data/exports/alpha-screen-20261203/alpha-screening-offline.csv`，共 50,424 行，包含已合并的 Alpha 和缺 ID 的源记录。
+
+### 2026-12-03 持续拉取验收
+
+- 上海时间 09:46:53 切换到 `/root/worldquont/releases/alpha-screen-20261203-continuous`。在原主库的 `run_id=1` 下从 `58GbKpOz` 续接。移除常驻模式的 250 条上限及 600 秒停点。
+- 09:56:56、10:06:56、10:16:57 连续记录 `WORKING`，同一 PID `4167509`、重启 0 次。10:23:39 确认切换后已有 1,638 条详情返回 HTTP 200，首轮仍在 `EVALUATE`。本地 20 项定向测试通过，含单次常驻扫描连续处理 251 条之后才待查的用例。
