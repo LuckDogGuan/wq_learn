@@ -278,3 +278,59 @@
 - 15:06 CST 平台 `PROD_CORRELATION` 返回 ERROR 或 HTTP 200 空体，`LL8zo9o1` 也返回空体。候选保持待核，待取得实数 PC 和终检结果后按规则打标。
 - Wave-3 已上传 `000_S3-R1-D_WAVE3_PYR-01..32`，32 批共 256 FULL，上传校验 6/6 通过，SHA-256 前缀 `a17b402a`。与 GRANDSLAM 的 93 条在途合计 349 FULL，当时预计运行至 18:10 CST。主攻 SOCIALMEDIA（1.2×）及 10–16bp 的 Margin 升级。
 - 当时已清理重复定时任务 `task-1684`，保留 `task-1628`（`10 13,15,18,21,0 * * *`，`ExactTiming=true`）。
+
+
+---
+
+## 2026-12-03 18:15 CST · `task-1628` 第 2 轮（18:10 精准巡检）：单日 `0-FAIL` 飙至 `70` 条（最高 `10.52bp`），热投 48 批 Grand-Finale FULL + 152 批 Wave-8 双环直达 `21:10`！
+
+- **广州运行态与配额**：`worldquant-route1-eur.service`（`PID=47671`，`active`，`226.6 MiB / 512 MiB`，`0×429`）；NY `2026-12-03` 已完成 **`596 COMPLETED_FULL + 344 COMPLETED_QUICK = 940 NORMAL`**，平台真实剩余 **`4,005 / 5,000`**。
+- **单日 `0-FAIL` 暴增至 `70` 条（`596 FULL` 过检率 `11.7%`！已破 `7/8` EUR/D1 空白塔，多塔突破 `8.5–10.5bp`）**：
+  - `EARNINGS (1.2×)`：`GrQ726rO`（**`10.52bp`**, `Sh=1.84, Fit=1.17, FAST d=5`）、`RR5v8Nre`（**`10.44bp`**）、`WjYxmdNP`（`9.31bp`）
+  - `INSIDERS (1.1×)`（30 条！）：`9qG2OWvr` / `zqALnb1R`（**`9.77bp`**, `Sh=2.24, Fit=1.40, FAST`）、`np6X5PRz`（**`9.37bp`**, `Sh=2.29, Fit=1.44`）、`O0629Nwd`（`8.47bp`）
+  - `SENTIMENT (1.4×)`（14 条！）：`3qG2jvNQ`（**`8.96bp`**, `Sh=1.90, Fit=1.19, COUNTRY`）、`XgNORA31`（**`8.51bp`**）、`zqALrnxd`（`7.66bp`）、`zqAL6v3E`（`6.81bp`）
+  - `MACRO (1.2×)`（8 条）：`pwWpnYKo`（**`6.56bp`**, `Sh=2.11, Fit=1.21, FAST d=5`）、`9qG236j9`（`5.95bp`）、`RR5vNj8d`（`5.55bp`）
+  - `INSTITUTIONS (1.1×)`：`0mGaKVz1`（`5.57bp`, `Sh=1.89, Fit=1.00`）
+  - `NEWS (1.4×)`（12 条）：`9qG2rZe9`（`5.56bp`）、`N1K2rxd8`（`5.35bp`, `Sh=2.27`）、`1YG2eoPM`（`Sh=2.82`）
+- **平台 PC 状态**：18:11 CST 实测 `WjYxmdNP/check` 仍返回空体 200（平台 PC 服务尚未恢复），遵照用户“先跑完额度再集中查 PC”指示不空耗等待，先全量更新 `105-OS` 本地 SC 与正交总榜。
+- **1,600 条大跑道无缝热投**（`route1_eur_top1200_finale_and_w8_20261203.zip`，`SHA-256: 5a49aa0d...`，6/6 校验全绿，同步派发 DSH 只读审计）：
+  - **48 批 Grand-Finale FULL（`000_S3-R1-E_GRAND_FINALE-01..48`, `384 FULL`）**：用低换手 `entity_total_revenue / entity_employee_count / ts_mean(scl12,22)` 强攻最后第 8 塔 `SOCIALMEDIA (1.2×)`，用 100% 覆盖纯 MATRIX `institutions6` 冲刺 `8–14bp` `INSTITUTIONS`，并用 `FAST/COUNTRY d=10/20 + tvr(0.05/0.06)` 把 `EARNINGS/INSIDERS/SENTIMENT/MACRO/NEWS` 推向 `11–18bp+`；
+  - **152 批 Wave-8 双环 QUICK（`030_RA-R1-W8-20261203-*`, `1,216 QUICK`，`19 GOOD / 23 UNV`）**：新试 `news54` 与 5 存活好集在 `FAST/SLOW/SNF/STAT` 新中性化下的盲筛，确保 `18:15→21:10 CST` 零断流直冲 `4,200`！
+
+
+---
+
+## 2026-12-03 19:06 CST · 响应用户指令：8/8 EUR 大满贯首破 + 补足 `3,976` 条跑道打满 `5,000/天`（每塔目标 3 正交）
+
+- **8/8 EUR/D1 空白金字塔全线破冰！**：`GRAND_FINALE` 刚攻破最后第 8 塔 **`EUR/D1/SOCIALMEDIA (1.2×)`**，一口气打出 **`7` 条 `0-FAIL`**（`LL8weJ5n` `Sh=2.09, Fit=1.15, 7.33bp`；`88GZqv7o` `7.25bp`；`ZYX9ZJzY` `Sh=2.27, Fit=1.29, 6.45bp`），单日 `0-FAIL` 累计达 **`77` 条**（全部 8 座空白塔均已破冰：`EARNINGS 5` / `INSIDERS 30` / `SENTIMENT 14` / `SOCIALMEDIA 7` / `MACRO 8` / `INSTITUTIONS 1` / `NEWS 12`）。
+- **放量补足 `5,000/天` 跑道（`Wave-9` 320 批 `2,560` 条混信号 Stage 1–2 `QUICK`）**：
+  - 构造并热投 `route1_eur_top1200_wave9_mixq_20261203.zip`（`SHA-256: 3d19b0cf...`，`040_RA-R1-W9_MIXQ-20261203-*`，**每塔 40 批 `320 QUICK` × 全部 8 座空白塔 = `320` 批 `2,560 QUICK`**，`decay=0`，`maxTrade="OFF"`），用 **5 大完全正交 EUR 锚点族**（`model39` / `model25` / `model110` / `model77` / 跨事件）× 多字段为**每座塔提前蓄水 `3+` 个互不正交簇**；
+  - 广州总待跑跑道跃升至 **`3,976` 条**（`25 FULL [200]` + `472 QUICK [3,776]`，今日余额 `3,765 / 5,000`），并已将 systemd unit 升级至 **`--slots 4 --region-caps EUR:4 --daily-target 4200`**（严格遵守 `EUR <= 4` 并发红线，跑满 `4,200` 自动预留最后 `800` 给 Stage 3–4 FULL 冲刺！）。
+- **动态重排唯一守护定时**：将原 `task-1628` 升级为对齐 `4,200 → 5,000` 节点的 **`10 13,15,18,21,23,1 * * *`**（`ExactTiming=true`），确保 `23:10` 精准触发 `4,200 → 5,000` 800 FULL 冲刺、`01:10` 收网打标、凌晨零空转。
+
+## 2026-12-03 21:15 CST 定时巡检与 EUR:4 提速切换（EST 2026-12-03）
+- **服务与实时额度**：广州 `worldquant-route1-eur.service` 巡检时仍运行旧 `PID=105466`（`EUR:3`, `--daily-target 5000`），已累计 `832 COMPLETED_FULL + 728 COMPLETED_QUICK`；平台 `/simulations` 实测剩余 **`3,360 / 5,000`**（已用 `1,640`，仅 `3` 次历史 429）。
+- **真 RA `0-FAIL` 大幅突破至 `94` 条（`Sh>=1.58, Fit>=1.0, 0 FAIL`）**：
+  - `mix_earnings`: **12**（新高 **`58G1wQgo` `18.25bp`**, `RR5ora3b` `11.43bp`, `blxg9PXl` `11.37bp`）
+  - `mix_sentiment27`: **16**（新高 **`ZYX9KGzx` `12.15bp`**, `E5mMeZj1` `10.94bp`, `WjYRVEZG` `10.04bp`）
+  - `mix_macro27`: **12**（新高 **`E5mMkzgr` `10.39bp`**, `XgNx1zYa` `8.92bp`, `gJr5xGRe` `8.03bp`）
+  - `mix_insiders`: **31**（新高 **`ZYX9p7bn` `10.03bp`**, `zqALnb1R`/`9qG2OWvr` `9.77bp`）
+  - `mix_socialmedia`: **7**（`LL8weJ5n` `7.33bp`, `88GZqv7o` `7.25bp`, `ZYX9ZJzY` `6.45bp`）
+  - `sentiment27`: **3**（`zqAL6v3E` `6.81bp`）
+  - `mix_institutions`: **1**（`0mGaKVz1` `5.57bp`）
+  - `mix_news59` + `news59`: **12**（`9qG2rZe9` `5.56bp`, `N1K2rxd8` `5.35bp`, `1YG2eoPM` `Sh=2.82`）
+  - 另 W8 `imbalance5` QUICK 命中强劲（`48/152 >= 1.25`, `21 >= 1.58`, `max_sh=2.37, max_bp=11.98bp`）。
+- **关键提效操作**：
+  1. **搁置 0% 命中单集 W8 批次**：W8 单集 `earnings_sent_matrix / news54 / sentiment27 / macro27` 共 440 条 QUICK 仅 `0/440 >= 1.25`，将未启动的 **90 批**安全移至 `normal_inbox_shelved_stage12/w8_single_ds_zero_hit_20261203/`，让 **`320` 批 / `2,560` 条零重复 `040_RA-R1-W9_MIXQ` 混信号 QUICK** 立刻置顶开跑（`1,640 + 2,560 = 4,200` 精准对接 4,200 阈值！）。
+  2. **热重启激活 `EUR:4 + --daily-target 4200`**：重启后 `PID=141403`（`74.2 MiB`）4 路并发同时拉起 `040_RA-R1-W9_MIXQ-P01SOCI-B01..B04`（32 条 QUICK 在途）。
+  3. **BRAIN PC 后端仍异常**：实测 `/alphas/58G1wQgo/correlations/prod` 连续 9 轮均返空体 `HTTP 200 len=0`，继续延后 PC 拉取。
+  4. **动态重排唯一定时**：因 `EUR:4` 跑完 2,560 QUICK 预计在 `02:00–04:00 CST` 抵达 `4,200`，原 `01:10 → 13:10` 存在 12h 断档，已取消 `task-1789` 并重建唯一守护定时 **`10 23,2,5,8,13,16,19 * * *`**（`ExactTiming=true`），确保凌晨 `02:10 / 05:10 CST` 无缝切回 `--daily-target 5000` 执行 `800-FULL` Stage 3-4 冲刺并在 `08:10 CST` 收口。
+
+## 2026-12-03 23:10 CST 定时轻检（EUR:4 满速推进中）
+- **运行状态**：`worldquant-route1-eur.service`（`PID=141403`, `EUR:4`, `--daily-target 4200`）稳定 `active`（`217 MiB / 512 MiB`，`0` 新增 429）。平台 `/simulations` 实时剩余 **`2,648 / 5,000`**（已用 `2,352`，近 2h 净推进 `+712`）。
+- **Wave-9 混信号 QUICK 命中爆发**（已完成 `656` QUICK，剩 `192` 批 = `1,536` 条预计 `02:30–03:10 CST` 跑完）：
+  - `mixq_macro`: `216` 条 → **`61 >= 1.25 (28.2%)`**, **`48 >= 1.58 (22.2%)`**, **`15` 条 `decay=0` 即过 `Sh>=1.58 & Fit>=1.0`**（最高 `Sh=2.64, 14.75bp`）
+  - `mixq_institutions`（原最缺塔）: `208` 条 → **`37 >= 1.25 (17.8%)`**, **`17 >= 1.58 (8.2%)`**, **`3` 条 `decay=0` 即过 `Sh>=1.58 & Fit>=1.0`**（最高 **`Sh=2.52, 19.49bp`**）
+  - `mixq_socialmedia`: `216` 条 → **`48 >= 1.25 (22.2%)`**, **`23 >= 1.58 (10.6%)`**（最高 `Sh=2.18, 11.93bp`）
+  - `mixq_insiders`: 刚启动 `16` 条 → `5 >= 1.25 (31.3%)`（最高 `Sh=1.71, 15.42bp`）
+- **PC 后端探活**：`/alphas/58G1wQgo/correlations/prod` 3 轮均返空体 `HTTP 200 len=0`，继续延后，下次 `02:10 CST` 复查并筹备 `4,200 → 5,000` Stage 3-4 FULL 冲刺包。
