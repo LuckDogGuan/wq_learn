@@ -446,11 +446,11 @@
     },
     {
       "case_id": "EFF-55",
-      "region_dataset": "[V][C] EUR/TOP1200/D1 换日首波 304 FULL（Pack A+B）+ 大满贯包（Pack C 前 46 条）大爆发：狂出 24 条 0-FAIL、7/8 座空白塔已攻破（含 6 条 105-OS SC<0.65 正交新星）",
-      "controlled_change": "按用户 08:54 指令搁置旧一二阶段 QUICK，13:23 CST 换日满血开跑 38 批 304 FULL 混信号 EUR 点塔专包（Pack A Trio 升级 + Pack B 8 空白塔混信号），随后 14:42 CST 趁势热投 24 批 192 FULL 大满贯包（Pack C：将 BASE_IE / BASE_ME + SLOW_AND_FAST/SLOW/FAST/STATISTICAL 迁移至最后 3 座塔）。",
-      "verdict": "[有效 · 爆发性点塔突破] Pack A+B 实完 280 FULL 爆出 16 条 0-FAIL（5.7% 过检率），经 105-OS 本地 SC（含用户已提交 LL8zo9o1）精准筛出 6 条 SC<0.65 且形成 5 组两两完全正交 (<0.68) 的主力新星：WjYxmdNP (9.31bp, Sh=1.61, Fit=1.04, SC=0.5457 与官方 /check 0.5457 四位小数完全一致, EARNINGS+MODEL)、zqAL6v3E (6.81bp, Sh=2.11, Fit=1.18, SC=0.3770, SENTIMENT 1.4×+EARNINGS+IMBALANCE)、P0PAa93w (5.78bp, SC=0.4038, SENTIMENT+NEWS+EARNINGS)、xAlE8gdq (4.64bp, SC=0.3373, 与 P0PAa93w 正交 0.6642)、QPWoMWAQ (Sh=2.71, SC=0.6336)；且 Pack C 大满贯前 46 条即单批 7/8 攻破 MACRO 1.2×（pwWpnYKo Sh=2.11 Fit=1.21 6.56bp、gJr0mkMl Sh=2.41）并首破 INSTITUTIONS 1.1×（0mGaKVz1 Sh=1.89 Fit=1.00 5.57bp），8 座 EUR/D1 空白塔已攻破 7 座（SOCIALMEDIA 在途）！",
-      "metric_delta": "Pack A+B 16 条 0-FAIL (6 条 SC<0.65) + Pack C 前 46 条新增 8 条 0-FAIL (7 MACRO + 1 INSTITUTIONS)；SLOW_AND_FAST/SLOW/FAST 将 TRIO_WIN 推上 Sh=2.82 / 2Y=3.02；因 15:01 CST 平台相关性后端临时故障（WjYxmdNP /check 报 PROD_CORRELATION=ERROR、zqAL6v3E 报 SELF_CORRELATION=ERROR），严守绝不虚标 PC 红线，待平台相关性服务恢复后在 15:10 CST 巡检补拉实数 PC 并自动 PATCH Useful。",
-      "reusable_rule": "EUR/TOP1200/D1 混信号点塔首选双通用母版 BASE_IE (imb5×earn) 与高 Margin 母版 BASE_ME (mdl39_d1_val_mo_region_rank×earn，天然与 LL8zo9o1 低相关且 9.3bp+) 配 SLOW_AND_FAST / SLOW / FAST / STATISTICAL / REVERSION_AND_MOMENTUM；平台相关性接口遇 ERROR/空体时严禁假通过，保留 SC_PASS 待恢复补查实数 PC 后再自动 PATCH Useful。"
+      "region_dataset": "[V][C] EUR/TOP1200/D1 混信号点塔，2026-12-03 15:10 CST 巡检",
+      "controlled_change": "按 08:54 指令暂停旧 Stage 1–2 QUICK。以 BASE_IE（imb5×earn）、BASE_ME（mdl39_d1_val_mo_region_rank×earn）、BASE_ESN（earn×snt27×news59）向 8 座 0-OS 空白塔扩展，试 SLOW_AND_FAST / SLOW / FAST / STATISTICAL / REVERSION_AND_MOMENTUM、decay ∈ {0,5,10} 和 ts_target_tvr_decay。",
+      "verdict": "[有效] 341 FULL（Pack A+B 280 + GRANDSLAM 61）中 31 条 0-FAIL。用含 LL8zo9o1 的 105 条 OS 计算本地 SC，21 条低于 0.65，再经池内两两相关性 <0.68 剪枝选出 WjYxmdNP、O0629Nwd、zqAL6v3E、P0PAa93w、0mGaKVz1、RR5vNj8d、xAlE8gdq、QPWoMWAQ，候选覆盖 7/8 座空白塔。15:06 CST 平台 PC 返回 ERROR 或空体，待实数 PC 和终检确认后按规则打标。候选明细见路线①运行日志。",
+      "metric_delta": "15:02 快照为 Pack A+B 280 FULL、16 条 0-FAIL，加上 GRANDSLAM 前 46 FULL 的 8 条 0-FAIL。15:10 更新到 341 FULL、31 条 0-FAIL（9.1%）、21 条 SC<0.65、8 条池内正交（Margin 3.48–9.31bp，SC 0.337–0.634）。TRIO_WIN 的 Sharpe 为 2.82、2Y 为 3.02。Wave-3 已追加 32 批 256 FULL，主攻 SOCIALMEDIA 与 Margin 升级。",
+      "reusable_rule": "在本轮 EUR/TOP1200 样本里，SLOW_AND_FAST / SLOW / FAST / STATISTICAL 配 BASE_ME 或 BASE_ESN 得到低 SC、高 Margin 候选。后续按相同坐标复核。平台相关性返回 ERROR 或空体时保留待核状态。"
     }
   ],
   "ineffective_cases": [

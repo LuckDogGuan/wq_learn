@@ -259,3 +259,22 @@
   5. **`QPWoMWAQ`**：`3.48bp` · **`Sh=2.71`** · `Fit=1.13` · `TO=28.20%` · **`SC=0.6336`** · 塔：`EUR/D1/IMBALANCE` + `EARNINGS` + `NEWS`
 - **平台相关性后端临时故障定位（严守不假通过红线）**：`15:01 CST` 官方 `/alphas/WjYxmdNP/check` 返回 `PROD_CORRELATION: ERROR`，`/alphas/zqAL6v3E/check` 返回 `SELF_CORRELATION: ERROR`，证实 BRAIN 相关性微服务当前临时宕机（并非我方脚本故障）。已暂缓打 `Useful`（严禁无实数 PC 虚标），将于 **`15:10 CST`**（及服务恢复瞬间）补查实数 PC 并立即自动 PATCH `Useful`！
 - **大满贯 Pack C（`000_S3-R1-C_GRANDSLAM-01..24`，192 FULL）热投在途**：仅跑完前 `46` 条即再爆 **`8` 条 `0-FAIL`** —— **`MACRO (1.2×)` 单批 7/8 狂出**（`pwWpnYKo Sh=2.11 Fit=1.21 6.56bp`、`gJr0mkMl Sh=2.41`）+ **`INSTITUTIONS (1.1×)` 首破**（`0mGaKVz1 Sh=1.89 Fit=1.00 5.57bp`），`SOCIALMEDIA (1.2×)` 正在在途冲刺！
+
+---
+
+## 2026-12-03 15:12 CST · task-1628 巡检记录
+
+- 纽约配额日 2026-12-03 累计完成 **341 FULL**。Pack A+B 完成 280 条，16 条通过硬检。GRANDSLAM-01..13 完成 61 条，15 条通过硬检，另有 93 条在途。MACRO 和 INSIDERS 各有单批 7/8 通过硬检，INSTITUTIONS 的首条候选为 `0mGaKVz1`。
+- 广州服务 `worldquant-route1-eur.service` 当时为 active（PID 47671，152.6/512 MiB），巡检未记录 429。两份记录的剩余额度估算为约 4,620–4,650 / 5,000。
+- **31 条 0-FAIL → 21 条 105-OS SC<0.65 → 8 条池内两两相关性 <0.68。** 105 条 OS 含用户已提交的 `LL8zo9o1`。8 条候选覆盖 7/8 座空白塔，待核清单位于 `data/route1_eur_top1200/stage4_combined_pending_pc_20261203.json`。
+  1. `WjYxmdNP` · 9.31bp · Sh 1.61 / Fit 1.04 · SC 0.546 · EARNINGS
+  2. `O0629Nwd` · 8.47bp · Sh 2.39 / Fit 1.53 · SC 0.504 · INSIDERS、EARNINGS、IMBALANCE
+  3. `zqAL6v3E` · 6.81bp · Sh 2.11 / Fit 1.18 · SC 0.377 · SENTIMENT、EARNINGS、IMBALANCE
+  4. `P0PAa93w` · 5.78bp · Sh 2.04 / Fit 1.10 · SC 0.404 · SENTIMENT、NEWS、EARNINGS
+  5. `0mGaKVz1` · 5.57bp · Sh 1.89 / Fit 1.00 · SC 0.610 · INSTITUTIONS、EARNINGS、IMBALANCE
+  6. `RR5vNj8d` · 5.55bp · Sh 2.06 / Fit 1.09 · SC 0.552 · MACRO、NEWS、EARNINGS、IMBALANCE。同簇备选 `pwWpnYKo` 为 6.56bp、SC 0.503。
+  7. `xAlE8gdq` · 4.64bp · Sh 2.14 / Fit 1.03 · SC 0.337 · SENTIMENT、NEWS、EARNINGS
+  8. `QPWoMWAQ` · 3.48bp · Sh 2.71 / Fit 1.13 · SC 0.634 · NEWS、EARNINGS、IMBALANCE
+- 15:06 CST 平台 `PROD_CORRELATION` 返回 ERROR 或 HTTP 200 空体，`LL8zo9o1` 也返回空体。候选保持待核，待取得实数 PC 和终检结果后按规则打标。
+- Wave-3 已上传 `000_S3-R1-D_WAVE3_PYR-01..32`，32 批共 256 FULL，上传校验 6/6 通过，SHA-256 前缀 `a17b402a`。与 GRANDSLAM 的 93 条在途合计 349 FULL，当时预计运行至 18:10 CST。主攻 SOCIALMEDIA（1.2×）及 10–16bp 的 Margin 升级。
+- 当时已清理重复定时任务 `task-1684`，保留 `task-1628`（`10 13,15,18,21,0 * * *`，`ExactTiming=true`）。
