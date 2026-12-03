@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > 本手册是自动化研究与每 2 小时定时复盘的**标准可执行规则真源**，其机器可读版本同步保存在 [reusable_experience_rules.json](../../../../wq_research_v2/config/reusable_experience_rules.json)。
 > **固定硬门槛（永不放松）**：`Delay = 1` · Decision #3（禁 `+`/`*`/`add`/`multiply`/`trade_when`）· RA 与 PPA 严格分离 · 绝不自动 `/submit` · `COMPLETED_FULL` 记录永不覆盖。
-> **可调软参数（允许多轮小幅微调）**：`decay ∈ {0,1,2,3,4,5,6}`、`truncation ∈ {0.04,0.06,0.08}`、平滑窗口 `{5,8,10,15,22,66,126}`、`adv20` 门控分位 `{0.35..0.55}`、相似种子剪枝参数（`--prune-jaccard` / `--prune-max-per-field` / `--prune-max-per-dataset`）、二三阶段晋级阈值。
+> **可调软参数（允许多轮小幅微调）**：**`decay ∈ {0, 5, 10, 20}`（一二阶段只跑 `decay=0`，三阶段及以后选用 `{5, 10, 20}`，对应衰减算子如 `ts_decay_linear` 窗口亦默认取 `{5, 10, 20}`）**、`truncation ∈ {0.04,0.06,0.08}`、非衰减类时序窗口 `{5,10,20,66,126}`、`adv20` 门控分位 `{0.35..0.55}`、相似种子剪枝参数（`--prune-jaccard` / `--prune-max-per-field` / `--prune-max-per-dataset`）、二三阶段晋级阈值。
 
 ---
 
@@ -21,14 +21,32 @@
 
 | 阶段 | 目标与软门槛（可小幅微调） | 过滤与剪枝机制 | 状态标记 |
 | :-: | --- | --- | :-: |
-| **一阶段（宽筛）** | 选高覆盖/低拥挤新数据集，跑 `v4` 4 组正反对称模板；**正向 `Sharpe ≥ 0.80`** 入 `POOL_B` | 正向早停（满 `48` 条且 `Sh≥0.80` 命中 `<2%` 且无 `≥1.25` 即停，免疫 CHN 融券双负假象） | `POOL_B` |
-| **二阶段（轻参提效）** | 围绕 `POOL_B` 种子小步微调（`decay/truncation/neut/window` + 双支），冲 **`Sharpe 1.25–1.45+`** 入 `POOL_A` | 非破坏性相似种子剪枝（`jaccard ≤ 0.78`、`ΔSh≤0.06 & ΔTO≤0.02`、同字段限 2、同集限 6） | `POOL_A` |
-| **三阶段（单轴攻坚）** | **每次仅改 1 个轴**对症解救瓶颈，冲 **`Sharpe ≥ 1.58 & Fitness ≥ 1.0 & 2Y ≥ 2.02 & 0 FAIL`** 入 `POOL_S` | 严格禁止同时改 3 个轴（防复现 `S3-r2-USA-PSD` 1.51→0.77 教训） | `POOL_S` |
-| **四阶段（相关性与交付）** | 1) 本地 92-OS SC **`< 0.65`**；2) 池内两两正交 `< 0.68`（同簇冲突优先留 **`Margin` 更高者**）；3) 异步 `pc_poller.py` 远程 PC `< 0.70` | **凡过 RA 硬检且 SC `< 0.65` 统一写别名 `SC 0.xxx PC 0.xxx`**；全通过打 **`Useful`**（按 `Margin` 降序）；仅 PC 未过打 **`SC_PASS`** 入专项降 PC 队列 | `SC_PASS` / `Useful` |
+| **一阶段（宽筛）** | 选高覆盖/低拥挤新数据集，跑 `8×4` 双环模板（**锁定 `decay=0`，`maxTrade` 可 `OFF`**）；**正向 `Sharpe ≥ 0.80`** 入 `POOL_B` | 正向早停（满 `48` 条且 `Sh≥0.80` 命中 `<2%` 且无 `≥1.25` 即停，免疫 CHN 融券双负假象） | `POOL_B` |
+| **二阶段（轻参提效）** | 围绕 `POOL_B` 种子小步微调（**锁定 `decay=0`、默认开启 `maxTrade="ON"`**，微调 `truncation/neut/window` + 双支），冲 **`Sharpe 1.25–1.45+`** 入 `POOL_A` | 非破坏性相似种子剪枝（`jaccard ≤ 0.78`、`ΔSh≤0.06 & ΔTO≤0.02`、同字段限 2、同集限 6） | `POOL_A` |
+| **三阶段（单轴攻坚）** | **默认开启 `maxTrade="ON"`，降换手配 `ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)`**，`decay ∈ {5,10,20}`，每次仅改 1 轴，冲 **`Sharpe ≥ 1.58 & Fitness ≥ 1.0 & 2Y ≥ 1.58 & 0 FAIL`** 入 `POOL_S` | 严格禁止同时改 3 个轴（防复现 `S3-r2-USA-PSD` 1.51→0.77 教训）；`TO < 8%` 跳过降换手 | `POOL_S` |
+| **四阶段（相关性与交付）** | **保持 `maxTrade="ON"`（必要时保留 `tvr` 降换手算子）**；1) 本地 SC **`< 0.65`**；2) 池内两两正交 `< 0.68`（同簇优先留 **`Margin` 更高者**）；3) 异步 `pc_poller.py` 远程 PC `< 0.70` | **凡过 RA 硬检且 SC `< 0.65` 统一写别名 `SC 0.xxx PC 0.xxx`**；全通过打 **`Useful`**（按 `Margin` 降序）；仅 PC 未过打 **`SC_PASS`** 入专项降 PC 队列 | `SC_PASS` / `Useful` |
 
 ---
 
-## 3. 经实盘验证的四大提效与降 PC 规则（含成败复盘）
+## 3. 经实盘验证的降换手 9 法工具箱（Gold-81 实盘可用，Stage 2–4 默认 `maxTrade="ON"`）
+
+> **核心原则**：`Fitness = Sharpe × sqrt(|Returns| / max(Turnover, 0.125))`——`TO < 8%` 跳过降换手；降至 `12.5%` 以下分母锁死不再抬 Fitness（但可抬 Margin），每轮只改 1 维并对照原 Sharpe/Margin/最大日换手。永久禁 `trade_when`、禁 `lambda_max > 1`、禁 Gold 级无权限算子（`ts_target_tvr_delta_limit`/`hump_decay`/`ts_decay_exp_window`/`ts_median`）。
+
+| # | 类别 | 具体方式 / Gold-81 表达式 | 适用场景与防坑要点 |
+| :-: | --- | --- | --- |
+| 1 | 设置层 | **`maxTrade="ON"`**（Stage 2–4 默认开启，Stage 1 可 `OFF`） | 压制偶发单日交易爆发；若与原曲线显著背离优先调流动性而非一味死压 TVR |
+| 2 | 设置层 | **`decay ∈ {5, 10, 20}`**（Stage 3+，Stage 1–2 锁定 `0`） | 最便宜全局平滑基线，同步做王哥防断崖扫频 |
+| 3 | 自适应 TVR | **`ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)`** | **Stage 3–4 首选**，对原信号形态伤害最小（可调 `target_tvr=0.02..0.15`，禁 `lambda_max>1`） |
+| 4 | 自适应 TVR | **`ts_target_tvr_hump(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02..0.15)`** | 目标换手 + 死区双控，适合衰减后仍有频繁小额抖动（`EUR/TOP2500` 避开嵌套 `if_else`） |
+| 5 | 时序衰减 | **`ts_decay_linear(x, 5 / 10 / 20)`** | 前置或融合后加权衰减（先衰减再 `rank/group_rank`，禁无 `dense=true` 直接套 `rank`） |
+| 6 | 平滑与回填 | **`ts_mean(x, 5/10/20)` / `ts_sum(x, 5/10/20)` + `ts_backfill(x, 21/66)` / `group_backfill`** | 消除稀疏/事件数据“时有时无”导致的虚假开平仓换手 |
+| 7 | 死区去抖 | **`hump(x, hump=0.01)`** | 过滤日间微小调仓、保留大信号变化（禁 `tail(..., newval=0)` 外壳与 `ASI MINVOL1M`） |
+| 8 | 分层与截断 | **流动性分层衰减** `if_else(rank(adv20)>0.5, ts_decay_linear(x,5), ts_decay_linear(x,20))` + **`winsorize`/`tail`/`truncation`** | 流动/非流动股分别衰减不伤信号；压制异常极端权重跳变引发的换手 |
+| 9 | 离散与中性化 | **`bucket(...)`** 分档稳定权重 + 切换较宽/较慢中性化（`COUNTRY`/`SECTOR`/`MARKET`/`CROWDING`/`SLOW`） | 减少连续权重高频抖动与过细分组带来的残差换手（A/B 对照 `group_rank` vs `group_neutralize`） |
+
+---
+
+## 4. 经实盘验证的四大提效与降 PC 规则（含成败复盘）
 
 1. **规则 `IMP-01`（解救 `LOW_SUB_UNIVERSE_SHARPE`）**：
    - **成功复现**：留在宽宇宙 `EUR/TOP2500`，用 `if_else(rank(adv20) > 0.35..0.55, expr, 0)` 或单集 ATOM 总资产 `mdl25_bsv421_5v` 门控，一次产出 **20+ 条 `0-FAIL` `POOL_S`**（如 `6XG8AOVP Sh=2.49`）。

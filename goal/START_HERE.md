@@ -1,14 +1,14 @@
 # WorldQuant BRAIN D1-Only 启动
 
-## 默认路线 ⑥
+默认路线以 [运行配置](run_config.json) 的 `default_track_id` 为准。启动前应用 `AGENTS.md` 和 `wq-d1-closed-loop`。
 
-应用 `AGENTS.md` 和 `wq-d1-closed-loop`。在 `EUR/TOP2500/D1` 先复查已完成 FULL，再从已核 QUICK 生成同参 FULL 清单。用[路线⑥工作流](../docs/整理与研究/workflow/D1_RA_ROUTE6_YIELD_V1.md)运行只读计划和清单验收。广州发单按路线⑥批次前缀归因，共用台账去重和额度。每三小时从[运行日志](../docs/整理与研究/records/experiments/ROUTE6_RUN_LOG.md)接续，核对服务、结果、额度和下一波可发量，再追加本轮回执。
+## 路线 ① · 基础优化
 
-## 路线 ① 断点
+在 `EUR/TOP1200/D1` 从[路线①运行日志](../docs/整理与研究/records/experiments/ROUTE1_EUR_TOP1200_RUN_LOG.md)接续。先核对广州服务、纽约日额度和在途批次，再根据 [运行配置](run_config.json) 决定巡检或派发。选字段、补队和派发前读[续队与启动验收](../docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md#续队发布与启动验收)，按 `baseline_v1` 读取双环登记和数据集筛选规则。冻结参数见[基础版运行手册](../docs/整理与研究/workflow/D1_RA_BASELINE_V1_MANUAL.md)。
 
-TOP1200 首批诊断服务为 `worldquant-route1-top1200-probes.service`。旧 `RA-R1-20261130-EUR-*` 队列收口见 [EUR 收口与轮动断点](../docs/整理与研究/records/rules/ROUTE1_EUR_TEMPLATE_REVIEW_20261130.md)。恢复路线①时按 [续队、发布与启动验收](../docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md#续队发布与启动验收)。冻结版参数见 [基础版运行手册](../docs/整理与研究/workflow/D1_RA_BASELINE_V1_MANUAL.md)。
+## 路线 ⑥ · 产出优化
 
-路线①固定 `EUR/TOP1200/D1`。启动和自动候补读取 `baseline_v1.universe`，逐批核对批次、设置和逐条覆盖设置。选字段、自动候补和派发前读 [路线①模板轮动与验证计划](../docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md#eur-锁定与字段筛选)，用华子哥 WebDataScope 的同坐标档案在不同 category 和 dataset 间铺开。每个模板至少 100 次有结果且去重的回测，按编号逐个轮动，良好与未验证按回测条数 5:5 分配。
+在 `EUR/TOP2500/D1` 从[路线⑥运行日志](../docs/整理与研究/records/experiments/ROUTE6_RUN_LOG.md)接续。按[路线⑥工作流](../docs/整理与研究/workflow/D1_RA_ROUTE6_YIELD_V1.md)复查已完成 FULL，再从已核 QUICK 生成同参 FULL 清单。广州发单按路线⑥批次前缀归因，共用台账去重和额度。
 
 ## 路线 ⑤ 暂停
 

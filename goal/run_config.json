@@ -1,16 +1,40 @@
 {
   "schema_version": "wq_d1_goal_run_config_v1",
   "default_track_id": "baseline_v1",
-  "active_track_name": "基础优化路径 (Baseline v1.0 · EUR/TOP1200/D1 · 点亮未提交类别 + 5:5 多模板轮动 + Alphas=0 豁免优先)",
+  "active_track_name": "基础优化路径 (Baseline v1.0 · EUR/TOP1200/D1 · 未点亮类别 8×4 双环 · 常规满额后切 Alphas=0)",
   "baseline_v1": {
-    "allowed_regions": ["EUR"],
+    "allowed_regions": [
+      "EUR"
+    ],
     "region_change_requires_explicit_user_instruction": true,
     "universe": "TOP1200",
-    "unlit_priority_categories": ["news", "sentiment", "earnings", "socialmedia", "macro", "institutions", "insiders", "imbalance"],
-    "already_submitted_excluded_categories": ["other", "fundamental", "pv", "model", "analyst", "risk"],
-    "pc_stop_loss_rule": "若 PC 无法降低则停止继续优化；用户已提交的 category 不再重复优化，优先点亮 0-OS 空白类别并多用 Alphas=0 豁免字段验证（2026-12-06 前免额）。",
-    "field_screening": "按 EUR/TOP1200/D1 内的未点亮 category 和 dataset 铺开。先用华子哥 WebDataScope（WDS）D1 地区四差距和同坐标逐字段档案，再用 BRAIN API/MCP 核验字段类型、覆盖与 Alphas=0 豁免资格；各类别独立统计、5:5 多模板轮动并记录。路线①使用这里的 Universe。",
-    "policy_reference": "docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md"
+    "unlit_priority_categories": [
+      "news",
+      "sentiment",
+      "earnings",
+      "socialmedia",
+      "macro",
+      "institutions",
+      "insiders",
+      "imbalance"
+    ],
+    "already_submitted_excluded_categories": [
+      "other",
+      "fundamental",
+      "pv",
+      "model",
+      "analyst",
+      "risk"
+    ],
+    "alpha0_exempt_enabled": true,
+    "three_tier_daily_quota_rule": "三段式日额策略（2026-12-02 22:44 用户指定）：① 0→4,200 常规额度跑 EUR/TOP1200/D1 未点亮类别 8×4 双环 + S3；② 达 4,200 后至 5,000（最后 800 额度）全力跑 Stage 3–4 FULL 冲刺过 RA 硬检（跑满 5,000 限制）；③ 跑满 5,000（或 API 余量 <= 16）后自动切 Phase-2 ALPHA0_EXEMPT_ONLY 跑免费 Alphas=0 豁免字段（主要 1–2 阶段，2026-12-06 截止），次日 13:00 CST 纽约换日自动切回 NORMAL_ONLY。",
+    "pc_stop_loss_rule": "若 PC 无法降低则停止继续优化；用户已提交的 category 不再重复优化，优先点亮 0-OS 空白类别并停跑低效豁免字段。",
+    "field_screening": "按 EUR/TOP1200/D1 内的未点亮 category 和 dataset 铺开。先用华子哥 WebDataScope（WDS）D1 地区四差距和同坐标逐字段档案，再用 BRAIN API/MCP 核验字段类型与覆盖；各类别独立统计、5:5 多模板轮动并记录（不跑 Alphas=0 豁免字段）。路线①使用这里的 Universe。",
+    "policy_reference": "docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md",
+    "template_5_5_priority_rule": "5:5 多模板轮动严格执行【前 50% = 已验证高概率模板（GOOD），后 50% = 未验证模板（UNVERIFIED），且优先跑已验证高概率模板】：每批 8 条固定前 4 位排已验证高概率模板、后 4 位排未验证模板；新数据集探测与精修晋级一律优先跑已验证高概率模板，达 100 次后表现优者晋升前 50% 良好池。",
+    "template_8x4_dual_ring_rule": "8*4=32/组双环轮动（route1_dual_ring.py）：前 2*8=16（1G01/2G02）跑已验证高概率盲筛 GOOD 环，按 good_cursor 轮动；后 2*8=16（3U01/4U02）跑未验证 UNVERIFIED 环，按 unv_cursor 轮动。骨架数量见双环登记。一二阶段盲筛满 100 次且 0 命中>=1.25 且 <=1.5% 命中>=0.80 者永久记档拉黑（BLACKLISTED_STAGE12，严禁再进入双环）；三阶段在好种子上二次优化的模板单标 STAGE3_REFINER_ONLY，严禁计入一二阶段盲筛统计或混入 GOOD 环。",
+    "dual_ring_registry": "wq_research_v2/config/route1_dual_ring_state.json",
+    "dataset_200_blacklist_rule": "按 (region, category, universe, dataset_id) 严格隔离统计纯一二阶段盲筛表现（严禁混入 Stage-3 二次精修）：同坐标下盲筛满 200 次仍 0 条 >=1.25 且 >=0.80 命中率 < 2% 的数据集永久记档拉黑（BLACKLISTED_DATASET），48-199 次弱集标 WEAK_EARLY_STOPPED；榜单落盘 wq_research_v2/config/dataset_scoreboard.json 与 docs/整理与研究/records/rules/DATASET_SCOREBOARD_BY_REGION_CATEGORY.md，并优先派发 DSH 子代理做分类统计、拉黑核验与模板/数据集复盘。"
   },
   "track_registry": {
     "baseline_v1": "基础优化路径 (Baseline v1.0 · EUR/USA 双区单模板冻结版)",
@@ -29,7 +53,7 @@
     "delay": 1,
     "policy_reference": "docs/整理与研究/workflow/D1_RA_ROUTE6_YIELD_V1.md"
   },
-  "updated_at": "2026-12-02T09:40:00+08:00",
+  "updated_at": "2026-12-03T09:05:00+08:00",
   "tracks_and_logs_guide": "docs/TRACKS_AND_LOGS_GUIDE.md",
   "concurrency_limits": {
     "glb_max_threads": 3,
@@ -39,12 +63,24 @@
   },
   "schedule_and_redundancy": {
     "sa_review_interval_minutes": 35,
-    "check_interval_hours": "3-4",
-    "cron_expression": "0 */3 * * *",
+    "check_interval_hours": "2-3 (active window only)",
+    "cron_expression": "10 13,15,18,21,0 * * *",
+    "exact_timing": true,
+    "ny_rollover_cst": "13:00 (EST winter) / 12:00 (EDT summer)",
+    "quiet_idle_window_cst": "00:30-13:00 (when 5000 quota exhausted and no runnable Phase-2 Alpha0 queue)",
+    "dynamic_reschedule_rule": "严禁死守 24h 无差别 0 */3 * * *！定时必须对齐纽约换日（13:00 CST）与在跑批次预计完工时间（ExactTiming=true）。当任务阶段、批次 ETA、剩余额度或用户排班指令变化时，必须主动 kill 旧定时并重建唯一新定时（始终仅保留 1 个定时任务且同步最新 Prompt），满额休眠期不空转唤醒。",
     "review_models": {
-      "codex": {"model": "gpt-6.2-sol", "reasoning_effort": "high"},
-      "antigravity": {"model": "gemini-4-neon-high", "reasoning_effort": "high"},
-      "dsh_desktop": {"model": "deepseek-v4-pro"}
+      "codex": {
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": "high"
+      },
+      "antigravity": {
+        "model": "gemini-4-neon-high",
+        "reasoning_effort": "high"
+      },
+      "dsh_desktop": {
+        "model": "deepseek-v4-pro"
+      }
     },
     "task_windows": {
       "min_planned_hours": 3,
@@ -52,23 +88,25 @@
       "exploration_pilot_max_hours": 2,
       "light_check_for_tasks_over_hours": 6,
       "max_hours_between_light_checks": 4,
-      "note": "常规任务 3–24 小时。新地区或新思路用不超过 2 小时的小试点，每次只试一个地区或一个变量。启动前记录同地区基线（全新地区标无基线）、批次范围、停止时间、验收指标及额度。到点停止派发，核对完成数、每小时产量、达标数、异常和待判定。预计超过 6 小时的任务仍在启动后 4 小时内首检，相邻轻检最多 4 小时。"
+      "note": "常规任务 3–24 小时。新地区或新思路用不超过 2 小时的小试点，每次只试一个地区或一个变量。启动前记录同地区基线（全新地区标无基线）、批次范围、停止时间、验收指标及额度。到点停止派发，核对完成数、每小时产量、达标数、异常和待判定。活跃期内每 2–3 小时按节点检查，满额休眠期不空转。"
     },
     "stable_region_review": {
       "full_review_interval_hours": 6,
-      "rule": "同一熟悉地区连续两次轻检均确认按计划推进、队列足以接续且无需要处理的异常时，完整复盘可隔一轮，最长 6 小时。保留每 3 小时的分地区轻检。出现停滞、队列缺口、设置或结果异常时，当轮恢复完整复盘。"
+      "rule": "同一熟悉地区连续两次轻检均确认按计划推进、队列足以接续且无需要处理的异常时，完整复盘可隔一轮，最长 6 小时。活跃期按对齐换日的时间点巡检；出现停滞、队列缺口、设置或结果异常时，当轮恢复完整复盘。"
     },
     "queue_redundancy_multiplier": 1.5,
     "min_runnable_batches_per_cycle_with_50pct_redundancy": 240,
     "min_runnable_sims_with_50pct_redundancy": 1920,
-    "note": "定时每 3-4 小时（默认 3 小时 cron: 0 */3 * * *）巡检优化结果；任务队列常备 1.5 倍（+50% 冗余，>= 240 批 / 1,920+ 条候选），确保 4 并发槽在长达 4 小时无人值守及部分死集 48 条早停时也绝不跑空断流。"
+    "note": "活跃期对齐 13:00 CST 纽约换日精准触发（13:10 / 15:10 / 18:10 / 21:10 / 00:10 CST，ExactTiming=true），满额休眠段（00:30-13:00）零空转；一二阶段放量期队列常备 1.5 倍冗余，专攻 Stage 3-4 点塔冲刺期按需精准投递。"
   },
   "quota_alpha0_switch": {
-    "execution_order": "SEQUENTIAL_NORMAL_FIRST_NO_CONCURRENT_MIX",
-    "alpha0_switch_threshold": 4200,
-    "daily_target": 4200,
-    "below_threshold_mode": "NORMAL_ONLY（不要同步混跑！先跑满 4,200 个常规额度，略微超出无妨）",
-    "at_or_above_threshold_mode": "ALPHA0_EXEMPT_ONLY（跑满 4,200 常规额度后，再自动切入运行 Alphas=0 豁免字段队列）",
+    "execution_order": "THREE_TIER_NORMAL_0_4200_S34_4200_5000_THEN_ALPHA0",
+    "stage34_sprint_start_threshold": 4200,
+    "alpha0_switch_threshold": 5000,
+    "daily_target": 5000,
+    "api_remaining_floor": 16,
+    "below_threshold_mode": "NORMAL_ONLY（0→4,200 常规探索/精修；4,200→5,000 全力专攻 Stage 3–4 FULL 冲刺可提交 RA 因子直至跑满 5,000）",
+    "at_or_above_threshold_mode": "ALPHA0_EXEMPT_ONLY（跑满 5,000 或 API 剩余 <= 16 / 连 2 批 429 后，自动切入运行免费 Alphas=0 豁免字段 1–2 阶段；无未早停免费字段则休眠至 13:00 CST 换日）",
     "alpha0_free_until": "2026-12-06",
     "sa_daily_sim_budget": 400,
     "sa_budget_note": "SuperAlpha（路线⑤ super_alpha_own_v1）每日回测预算 400，与 RA/Python 共享平台 5,000/天；SA 提交配额 1条/天独立于 4条 RA。RA 4,200 + SA 400 = 4,600，留 400 安全垫。",
@@ -85,34 +123,85 @@
   },
   "universal_turnover_policy": {
     "applies_to_all_tracks": true,
+    "stage1_max_trade_default": "OFF",
+    "stage2_to_4_max_trade_default": "ON",
+    "max_trade_stage_rule": "固定流程：一阶段初筛可以不开 maxTrade (OFF)；二、三、四阶段默认必须全部打开 maxTrade='ON'；三、四阶段降换手固定在 maxTrade='ON' 基础上配合 tvr 及多方式降换手工具箱单轴使用。",
+    "stage34_default_tvr_operator": "ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)",
+    "stage34_alt_tvr_operators": [
+      "ts_target_tvr_hump(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02..0.15)（Gold-81；注意 EUR/TOP2500 避开嵌套 if_else 防卡顿）"
+    ],
+    "fitness_turnover_kink": 0.125,
+    "fitness_kink_note": "Fitness = Sharpe * sqrt(|Returns| / max(Turnover, 0.125))：TO 降至 12.5% 以下分母锁死不再抬高 Fitness（但可继续抬 Margin），降换手须同步监控 Sharpe/Fitness/Margin 与最大日换手。",
     "low_turnover_skip_lt": 0.08,
     "high_turnover_reduce_gt": 0.18,
     "low_turnover_rule": "换手率 < 8% 跳过降换手步骤，严禁强行套 hump/tvr_decay/大 decay 以免稀释 Sharpe 或触发 LOW_TURNOVER",
     "high_turnover_ladder": [
-      "1) 控制变量扫频 decay ∈ {0, 5, 20}（王哥防断崖检验）",
-      "2) 前置或融合后平滑 ts_decay_linear(..., 10/22) / ts_mean(..., 5/10/22)",
-      "3) 软约束 ts_target_tvr_decay(..., lambda_min=0, lambda_max=0.9, target_tvr=0.08..0.15)",
-      "4) 温和防抖 hump(..., hump=0.01)（仅限无 tail(..., newval=0) 外壳且非 ASI MINVOL1M）"
+      "1) 设置层 maxTrade='ON'（Stage 2-4 默认开启）：限制单日交易尖峰并与 TVR 算子协同做容量压测",
+      "2) 设置层 decay ∈ {0, 5, 10, 20}（Stage 1-2 锁定 0，Stage 3+ 选用 5/10/20，王哥防断崖检验）",
+      "3) 自适应目标换手衰减（首选）：ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)（可按需微调 target_tvr=0.02..0.15，严禁 lambda_max>1）",
+      "4) 自适应目标换手死区（TVR 尖峰备选）：ts_target_tvr_hump(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02..0.15)（EUR/TOP2500 避开嵌套 if_else）",
+      "5) 时序线性衰减平滑：ts_decay_linear(x, 5/10/20)（先平滑再 rank/group_rank，禁无 dense=true 套在 rank 外）",
+      "6) 滚动均值/回填消稀疏假换手：ts_mean(x, 5/10/20) / ts_sum(x, 5/10/20) + ts_backfill(x, 21/66) / group_backfill",
+      "7) 固定死区去抖：hump(x, hump=0.01)（仅限无 tail(..., newval=0) 外壳且非 ASI MINVOL1M）",
+      "8) 流动性分层衰减与极值截断：if_else(rank(adv20)>0.5, ts_decay_linear(x, 5), ts_decay_linear(x, 20))，以及 winsorize(x, std=3) / tail(x, 0.20, 0.80, 0.5) / truncation ∈ {0.04,0.06,0.08}",
+      "9) 离散分档与宽中性化切换：bucket(...) 稳定档位，或切换较慢/较宽中性化（COUNTRY / SECTOR / MARKET / CROWDING / SLOW）及 group_rank vs group_neutralize 对照"
     ],
-    "forbidden_ops": ["trade_when", "ts_target_tvr_decay(lambda_max>1)", "hump(outside tail newval=0)"]
+    "forbidden_ops": [
+      "trade_when",
+      "ts_target_tvr_decay(lambda_max>1)",
+      "hump(outside tail newval=0)",
+      "missing_at_gold_level: ts_target_tvr_delta_limit / hump_decay / ts_decay_exp_window / ts_median"
+    ]
   },
   "description": "WorldQuant BRAIN D1-Only RA 统一启动与方向配置文件（多地区精选种子 × 多模板族配对、额度 >=4200 自动切免额字段、SuperAlpha 路线⑤ 独立 400/天、全指标过线自动 PATCH 打标并提示、Stage 1-2 QUICK 快筛、3-4 小时定时复查）。",
   "direction": {
-    "regions": ["EUR", "USA", "ASI", "KOR"],
+    "regions": [
+      "EUR",
+      "USA",
+      "ASI",
+      "KOR"
+    ],
     "max_active_regions": 1,
     "region_execution_rule": "默认按配置顺序一次跑一个地区。同一地区可以并行多个 category，分别记录各自的批次、完成数和早停结论。当前地区本轮可运行批次跑完或按规则早停，且在途清点结束后再切下一地区。巡检继续逐区记录累计与增量。",
     "region_selection_rule": "常规顺序用于接续。研究优先级按 Region × Universe × category 的经济机制、股票池组成、单股与行业集中、流动性及借券、实时字段覆盖和可比漏斗确定。每个平台支持组合都可进入备选。低产结论仅适用有证据的坐标，换 Universe 时用同字段、同表达式、同设置对照，只变 Universe。",
     "exploration_candidates": {
-      "USA": ["TOP3000", "TOP1000", "TOPSP500"],
-      "EUR": ["TOP2500", "TOP1200", "TOPCS1600"],
-      "ASI": ["MINVOL1M", "MINVOL10M", "TOP500"],
-      "HKG": ["TOP800", "TOP500"],
-      "KOR": ["TOP600"],
-      "DEU": ["TOP500"],
-      "GBR": ["TOP700"],
-      "IND": ["TOP500"],
-      "AMR": ["TOP600"],
-      "CHN": ["TOP2000U"]
+      "USA": [
+        "TOP3000",
+        "TOP1000",
+        "TOPSP500"
+      ],
+      "EUR": [
+        "TOP2500",
+        "TOP1200",
+        "TOPCS1600"
+      ],
+      "ASI": [
+        "MINVOL1M",
+        "MINVOL10M",
+        "TOP500"
+      ],
+      "HKG": [
+        "TOP800",
+        "TOP500"
+      ],
+      "KOR": [
+        "TOP600"
+      ],
+      "DEU": [
+        "TOP500"
+      ],
+      "GBR": [
+        "TOP700"
+      ],
+      "IND": [
+        "TOP500"
+      ],
+      "AMR": [
+        "TOP600"
+      ],
+      "CHN": [
+        "TOP2000U"
+      ]
     },
     "research_policy_reference": "docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md",
     "glb_policy": "默认不跑 GLB。只有用户明确指定本轮跑 GLB 才加入回测队列。",
@@ -122,7 +211,11 @@
       "USA": 1,
       "KOR": 1
     },
-    "diverse_template_packs": ["core_50_50", "admin_ts_regime", "nonlinear_tail_group"],
+    "diverse_template_packs": [
+      "core_50_50",
+      "admin_ts_regime",
+      "nonlinear_tail_group"
+    ],
     "universes": {
       "USA": "TOP3000",
       "EUR": "TOP2500",
@@ -136,7 +229,14 @@
       "IND": "TOP500",
       "AMR": "TOP600"
     },
-    "categories": ["model", "analyst", "fundamental", "other", "option", "sentiment"],
+    "categories": [
+      "model",
+      "analyst",
+      "fundamental",
+      "other",
+      "option",
+      "sentiment"
+    ],
     "research_mode": "SEED_TO_USEFUL_CLOSED_LOOP",
     "available_research_modes": [
       "SEED_TO_USEFUL_CLOSED_LOOP（默认全闭环：严进种子 -> 宽中 QUICK 快筛剪枝 -> 专终 FULL 控制变量优化）",
@@ -150,7 +250,9 @@
     "default_provider": "dsh-opencode-go",
     "default_model": "deepseek-v4.1-flash",
     "mcp_server": "dsh_crew",
-    "dispatch_tool": "dsh_run_worker",
+    "dispatch_tool": "dsh_spawn_worker",
+    "parallel_read_only_concurrency": "2-3",
+    "parallel_read_only_rule": "简单/重复/只读审计、分类与盘点任务优先用 dsh_spawn_worker(allow_concurrent_cwd=true) 一次性并发派发 2-3 个独立任务，配合 dsh_worker_result(wait_seconds=120) 耐心等待（DSH 常见 60-180s，禁止过早取消）；写操作严禁并发写同一仓库。",
     "dispatch_tier": "flash",
     "dispatch_effort": "high",
     "required_on_every_scheduled_review": true,
@@ -163,7 +265,7 @@
     "state_carrier": "docs/agents/TODO_20261127.md + OPTIMIZATION_LEDGER.json + CORE_STATE.json（不依赖子代理对话记忆）",
     "brief_rules": "自包含：绝对路径、验收标准、禁止触碰项。默认只读，直接回传结论；确需文件时只新建派单中指定的文件。",
     "closed_loop": "同一个 DSH 子代理负责同一项简单核验和回报。达到 4 轮后停止派发，保留 DSH 会话与对话。",
-    "main_agent_owns": "GPT 主 Agent 负责复杂归因、跨地区取舍、研究方案、终检决策和流程修改。简单、可独立验收的计数、状态、字段、设置和指纹核对交给默认 DSH 子代理。GPT 复核证据并落账。",
+    "main_agent_owns": "主 Agent 仅负责复杂任务与核心决策（跨类别/跨地区取舍、经济假设与研究方案、Stage 3 瓶颈归因与控制变量优化、终检打标与止损决策、核心流程/架构修改），并复核 DSH 证据落账。所有简单、重复、机械、可独立验收的计数、分类、状态、字段、设置、黑名单和红线核对默认并发（2-3 路）交由 DSH 子代理完成。",
     "task_sizing": {
       "redundancy_multiplier": 1.5,
       "basis": "常规研究任务按 schedule_and_redundancy.task_windows 的 3–24 小时设计；队列容量沿用 schedule_and_redundancy.queue_redundancy_multiplier。DSH 派单是任务内的核验步骤。",
@@ -202,17 +304,18 @@
         "model": "claude-sonnet-4-5",
         "thinking_effort": "medium"
       }
-    }
+    },
+    "prefer_dsh_for_classification_and_audit": true
   },
   "adaptive_pipeline_policy": {
     "philosophy": "严进（Stage 0 数据与种子严筛） -> 宽中（Stage 1-2 模板放松管理、QUICK 快筛剪枝 + 管理员模板持续验证） -> 专终（Stage 3-4 王哥/Top100 专一优化 + PC 分布表决策 + 2-3 轮无果止损打标休眠）",
     "stage0_strict_entry": {
       "rules_source": "CLASSROOM_HUAZIGE_SEED_RULES (field_screener.py)",
       "min_coverage": 0.75,
-      "min_matrix_date_coverage": 0.60,
+      "min_matrix_date_coverage": 0.6,
       "prefer_alpha0_free_until": "2026-12-06",
       "max_field_alpha_count": 10,
-      "wds_blue_ocean_prod_rate_lt": 0.10
+      "wds_blue_ocean_prod_rate_lt": 0.1
     },
     "stage12_relaxed_middle": {
       "guangzhou_current_wave_mode": "FULL（当前广州正在跑的批次保持不动，先让它跑完）",
@@ -221,19 +324,45 @@
       "default_neutralization": "SUBINDUSTRY",
       "default_truncation": 0.04,
       "test_period": "P0Y0M",
-      "max_trade": "OFF",
+      "stage1_max_trade": "OFF",
+      "stage2_max_trade": "ON",
+      "max_trade": "STAGE1_OFF_STAGE2_ON",
       "template_ratio_current": "5:5",
       "template_ratio_future_target": "8:2",
       "admin_template_validation_plan": "持续从 Admin Original Posts (WL13229 / KH94146 254篇) 提取并实盘测试未过拟合的干净模板；当前成熟模板按 5:5（4 Admin : 4 Top100）运行，验证扩充达标后切为 8:2（6 Admin : 2 Top100）。"
     },
     "stage34_dedicated_final": {
       "simulation_mode_locked": "FULL",
+      "max_trade_default": "ON",
+      "tvr_operator_default": "ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)",
       "primary_80pct_optimization_brains": [
         "worldquant-brain-cyber-game-king (王哥 ZS59763 #32)",
         "wq-top-advisors-skill (Top100 黄金顾问 2026Q4)",
         "Admin Original Posts (WL13229 / KH94146) + 顾问课堂 53 课"
       ],
-      "controlled_variable_decay_poll": [0, 5, 20],
+      "decay_allowed_values": [
+        0,
+        5,
+        10,
+        20
+      ],
+      "stage12_decay_locked": 0,
+      "stage3plus_decay_candidates": [
+        5,
+        10,
+        20
+      ],
+      "decay_operator_default_windows": [
+        5,
+        10,
+        20
+      ],
+      "controlled_variable_decay_poll": [
+        0,
+        5,
+        10,
+        20
+      ],
       "max_opt_rounds_without_improvement": 3,
       "on_stalled_after_2_to_3_rounds": "停止继续消耗算力优化，打上内部休眠标记 `STALLED_DORMANT_AFTER_3_ROUNDS`（连同瓶颈原因存入 sc_pass_pc_rescue_queue.json / OPTIMIZATION_LEDGER.json），待后续找到新方法再唤醒专项攻关。",
       "auto_patch_on_pass": {
@@ -251,7 +380,10 @@
     },
     "deferred_strict_switches": {
       "scheduled_date": "2026-12-10",
-      "switches": ["testPeriod='P2Y0M0D' (2Y Test)", "maxTrade='ON'"]
+      "switches": [
+        "testPeriod='P2Y0M0D' (2Y Test)"
+      ],
+      "note": "maxTrade='ON' 已于 2026-12-02 提前在 Stage 2-4 默认正式启用（Stage 1 可 OFF）"
     }
   }
 }

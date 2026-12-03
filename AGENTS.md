@@ -39,17 +39,20 @@
    - 生产直跑 `FULL`（`QUICK` 仅快 8% 且丢 `rn_sharpe`）；
    - 阶段 3 必先修 **`LOW_2Y_SHARPE ≥ 1.58`**（历史占 49% 失败），首选实证冠军分组算子 `group_zscore`/`group_rank`/`group_neutralize(..., subindustry)` 与前置平滑（`ts_mean 22`/`ts_decay_linear 10`）；
    - **`CHN/TOP2000U` 融券双负假象**：因 A 股高融券成本（~4–6%/年），零信号在 `+x` 与 `reverse(x)` 上可同时打出 `-1.5 ~ -2.5` Sharpe（如 `other496` 实测 `+x=-2.26` 且 `-x=-1.95`）！严禁单看负 Sharpe 误判翻转，早停与筛选须以**正向 Sharpe**及正反对称差为准；
-   - `Alphas=0` 免每日额度窗口于 **`2026-12-06`** 冻结截止；`2Y Test (testPeriod='P2Y0M0D')` 与全局 `maxTrade='ON'` 暂不开启（定于 **`2026-12-10`** 两周后尝试）；凭据加载须以 `Password/config.yaml` 优先于环境变量。
+   - `Alphas=0` 免每日额度窗口于 **`2026-12-06`** 冻结截止；`2Y Test (testPeriod='P2Y0M0D')` 暂不开启（定于 **`2026-12-10`** 尝试）；`maxTrade` 改为分阶段固定流程（一阶段可 `OFF`，**二至四阶段默认开启 `maxTrade='ON'`**）；凭据加载须以 `Password/config.yaml` 优先于环境变量。
 
 ## 3. 跨 AI 工具续接与「主 Agent + 子 Agent」控制变量闭环 (`wq-d1-closed-loop`)
 
 - **精简启动**：新会话或 `/compact` 后按 [START_HERE.md](goal/START_HERE.md) 启动。默认路线由 [运行配置](goal/run_config.json) 决定。路线⑤用 [SA 手册](docs/sa_own_35/SA_OWN_35_WORKFLOW.md) 和独立台账接续。路线④先读 `forge handoff`，再从 [核心状态](docs/agents/CORE_STATE.json) 和 [归因台账](docs/agents/OPTIMIZATION_LEDGER.json) 取需要复核的条目。
 - **基础版/通用版冻结真源**：当前已跑通 `4,893 FULL/天` 的稳定流水线已完整冻结于 [d1_ra_baseline_v1_frozen.json](docs/整理与研究/workflow/d1_ra_baseline_v1_frozen.json) 与 [D1_RA_BASELINE_V1_MANUAL.md](docs/整理与研究/workflow/D1_RA_BASELINE_V1_MANUAL.md)；任何流程修改若劣化可一键回退。
-- **任务时长与中途检查**：常规任务按预计工作量和运行强度设计为 **3–24 小时**。预计超过 **6 小时**的任务，启动后最迟 **4 小时**做第一次轻量检查，此后相邻两次检查最多间隔 **4 小时**。优先用现有巡检，只读核对是否按计划运行、已完成数和满足本轮条件数（待判定单列）。具体口径见 [闭环技能](.agents/skills/wq-d1-closed-loop/SKILL.md)。
+- **任务时长、动态定时排班与防空转铁律**：常规任务按预计工作量和运行强度设计为 **3–24 小时**，活跃运行期间相邻巡检最多间隔 **3–4 小时**；**严禁死守 24 小时无差别 `0 */3 * * *` 导致满额休眠期空转或错过换日节点**！定时任务必须按**纽约换日时间（冬令时 `13:00 CST` / 夏令时 `12:00 CST`）与当前批次预计完工时刻**动态排班（如活跃窗 `10 13,15,18,21,0 * * *` 配 `ExactTiming=true`，满额无免额任务时跳过 `00:30–13:00 CST` 静音休眠）；一旦任务阶段、批次 ETA 或配额状态变化，必须主动 `manage_task(kill)` 取消旧定时并重建唯一新定时（始终只保留 **1 个** 定时任务且 Prompt 同步最新规则）。具体口径见 [闭环技能](.agents/skills/wq-d1-closed-loop/SKILL.md) 与 [运行配置](goal/run_config.json)。
+- **DSH 并发分工与耐心等待纪律（简单重复交 DSH，复杂决策归主 Agent）**：
+  - **严格分工**：简单、重复、机械、可独立验收的任务（清单/台账/压缩包红线审计、模板/数据集分类与黑名单临界核对、配置/字段/状态盘点、单文件机械改动与补充单测）默认交由 **DSH 子代理**；复杂分析与核心决策（跨类别/跨区取舍、经济假设与因子构思、Stage 3 瓶颈归因与控制变量优化、终检放行/止损拍板、核心流程改动）由**主 Agent**负责并复核 DSH 产物。
+  - **并发派发（2–3 路）与耐心等待**：只读检查/统计/分类优先用 **`dsh_spawn_worker`** 一次性并发派发 **2–3 个**独立任务并设 **`allow_concurrent_cwd: true`**（写任务严禁并发写同仓）；DSH 响应偏慢属常态（常见 `60–180s`），用 **`dsh_worker_result(wait_seconds=120)`** 耐心等待（单次 ≤120s 防 MCP 超时），勿过早取消。配置与细则见 [运行配置](goal/run_config.json)（`subagent_profile`）及 `dsh-playbook` skill。
 - **主从闭环与阶段纪律**：
   1. **种子筛选固化**：严格执行华子哥 WDS 四差距 + 顾问课堂 53 课规则（[worldquant-classroom-reference](docs/顾问课堂视频总结/worldquant-classroom-reference/SKILL.md) / `field_screener.py`：选新集/`Alphas=0`、明确经济假设、`cov>=0.75`、`dateCov>=0.60`、必要时 6 步探查字段真实更新频率）。
-  2. **Stage 1–2 标准化快筛**：默认固定 `decay=0`、`neutralization=SUBINDUSTRY`，支持开启 `FAST/QUICK` 模式（`simulationMode="QUICK", testPeriod="P0Y0M"`）初筛与 `seed_pruner.py`（`jaccard=0.78`）剪枝。
-  3. **Stage 3–4 强制 `FULL` + 控制变量法**：Stage 3 严禁 `FAST/QUICK`；子 Agent 每轮只改 1–2 个参数（如 `decay ∈ {0, 5, 20}` 轮询），嵌套 `>=5` 层标 `OVER_NESTED_TEMP_PC_FIX`（严禁 `tail(..., newval=0)` 外套 `hump`）；下轮必先验真并将 **`[有效] xxx 情况有效`** / **`[无效] yyy 情况无效`** 写入 [OPTIMIZATION_LEDGER.json](docs/agents/OPTIMIZATION_LEDGER.json)。
+  2. **Stage 1–2 标准化快筛**：一二阶段严格锁定 `decay=0`、`neutralization=SUBINDUSTRY`，支持开启 `FAST/QUICK` 模式（`simulationMode="QUICK", testPeriod="P0Y0M"`）初筛与 `seed_pruner.py`（`jaccard=0.78`）剪枝；**`maxTrade` 固定流程：一阶段初筛可不开（`maxTrade="OFF"`），二至四阶段默认全部开启 `maxTrade="ON"`**。
+  3. **Stage 3–4 强制 `FULL` + `maxTrade="ON"` 配多方式降换手 + 控制变量法**：Stage 3 严禁 `FAST/QUICK`；**三四阶段固定开启 `maxTrade="ON"` 并按需单轴选用 Gold-81 降换手工具箱**——① `decay ∈ {5, 10, 20}`（一二阶段锁定 `decay=0`，衰减算子如 `ts_decay_linear` 窗口亦默认 `{5, 10, 20}`）；② 自适应 TVR 首选 `ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)` 与备选 `ts_target_tvr_hump`（严守 `lambda_max <= 1`）；③ `ts_decay_linear(5/10/20)` / `ts_mean(5/10/20)` / `ts_backfill` 消稀疏假换手；④ `hump(0.01)` 死区去抖（禁 `tail(..., newval=0)` 外套与 `ASI MINVOL1M`）；⑤ 流动性分层衰减 `if_else(rank(adv20)>0.5, ts_decay_linear(x,5), ts_decay_linear(x,20))`、`winsorize`/`tail`/`truncation` 压极值、`bucket` 分档及宽中性化切换（全套 9 法与 `0.125` 拐点见 [run_config.json](goal/run_config.json) `universal_turnover_policy`；`TO < 8%` 跳过降换手，永久禁 `trade_when` 及 Gold 无权限的 `ts_target_tvr_delta_limit`/`hump_decay`/`ts_decay_exp_window`）；子 Agent 每轮只改 1–2 个参数，嵌套 `>=5` 层标 `OVER_NESTED_TEMP_PC_FIX`；下轮必先验真并将 **`[有效] xxx 情况有效`** / **`[无效] yyy 情况无效`** 写入 [OPTIMIZATION_LEDGER.json](docs/agents/OPTIMIZATION_LEDGER.json)。
 
 ## Agent skills
 
