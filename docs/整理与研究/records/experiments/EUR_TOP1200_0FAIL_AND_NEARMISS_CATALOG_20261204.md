@@ -1,39 +1,51 @@
 # EUR/TOP1200/D1 全量 0-FAIL 因子（含 SC/PC 与打标）及可优化近线因子分类总表（2026-12-04）
 
 - **机器可读总表（供下次 Stage 3–4 批量回测直接读取）**：`data/route1_eur_top1200/eur_top1200_categorized_pool_20261204.json`
-- **真 RA `0-FAIL` 总计**：`133` 条 ｜ 分层统计：`{'TIER_C2_CHECK_REVEALED_FAIL': 1, 'TIER_A_USEFUL_READY': 10, 'TIER_C_0FAIL_SC_PASS_PENDING_PC': 91, 'TIER_C3_0FAIL_SC_GE65': 30, 'TIER_B1_SC_PASS_PC_RESCUE': 1}`
+- **真 RA `0-FAIL` 总计**：`133` 条 ｜ 分层统计：`{'TIER_C2_CHECK_REVEALED_FAIL': 2, 'TIER_X_OVER_2_CATEGORIES': 87, 'TIER_B2_SC_PASS_PC_HIGH': 2, 'TIER_B1_SC_PASS_PC_RESCUE': 4, 'TIER_C_0FAIL_SC_PASS_PENDING_PC': 23, 'TIER_C3_0FAIL_SC_GE65': 15}`
 - **可优化近线因子总计**：`499` 条（均保留不弃，按金字塔与失败项归类，待下轮 Stage 3–4 精修）｜ 分层统计：`{'TIER_G_PPA_PASSING_RA_NEAR': 118, 'TIER_E_1FAIL_LOW_FITNESS': 56, 'TIER_D_1FAIL_IS_LADDER': 178, 'TIER_H_SUB_UNIVERSE': 1, 'TIER_F_2FAIL_LADDER_AND_FIT': 140, 'TIER_I_OTHER_NEAR': 6}`
-- **自动 PATCH 统计**：`Useful = 9` 条，`SC_PASS = 2` 条（严守红线，未调用 `/submit`）。
+- **自动 PATCH 统计**：`Useful = 12` 条，`SC_PASS = 9` 条（严守红线，未调用 `/submit`）。
 
 ## 1. 全 8 金字塔分类汇总
 
 | 金字塔分类 | `0-FAIL` 总数 | `Useful` (`PC<0.70`) | `PC 救援 [0.70,0.78]` | `待补 PC` | 可优化近线因子数 | 代表高 Margin 冠军 |
 |---|---:|---:|---:|---:|---:|---|
-| **institutions** | 3 | 3 | 0 | 0 | 70 | `LL8o1xza` 15.90bp (Sh=1.76, SC=0.4202, PC=0.621) |
-| **socialmedia** | 7 | 0 | 0 | 5 | 62 | `LL8weJ5n` 7.33bp (Sh=2.09, SC=0.5166, PC=None) |
-| **macro** | 12 | 2 | 0 | 10 | 40 | `E5mMkzgr` 10.39bp (Sh=1.96, SC=0.3261, PC=None) |
-| **insiders** | 31 | 3 | 0 | 27 | 44 | `ZYX9p7bn` 10.03bp (Sh=2.04, SC=0.4474, PC=0.6683) |
-| **news** | 15 | 0 | 0 | 3 | 70 | `9qG2rZe9` 5.56bp (Sh=1.98, SC=None, PC=None) |
-| **sentiment** | 19 | 2 | 0 | 17 | 57 | `ZYX9KGzx` 12.15bp (Sh=1.86, SC=0.4001, PC=None) |
-| **earnings** | 12 | 0 | 1 | 10 | 31 | `58G1wQgo` 18.25bp (Sh=1.58, SC=0.4784, PC=0.8582) |
-| **imbalance** | 34 | 0 | 0 | 19 | 125 | `omPRkldn` 15.02bp (Sh=1.60, SC=0.511, PC=None) |
+| **institutions** | 3 | 0 | 0 | 0 | 70 | `LL8o1xza` 15.90bp (Sh=1.76, SC=0.4202, PC=0.621) |
+| **socialmedia** | 7 | 0 | 0 | 0 | 62 | `LL8weJ5n` 7.33bp (Sh=2.09, SC=0.5166, PC=0.5168) |
+| **macro** | 12 | 0 | 0 | 0 | 40 | `E5mMkzgr` 10.39bp (Sh=1.96, SC=0.3261, PC=None) |
+| **insiders** | 31 | 0 | 0 | 0 | 44 | `ZYX9p7bn` 10.03bp (Sh=2.04, SC=0.4474, PC=0.6683) |
+| **news** | 15 | 0 | 0 | 0 | 70 | `9qG2rZe9` 5.56bp (Sh=1.98, SC=None, PC=None) |
+| **sentiment** | 19 | 0 | 0 | 0 | 57 | `ZYX9KGzx` 12.15bp (Sh=1.86, SC=0.4001, PC=0.6479) |
+| **earnings** | 12 | 0 | 4 | 7 | 31 | `58G1wQgo` 18.25bp (Sh=1.58, SC=0.4784, PC=0.8582) |
+| **imbalance** | 34 | 0 | 0 | 16 | 125 | `omPRkldn` 15.02bp (Sh=1.60, SC=0.511, PC=0.7838) |
 
 ## 2. 已获取真实 PC 的 `0-FAIL` 因子清单（按 Margin 降序）
 
 | Alpha ID | 金字塔 | Margin | Sh / Fit | TO | SC | PC | 标签 / 别名 | 分层 |
 |---|---|---:|---|---:|---:|---:|---|---|
 | `58G1wQgo` | earnings | 18.25bp | 1.58 / 1.12 | 6.9% | 0.478 | 0.8582 | - | TIER_C2_CHECK_REVEALED_FAIL |
-| `LL8o1xza` | institutions | 15.90bp | 1.76 / 1.08 | 5.9% | 0.420 | 0.6210 | `Useful` / `SC 0.420 PC 0.621` | TIER_A_USEFUL_READY |
-| `YPl30dzo` | institutions | 14.15bp | 1.73 / 1.00 | 5.9% | 0.389 | 0.6457 | `SC_PASS` / `SC 0.389 PC 0.646` | TIER_A_USEFUL_READY |
-| `E5mMeZj1` | sentiment | 10.94bp | 1.95 / 1.17 | 8.2% | 0.427 | 0.6078 | `Useful` / `SC 0.427 PC 0.608` | TIER_A_USEFUL_READY |
-| `ZYX9p7bn` | insiders | 10.03bp | 2.04 / 1.44 | 12.7% | 0.447 | 0.6683 | `Useful` / `SC 0.447 PC 0.668` | TIER_A_USEFUL_READY |
+| `LL8o1xza` | institutions | 15.90bp | 1.76 / 1.08 | 5.9% | 0.420 | 0.6210 | `Useful` / `SC 0.420 PC 0.621` | TIER_X_OVER_2_CATEGORIES |
+| `omPRkldn` | imbalance | 15.02bp | 1.60 / 1.00 | 6.6% | 0.511 | 0.7838 | `SC_PASS` / `SC 0.511 PC 0.784` | TIER_B2_SC_PASS_PC_HIGH |
+| `YPl30dzo` | institutions | 14.15bp | 1.73 / 1.00 | 5.9% | 0.389 | 0.6457 | `SC_PASS` / `SC 0.389 PC 0.646` | TIER_X_OVER_2_CATEGORIES |
+| `YPl890RR` | imbalance | 12.65bp | 1.73 / 1.13 | 8.4% | 0.511 | 0.7840 | `SC_PASS` / `SC 0.511 PC 0.784` | TIER_B2_SC_PASS_PC_HIGH |
+| `ZYX9KGzx` | sentiment | 12.15bp | 1.86 / 1.15 | 7.9% | 0.400 | 0.6479 | `Useful` / `SC 0.400 PC 0.648` | TIER_X_OVER_2_CATEGORIES |
+| `RR5ora3b` | earnings | 11.43bp | 1.74 / 1.08 | 8.5% | 0.477 | 0.7782 | `SC_PASS` / `SC 0.477 PC 0.778` | TIER_B1_SC_PASS_PC_RESCUE |
+| `E5mMeZj1` | sentiment | 10.94bp | 1.95 / 1.17 | 8.2% | 0.427 | 0.6078 | `SC_PASS` / `SC 0.427 PC 0.608` | TIER_X_OVER_2_CATEGORIES |
+| `RR5v8Nre` | earnings | 10.44bp | 1.82 / 1.15 | 9.6% | 0.474 | 0.7751 | `SC_PASS` / `SC 0.474 PC 0.775` | TIER_B1_SC_PASS_PC_RESCUE |
+| `pwWk7zXg` | earnings | 10.44bp | 1.82 / 1.15 | 9.6% | 0.474 | 0.7751 | `SC_PASS` / `SC 0.474 PC 0.775` | TIER_B1_SC_PASS_PC_RESCUE |
+| `ZYX9p7bn` | insiders | 10.03bp | 2.04 / 1.44 | 12.7% | 0.447 | 0.6683 | `Useful` / `SC 0.447 PC 0.668` | TIER_X_OVER_2_CATEGORIES |
 | `WjYxmdNP` | earnings | 9.31bp | 1.61 / 1.04 | 11.3% | 0.546 | 0.7303 | `SC_PASS` / `SC 0.546 PC 0.730` | TIER_B1_SC_PASS_PC_RESCUE |
-| `3qG2jvNQ` | sentiment | 8.96bp | 1.90 / 1.19 | 10.9% | 0.378 | 0.6223 | `Useful` / `SC 0.378 PC 0.622` | TIER_A_USEFUL_READY |
-| `LL82Y1EL` | insiders | 8.16bp | 2.02 / 1.09 | 8.9% | 0.509 | 0.5100 | `Useful` / `SC 0.509 PC 0.510` | TIER_A_USEFUL_READY |
-| `gJr5xGRe` | macro | 8.03bp | 1.92 / 1.01 | 8.6% | 0.294 | 0.3494 | `Useful` / `SC 0.294 PC 0.349` | TIER_A_USEFUL_READY |
-| `pwWpnYKo` | macro | 6.56bp | 2.11 / 1.21 | 13.5% | 0.503 | 0.6278 | `Useful` / `SC 0.503 PC 0.628` | TIER_A_USEFUL_READY |
-| `np6XlP13` | insiders | 5.92bp | 2.04 / 1.11 | 12.9% | 0.325 | 0.3503 | `Useful` / `SC 0.325 PC 0.350` | TIER_A_USEFUL_READY |
-| `0mGaKVz1` | institutions | 5.57bp | 1.89 / 1.00 | 16.4% | 0.610 | 0.6099 | `Useful` / `SC 0.610 PC 0.610` | TIER_A_USEFUL_READY |
+| `3qG2jvNQ` | sentiment | 8.96bp | 1.90 / 1.19 | 10.9% | 0.378 | 0.6223 | `Useful` / `SC 0.378 PC 0.622` | TIER_X_OVER_2_CATEGORIES |
+| `LL82Y1EL` | insiders | 8.16bp | 2.02 / 1.09 | 8.9% | 0.509 | 0.5100 | `Useful` / `SC 0.509 PC 0.510` | TIER_X_OVER_2_CATEGORIES |
+| `gJr5xGRe` | macro | 8.03bp | 1.92 / 1.01 | 8.6% | 0.294 | 0.3494 | `Useful` / `SC 0.294 PC 0.349` | TIER_X_OVER_2_CATEGORIES |
+| `LL8weJ5n` | socialmedia | 7.33bp | 2.09 / 1.15 | 10.3% | 0.517 | 0.5168 | `SC_PASS` / `SC 0.517 PC 0.517` | TIER_X_OVER_2_CATEGORIES |
+| `d59YK5gE` | imbalance | 7.15bp | 1.80 / 1.08 | 12.6% | 0.420 | 0.6559 | - | TIER_C2_CHECK_REVEALED_FAIL |
+| `pwWpnYKo` | macro | 6.56bp | 2.11 / 1.21 | 13.5% | 0.503 | 0.6278 | `Useful` / `SC 0.503 PC 0.628` | TIER_X_OVER_2_CATEGORIES |
+| `np6XlP13` | insiders | 5.92bp | 2.04 / 1.11 | 12.9% | 0.325 | 0.3503 | `Useful` / `SC 0.325 PC 0.350` | TIER_X_OVER_2_CATEGORIES |
+| `0mGaKVz1` | institutions | 5.57bp | 1.89 / 1.00 | 16.4% | 0.610 | 0.6099 | `Useful` / `SC 0.610 PC 0.610` | TIER_X_OVER_2_CATEGORIES |
+| `N1K2rxd8` | news | 5.35bp | 2.27 / 1.17 | 15.5% | - | 0.6963 | - | TIER_X_OVER_2_CATEGORIES |
+| `RR5vNj1e` | macro | 4.58bp | 2.12 / 1.01 | 15.1% | 0.494 | 0.5308 | `Useful` / `SC 0.494 PC 0.531` | TIER_X_OVER_2_CATEGORIES |
+| `zqAL3P8G` | sentiment | 4.57bp | 2.10 / 1.00 | 16.1% | 0.325 | 0.3252 | `Useful` / `SC 0.325 PC 0.325` | TIER_X_OVER_2_CATEGORIES |
+| `QPWoMWAQ` | news | 3.48bp | 2.71 / 1.13 | 28.2% | 0.634 | 0.6336 | `Useful` / `SC 0.634 PC 0.634` | TIER_X_OVER_2_CATEGORIES |
 
 ## 3. 各类别 Top 可优化近线因子（下轮 Stage 3–4 优先精修池，全量 499 条见 JSON）
 

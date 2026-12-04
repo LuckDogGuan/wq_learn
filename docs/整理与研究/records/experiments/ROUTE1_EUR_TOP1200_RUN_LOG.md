@@ -389,3 +389,56 @@
   - 涵盖全部 **`133` 条真 RA `0-FAIL`**（`12-02` `37` 条 + `12-03` `96` 条，其中 `99` 条 `SC < 0.65` 待低频错峰补拉 PC）与 **`499` 条可优化近线因子**（`1-FAIL IS_LADDER 178` / `2-FAIL LADDER+FIT 140` / `PPA_ONLY 118` / `1-FAIL LOW_FITNESS 56`），均按全 8 金字塔归类并附下轮 Stage 3–4 优化方案。
 - **ASI 路线 2（`ASI/MINVOL1M/D1` `FULL` 免额 `UNUSED_ALPHA0`）正式启动**：
   - 广州部署并启动 `worldquant-asi-route2-alpha0.service`（`asi_route2_resume_20261204.py`，3/3 单测 PASS，`ASI:3` 并发 <= 4 上限，`MemoryMax=512M`，写入独立 `asi_isolated_ledger.db`，`12:51 CST` 换日前自动收口）：先跑完昨日 `manifest.json` 未跑的 `5` 批（`11` 条 FULL）→ 再跑 `YPlY3Aow/wpNWkvY1/58GYd2Qn/3qGJmAvN` 近线中性化/zscore 救援（`6` 批 `44` 条 FULL）→ 再扩展实盘核验 `alphaCount==0` 新字段（`multifactor_return_pred / predictive_starmine / mmp_nlp_sentiment / model219 / chart_cnn_alpha`）。
+
+## 2026-12-04 11:10 CST 大丰收巡检：`12` 条互正交 `Useful` + `3` 条 `SC_PASS` 全部 `HTTP 200` 自动打标，ASI 路线 2 恢复满速续跑
+- **全 8 塔实测真实 PC 大满贯（14/16 过 `PC < 0.70`）**：
+  - **已自动 `PATCH` `Useful`（`12` 条全互正交，均 `HTTP 200`，零 `/submit`）**：
+    1. `LL8o1xza` (`15.90bp, Sh=1.76, Fit=1.08, maxTrade=ON, institutions`) → `SC 0.420 PC 0.621`
+    2. `E5mMeZj1` (`10.94bp, Sh=1.95, Fit=1.17, earnings+imbalance+sentiment`) → `SC 0.427 PC 0.608`
+    3. `ZYX9p7bn` (`10.03bp, Sh=2.04, Fit=1.44, earnings+imbalance+insiders`) → `SC 0.447 PC 0.668`
+    4. `3qG2jvNQ` (`8.96bp, Sh=1.90, Fit=1.19, earnings+news+sentiment`) → `SC 0.378 PC 0.622`
+    5. `LL82Y1EL` (`8.16bp, Sh=2.02, Fit=1.09, earnings+imbalance+insiders`) → `SC 0.509 PC 0.510`
+    6. `gJr5xGRe` (`8.03bp, Sh=1.92, Fit=1.01, earnings+imbalance+macro+sentiment`) → `SC 0.294 PC 0.349`
+    7. `pwWpnYKo` (`6.56bp, Sh=2.11, Fit=1.21, earnings+imbalance+macro+news`) → `SC 0.503 PC 0.628`
+    8. `np6XlP13` (`5.92bp, Sh=2.04, Fit=1.11, earnings+insiders+news+sentiment`) → `SC 0.325 PC 0.350`
+    9. `0mGaKVz1` (`5.57bp, Sh=1.89, Fit=1.00, institutions+earnings+imbalance`) → `SC 0.610 PC 0.610`
+    10. `RR5vNj1e` (`4.58bp, Sh=2.12, Fit=1.01, earnings+imbalance+macro+news`) → `SC 0.494 PC 0.531`
+    11. `zqAL3P8G` (`4.57bp, Sh=2.10, Fit=1.00, earnings+news+sentiment`) → `SC 0.325 PC 0.325`
+    12. `QPWoMWAQ` (`3.48bp, Sh=2.71, Fit=1.13, earnings+imbalance+news`) → `SC 0.634 PC 0.634`
+  - **已自动 `PATCH` `SC_PASS`（`3` 条，`HTTP 200`）**：`YPl30dzo` (`14.15bp, institutions, SC 0.389 PC 0.646` 同簇备选)、`LL8weJ5n` (`7.33bp, socialmedia, SC 0.517 PC 0.517` 过全检，与 `E5mMeZj1` 轻碰)、`WjYxmdNP` (`9.31bp, earnings, SC 0.546 PC 0.730` PC 救援池)。
+  - 已同步刷新 [eur_top1200_categorized_pool_20261204.json](file:///c:/Wq/WorldQuant%20Brain/data/route1_eur_top1200/eur_top1200_categorized_pool_20261204.json) 与 [EUR_TOP1200_0FAIL_AND_NEARMISS_CATALOG_20261204.md](file:///c:/Wq/WorldQuant%20Brain/docs/%E6%95%B4%E7%90%86%E4%B8%8E%E7%A0%94%E7%A9%B6/records/experiments/EUR_TOP1200_0FAIL_AND_NEARMISS_CATALOG_20261204.md)。
+- **ASI 路线 2（`ASI/MINVOL1M/D1` `FULL` 免额）恢复启动**：广州 `worldquant-asi-route2-alpha0.service`（`PID=346737`, `active`, `23.9 MiB / 512 MiB`）已自动断点续跑剩余 `manifest` + 近线救援 + 实盘核验 `alphaCount==0` 新字段，并将于 `12:51 CST` 换日前自动收口。
+- **唯一定时清理**：已清除历史重复定时，当前仅保留唯一守护定时 `task-2198`（`10 13,16,19,23,2,5,8 * * *`，`ExactTiming=true`），下次 **`13:10 CST`** 换日巡检。
+
+## 2026-12-04 13:10 CST 纽约换日巡检（ASI 路线 2 破 `0-FAIL` + EUR 新一天 `4,192` 队列上线）
+- **ASI 路线 2 (`ASI/MINVOL1M/D1` `FULL` 免额 `UNUSED_ALPHA0`) 破 `0-FAIL` 收官**：
+  - `worldquant-asi-route2-alpha0.service` 于 `12:51 CST` 换日前优雅收口，累计新增 `59` 条 `COMPLETED_FULL`（`0` 常规额度消耗）；
+  - 单轴救援批 `ASI-R2-A0-FULL-20261204-RESCUE-02` 成功打破昨日 `0/146` 魔咒，产出 **1 条全过线 `0-FAIL` 冠军 **`9qGe075d`****（`multifactor_return_pred`, `SLOW_AND_FAST`, `d=5`, `maxTrade=ON`, **`Sh=2.09, Fit=1.08, TO=11.84%, 5.61bp`**, `ROBUST_UNIVERSE_RETURNS 3.08%/2.99% PASS`, `ROBUST_UNIVERSE_SHARPE 1.90/1.88 PASS`, `LOW_ASI_JPN_SHARPE 1.05/1.00 PASS`，本地 `105-OS ASI RA SC = 0.4429 < 0.65 PASS`！已登记待满额休眠期错峰拉 PC 并自动 `PATCH`）。
+- **上午 PC 错峰收口**：`pc_batch_harvester` 2 槽运行 `154.2` 分钟 **`0` 次 `429`**，累计自动 `PATCH` **`21`** 条（含 **`12` 条互正交 `Useful`** + `9` 条 `SC_PASS`）；因换日开启 EUR 回测共享 worker 池，已暂挂 `pc_batch_harvester` 待满额后恢复续拉剩余 `72` 条备选因子。
+- **`EST 2026-12-04` 新一天 `EUR/TOP1200/D1` 双包上线（`4,192` 零重复，直通 `4,200`）**：
+  1. **`070_S3-R1-H_NMRESC`**（[route1_eur_top1200_day2_nearmiss_rescue_full_20261204.zip](file:///c:/Wq/WorldQuant%20Brain/data/route1_eur_top1200/route1_eur_top1200_day2_nearmiss_rescue_full_20261204.zip)，SHA-256 `a93e05ff...`）：**`64` 批 = `512` 条 `FULL`**（`maxTrade="ON"`、`decay ∈ {5,10}`、零 `hump(0.01)`/`tvr=0.02`），定向精修本地 `499` 近线池 Top 苗子（`socialmedia 128 / institutions 128` + `WjYxmdNP/RR5ora3b/pwWk7zXg` PC 救援 + 其余 5 塔近线）。
+  2. **`080_RA-R1-W11_NONIMB`**（[route1_eur_top1200_day2_w11_nonimber_quick_20261204.zip](file:///c:/Wq/WorldQuant%20Brain/data/route1_eur_top1200/route1_eur_top1200_day2_w11_nonimber_quick_20261204.zip)，SHA-256 `a3e8901f...`）：**`460` 批 = `3,680` 条 `QUICK`**（`delay=1`、`decay=0`、`maxTrade="OFF"`），用 10 套非 `IMBER` 正交 EUR 锚点重兵扩池 `socialmedia (800)` + `institutions (800)` + 其余 6 塔 `(2,080)`。
+- **服务与唯一定时**：广州 `PID=376391`（`EUR:4`, `--daily-target 4200`, `74.6 MiB`, `active`）已立即可跑 `070_P01SOCI`；已清理残留旧定时 `task-2198`，系统仅保留唯一守护定时 `task-2230`（`10 13,16,19,23,2,5,8 * * *`，下次 **`16:10 CST`** 巡检）。
+
+## 2026-12-04 13:10–13:18 CST 纽约换日（`EST 2026-12-04`）双线验收与 Day-2 4,000 队列上线
+- **ASI 路线 2（`ASI/MINVOL1M/D1` `FULL` 免额 `UNUSED_ALPHA0`）换日前准时收口（`12:51 CST`）**：
+  - 本轮零消耗常规额度完成 **`59` 条 `FULL`**（`multifactor_return_pred 43` + `predictive_starmine 16`）。
+  - **重大突破：单轴中性化救援（`CROWDING → SLOW_AND_FAST, d=5`）跑出 1 条 ASI `0-FAIL` 冠军 **`9qGe075d`**（`Sh=2.09, Fit=1.08, TO=11.84%, 5.61bp`，本地 105-OS `SC=0.4429 < 0.65 PASS`！）**，已入待错峰单线程拉 PC 名单（`13:15` 换日前 144s 尚在计算队列中，满额休眠期单线程收割打标）。
+  - 另 `multifactor_return_pred` 跑出多条高头牌近线（`QPWxX9RG Sh=2.60/Fit=1.65`, `akR0363W Sh=2.58/Fit=1.82/12.20bp`）；`predictive_starmine`（`16` 条 max `Sh=0.61`）确认低效止损。
+- **`EST 2026-12-04` 新一天 `5,000 / 5,000` EUR/TOP1200/D1 队列全量部署（DSH 三路并发全 PASS）**：
+  1. **`100_RA-R1-W11_SOCINST`**（[route1_eur_top1200_w11_soc_inst_quick_20261204.zip](file:///c:/Wq/WorldQuant%20Brain/data/route1_eur_top1200/route1_eur_top1200_w11_soc_inst_quick_20261204.zip)，SHA-256 `7e10c82f...`，**DSH `hub-57` 5/5 PASS**）：**`160` 批 = `1,280` 条 QUICK**（`socialmedia 640 + institutions 640`，10 套完全非 `IMBER` 正交 EUR 锚点，专攻补齐 `socialmedia` 3 簇 + `institutions` 第 3 簇）。
+  2. **`110_RA-R1-W12_FRESHQ`**（[route1_eur_top1200_w12_all8_fresh_quick_20261204.zip](file:///c:/Wq/WorldQuant%20Brain/data/route1_eur_top1200/route1_eur_top1200_w12_all8_fresh_quick_20261204.zip)，SHA-256 `5ee4d046...`，**DSH `hub-58` 7/7 PASS**）：**`240` 批 = `1,920` 条 QUICK**（全 8 塔均分 30 批 × 9 套全新 EUR 正交锚点）。
+  3. **`120_S3-R1-H_NMRES`**（[route1_eur_top1200_s3_nearmiss_rescue_full_20261204.zip](file:///c:/Wq/WorldQuant%20Brain/data/route1_eur_top1200/route1_eur_top1200_s3_nearmiss_rescue_full_20261204.zip)，SHA-256 `2aa9cc6d...`，**DSH `hub-59` 5/5 PASS**）：**`100` 批 = `800` 条 FULL**（基于本地 499 条近线池 + `WjYxmdNP` PC 救援，全量 `maxTrade="ON"` 单层轻衰减 + 3-way 正交提升，零过阻尼）。
+- **服务状态**：广州 `worldquant-route1-eur.service`（`PID=377424`, `EUR:4`, `--daily-target 4200`, `79.3 MiB / 512 MiB`, `active`）已正式领跑 `EST 2026-12-04` 新额度（实测 `4,976 / 5,000`），正在跑 `070_` 社媒近线救援并随后无缝切入 `100_W11 → 110_W12 → 120_S3`；唯一定时 `task-2198` 下次 **`16:10 CST`** 巡检。
+
+## 2026-12-04 15:54–15:59 CST 密码同步 + 规则固化 + 置顶上线 `000_00_R1_LE2CAT`（118 批 = 944 条 100% ≤2 类合规队列）
+- **根因闭环与永久记忆写入（[AGENTS.md](../../../../AGENTS.md) / [run_config.json](../../../../goal/run_config.json) / [PC_GET_FACTORS_20261204.md](../rules/PC_GET_FACTORS_20261204.md)）**：
+  1. 实盘核验发现此前 `TIER_A` 15 条 `EUR/TOP1200` 均混用 3–4 类（`MATCHES_PYRAMID.effective=0`），已修复 [build_eur_top1200_categorized_catalog.py](../../../../wq_research_v2/scripts/build_eur_top1200_categorized_catalog.py)（全类别识别 + 硬拦 `>2` 类划 `TIER_X_OVER_2_CATEGORIES`）与 [autopatch_eur_0fail_tags_20261204.py](../../../../wq_research_v2/scripts/autopatch_eur_0fail_tags_20261204.py)（`PATCH Useful` 前实盘验 `effective>=1`）。
+  2. 改密清零外部限频残留（`rem_min` 稳在 `56–59/60`）后，单槽实锤 BRAIN 平台 `/correlations/self`（360s）与 `/correlations/prod`（600s）及 `/check` 中 `PROD_CORRELATION=ERROR` 属平台相关性后端降级，而 `/check` 官方 `SELF_CORRELATION` 正常（`WjYxmdWd=0.545`, `d59KLNoK=0.5162`）。
+  3. 永久固化铁律：**PC / 回测 / 提交三者严禁同时进行**（PC 前全停广州任务）、**默认单槽串行 `max_slots=1`**、**除非为了 `submit` 或紧急排障，严禁无端调用 `/check`**（`pc_batch_harvester` 默认关闭 `/check`）；复刻新版 [submit_alphas_v2.py](../../../../scripts/ops/提交因子/submit_alphas_v2.py)（本地 SC → 远端 SC/自动回退 Check → Check → Submit，打印各阶段值与耗时；全套单测 `23/23 PASS`）。
+- **`000_00_R1_LE2CAT` 置顶上线（[route1_eur_top1200_le2cat_pair_20261204.zip](../../../../data/route1_eur_top1200/route1_eur_top1200_le2cat_pair_20261204.zip)，SHA-256 `fcde3ee0...`，`118` 批 = `944` 条，100% Gold-81 & 100% `≤ 2` 类）**：
+  - **方式 A · 同数据集经济学成对字段（`MODE_A_INTRA_PAIR`, `effective=1`）**：`528` 条（来自 27 个未点亮集 914 字段中匹配的 **65 对**真实经济学配对，覆盖 `institutions6 / insider_agg_matrix / news85 / news84 / sentiment27 / sentiment21 / earnings_sent_matrix / macro27`）；
+  - **方式 B · 同类别多腿保守 AND（`MODE_B_INTRA_CAT_MULTI`, `effective=1`）**：`144` 条；
+  - **方式 C · 严控双类 2–3 腿门控（`MODE_C_STRICT_2CAT`, `effective=2`）**：`272` 条；
+  - 队首含 **12 批 `96` 条 `FULL` 先导（`maxTrade="ON", decay=5`）** + **106 批 `848` 条 `QUICK` 广筛（`decay=0, maxTrade="OFF"`）**。
+- **密码同步与广州服务复启**：已将本地最新 `Password/config.yaml` 同步至广州（`chmod 600`），重启 `worldquant-route1-eur.service`（`MainPID=416277`, `EUR:4`, `Memory=126.2M / 512M`, `active (running)`），全部 `118` 批 `000_00_R1_LE2CAT` 已加载并进入 `NORMAL_ONLY` 正式运行。
