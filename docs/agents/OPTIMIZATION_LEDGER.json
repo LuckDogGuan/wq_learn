@@ -896,6 +896,14 @@
       "verdict": "[无效/限流折损定位] 1) EUR/TOP1200 中盘流动性较 USA 偏薄，无门槛开启 maxTrade='ON' 会直接触发平台 investabilityConstrained 成交额截断（实测 LL8zo9o1/O06zdPl1 在 investabilityConstrained 下 Sharpe 从 2.28-2.31 腰斩至 1.04-1.16），导致 SPRINT-17..65 连续 49 批 0 条达 Sh>=1.58（最高仅 earnings j2VxR8r9 Sh=1.16/12.28bp）；2) O06zdPl1/0mGgZ3JK 在 COUNTRY 下 PC=0.7095/0.7113 略超 0.70（>=0.70 仅 2-4 个），而同式切 REVERSION_AND_MOMENTUM（LL8zo9o1）立刻将 PC 砸至 0.4637。",
       "metric_delta": "SPRINT-17..65 (maxTrade='ON'): 0/392 >= 1.58 (max Sh=1.16, Mgn=12.28bp)；同期 SPRINT-15..16 (maxTrade='OFF' Unlit Trio): 3/16 达成 0-FAIL（LL8zo9o1 Useful SC 0.271 PC 0.464, O06zdPl1/0mGgZ3JK SC_PASS）。",
       "reusable_rule": "EUR/TOP1200 Stage 3-4 开启 maxTrade='ON' 时仅保留与 ts_target_tvr_decay(target_tvr=0.02..0.05) 配对的精准对照批（如 A_TRIO_UP-13），高胜率精修主线必须以无截断 Trio 母版配 Gold-81 9 法降换手（decay∈{5,10,20} + ts_target_tvr_decay + ts_decay_linear + hump + 流动性分层衰减）冲 Margin 与 Fitness。"
+    },
+    {
+      "case_id": "INEFF-55",
+      "region_dataset": "[V][C] EUR/TOP1200/D1 · 060_S3-R1-F_8PYR3X (maxTrade='ON' 下叠加 hump(0.01) 与 tvr=0.02 过阻尼诊断)",
+      "controlled_change": "在 060_S3-R1-F_8PYR3X 前 248 条 COMPLETED_FULL（mix_imbalance5 112 + mix_institutions 136，全量 maxTrade='ON'）中，同母版对照 d5/d10/d20、ts_target_tvr_decay(0.08/0.04/0.02)、hump(0.01)+d10、ts_decay_linear(10,dense=true)+d5 八路降换手。",
+      "verdict": "[无效/过阻尼定位] maxTrade='ON' 在 EUR/TOP1200 已将换手压至 6–8%，叠加 hump(0.01)+d10 使 avg_sh 从 1.08 暴跌至 0.37（avg_fit=0.13, min_fails=3），叠加 tvr02+d5 跌至 0.87（TO=3.6%），导致 248 条 0 新真 RA 0-FAIL（最高 LL8onXQM Sh=1.63, Fit=0.90, TO=6.5%, 11.73bp）；已即时搁置剩余 92 批 060_，替换为无过阻尼的 059_HYFIN（768 FULL，maxTrade='ON' + 单层 d=5 跨 5 中性化 + 轻度 tvr=0.08..0.10 + 3-way 正交增强）。",
+      "metric_delta": "060_ 248 FULL 分模板均夏普：d5_t05 1.08 (max 1.63, TO 8.2%) / d10_t05 1.08 (TO 7.2%) / tvr08_d5 1.06 (TO 6.2%) / tvr04_d5 1.05 (TO 4.6%) / tvr02_d5 0.87 (TO 3.6%) / hump01_d10 0.37 (TO 3.1%, min_fails=3)。",
+      "reusable_rule": "Stage 3-4 开启 maxTrade='ON' 时严禁对已处于 TO<8% 的信号再叠加 hump(0.01) 或 target_tvr=0.02+decay>=10 的多层强降换手；优先单层轻衰减（d=5）配多中性化、轻度 target_tvr=0.08..0.10 及 3-way 正交底座抬升 10Y FULL Sharpe/Fitness。"
     }
   ]
 }
