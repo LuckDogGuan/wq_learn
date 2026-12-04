@@ -1,5 +1,11 @@
 # 路线①（`baseline_v1` · `EUR/TOP1200/D1`）未点亮类别点亮与 5:5 多模板轮动运行日志
 
+## 2026-12-04 14:04–14:06 · LL8o1xza 提交前相关性复核（北京时间）
+
+- **本地 SC = `0.4201716653`（四舍五入 `0.4202`）**。用 105 条 OS 的本地缓存只读快照复算。同区 EUR 比较池为 25 条，最大相关的对手为 `YP52x6JJ`，重叠 1,020 个交易日，达到研究门槛 `SC < 0.65`。与本地归档 `data/route1_eur_top1200/stage4_master_pending_pc_20261204_0815.json` 一致。
+- **BRAIN 官方 SC 本次未出数**。14:04 的 `GET /alphas/LL8o1xza/check` 返回 `SELF_CORRELATION=ERROR` 和门槛 `0.70`，未提供 `value`。14:05:31–14:06:21 对 `/correlations/self` 的 5 次低频查询均为 HTTP 200 空体，带 `Retry-After: 1.0`。别名中的 `SC 0.420` 来自本地筛选。
+- **BRAIN 官方 PC 本次未出数**。14:04 的 `/check` 返回 `PROD_CORRELATION=PENDING`，`/correlations/prod` 返回 HTTP 200 空体。晨间归档曾从 `/correlations/prod` 观测到 `0.621`，保留为历史测量。14:04 因子详情为 `IS / UNSUBMITTED`，提交额度检查为 `PASS`。
+
 ## 2026-12-02 22:44–22:54 · 抵达 `4,228 / 4,200` 上线三段式日额策略：`4,200→5,000` 全力 72 批（576 FULL）Stage 3–4 RA 冲刺 + 满 5,000 自动切免费 `Alphas=0` Stage 1–2
 
 - **三段式日额升级（代码 + 单测 + systemd 全链路部署）**：
