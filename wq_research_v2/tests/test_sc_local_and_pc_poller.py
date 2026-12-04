@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.pc_poller import PCPoller, classify_readonly_check_payload, parse_pc_histogram_records
@@ -61,6 +62,82 @@ def test_local_sc_never_returns_false_zero_and_excludes_self(tmp_path: Path) -> 
     kept, pruned = eng.select_orthogonal_subset(["A", "A_DUP", "B"], mat, max_pairwise_corr=0.68)
     assert kept == ["A", "B"]
     assert len(pruned) == 1 and pruned[0]["alpha_id"] == "A_DUP"
+    eng.close()
+
+
+def test_local_sc_uses_each_pool_and_refreshes_changed_pnl(tmp_path: Path) -> None:
+    path = tmp_path / "sc_cache.db"
+    eng = LocalSCEngine(path)
+    writer = LocalSCEngine(path)
+    dates, pnls = _make_pnl(3)
+    target = pd.Series(pnls, index=dates)
+    for alpha_id, is_ppa in (("Z_FIRST", False), ("A_PPA", True)):
+        writer.upsert_os_alpha(alpha_id=alpha_id, region="EUR", universe="TOP1200", delay=1,
+                               is_ppa=is_ppa, sharpe=1.8, date_submitted=None, dates=dates, pnls=pnls)
+
+    all_os = eng.evaluate_sc("CAND", "EUR", target, raw_precision=True)
+    regular = eng.evaluate_sc("CAND", "EUR", target, pool_mode="REGULAR_NO_PPA", raw_precision=True)
+    ppa = eng.evaluate_sc("CAND", "EUR", target, pool_mode="PPAC_ONLY", raw_precision=True)
+    assert (all_os.max_peer_id, all_os.peer_count) == ("Z_FIRST", 2)
+    assert (regular.max_peer_id, regular.peer_count) == ("Z_FIRST", 1)
+    assert (ppa.max_peer_id, ppa.peer_count) == ("A_PPA", 1)
+    assert all_os.max_corr == regular.max_corr == ppa.max_corr
+
+    writer.save_pnl("A_PPA", dates, [-value for value in pnls], kind="OS")
+    updated = eng.evaluate_sc("CAND", "EUR", target, pool_mode="PPAC_ONLY", raw_precision=True)
+    assert updated.max_corr == pytest.approx(-1.0) and updated.sc_state == "SC_READY_PASS"
+
+    writer._conn.execute("DELETE FROM pnl_series WHERE alpha_id='A_PPA'")
+    writer._conn.commit()
+    missing = eng.evaluate_sc("CAND", "EUR", target, pool_mode="PPAC_ONLY")
+    assert (missing.sc_state, missing.max_corr, missing.peer_count) == ("PENDING_NO_OVERLAP", None, 1)
+    writer.close()
+    eng.close()
+
+
+@pytest.mark.parametrize(("threshold", "pool_mode"), [(0.70, "REGULAR_ALL"), (0.50, "PPAC_ONLY")])
+def test_local_sc_preserves_exact_correlation_and_overlap(tmp_path: Path, threshold: float, pool_mode: str) -> None:
+    eng = LocalSCEngine(tmp_path / "sc_cache.db")
+    dates, _ = _make_pnl(3, 65)
+    x = np.tile([1.0, -1.0, 1.0, -1.0], 16)
+    z = np.tile([1.0, 1.0, -1.0, -1.0], 16)
+    target = pd.Series(np.r_[0.0, np.cumsum(x)], index=dates)
+
+    for alpha_id, rho in (("A_BELOW", threshold - 1e-12), ("Z_ABOVE", threshold + 1e-12)):
+        peer = rho * x + np.sqrt(1 - rho * rho) * z
+        peer_pnl = np.r_[0.0, np.cumsum(peer)]
+        eng.upsert_os_alpha(alpha_id=alpha_id, region="EUR", universe="TOP1200", delay=1,
+                            is_ppa=pool_mode == "PPAC_ONLY", sharpe=1.8, date_submitted=None,
+                            dates=dates, pnls=peer_pnl.tolist())
+
+    r = eng.evaluate_sc("CAND", "EUR", target, pool_mode=pool_mode, raw_precision=True)
+    expected = target.diff().dropna().corr(eng.get_cached_pnl("Z_ABOVE").diff().dropna())
+    assert r.max_corr == expected and r.max_peer_id == "Z_ABOVE" and r.sc_state == "SC_READY_HIGH"
+
+    short = eng.evaluate_sc("CAND", "EUR", target.iloc[:60], pool_mode=pool_mode)
+    overlap = eng.evaluate_sc("CAND", "EUR", target.iloc[:61], pool_mode=pool_mode)
+    flat = eng.evaluate_sc("CAND", "EUR", pd.Series(range(len(dates)), index=dates), pool_mode=pool_mode)
+    assert short.sc_state == flat.sc_state == "PENDING_NO_OVERLAP"
+    assert overlap.overlap_days == 60 and overlap.max_corr is not None
+    eng.close()
+
+
+def test_local_sc_preserves_existing_unordered_and_duplicate_date_behavior(tmp_path: Path) -> None:
+    eng = LocalSCEngine(tmp_path / "sc_cache.db")
+    dates, pnls = _make_pnl(5, 65)
+    eng.upsert_os_alpha(alpha_id="OS", region="EUR", universe="TOP1200", delay=1, is_ppa=False,
+                        sharpe=1.8, date_submitted=None, dates=dates[:60][::-1], pnls=pnls[:60][::-1])
+    target = pd.Series(pnls, index=dates)
+    assert eng.evaluate_sc("CAND", "EUR", target).sc_state == "PENDING_NO_OVERLAP"
+
+    eng.save_pnl("OS", dates[:61][::-1], pnls[:61][::-1], kind="OS")
+    result = eng.evaluate_sc("CAND", "EUR", target)
+    assert result.overlap_days == 60 and result.max_corr == pytest.approx(1.0)
+
+    duplicate = [*dates[:8], dates[7], *dates[8:-1]]
+    eng.save_pnl("OS", duplicate, pnls, kind="OS")
+    with pytest.raises(ValueError, match="duplicate"):
+        eng.evaluate_sc("CAND", "EUR", target)
     eng.close()
 
 
