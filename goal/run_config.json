@@ -68,6 +68,8 @@
     "exact_timing": true,
     "ny_rollover_cst": "13:00 (EST winter) / 12:00 (EDT summer)",
     "quiet_idle_window_cst": "08:30-13:00 (used for off-peak slow-paced PC harvest & free ASI UNUSED_ALPHA0 until 2026-12-06)",
+    "pc_exclusive_window_rule": "计算 PC、回测模拟、因子提交三者严禁同时进行：专心获取 PC 时必须停止本地及远程广州服务器的全部回测/筛选/其他任务（确认 0 个 WorldQuant 任务在跑）；无特殊要求时默认单槽串行逐条获取 PC（max_slots=1）；除非是为了正式 submit 或紧急排障，禁止无端调用 /check（pc_batch_harvester 默认关闭 /check），完整本地SC->远端SC->Check->Submit 流程统一走新版 scripts/ops/提交因子/submit_alphas_v2.py。",
+    "no_unnecessary_check_rule": "除非是为了 submit，没有必要/紧急条件下严禁无端调用 GET /alphas/{id}/check（防止触发并发限流与污染平台相关性计算池）。",
     "dynamic_reschedule_rule": "严禁死守 24h 无差别 0 */3 * * *！定时必须对齐纽约换日（13:00 CST）与在跑批次预计完工时间（ExactTiming=true）。当任务阶段、批次 ETA、剩余额度或用户排班指令变化时，必须主动 kill 旧定时并重建唯一新定时（始终仅保留 1 个定时任务且同步最新 Prompt），满额休眠期不空转唤醒。",
     "review_models": {
       "codex": {

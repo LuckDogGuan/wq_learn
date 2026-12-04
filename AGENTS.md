@@ -34,6 +34,7 @@
    - 全量离线 API（123 接口）与算子（167 个）真源：[WQAPI_HUALABTECH_REFERENCE.md](docs/official_guides/WQAPI_HUALABTECH_REFERENCE.md)；
    - `AQP202611` 实证 `submissions=false`，加标签即参赛。`GET /users/self/activities/simulations` 查询每日实际回测数。SPC 接口见 [SPC_SUBMISSIONS_API_REFERENCE.md](docs/official_guides/SPC_SUBMISSIONS_API_REFERENCE.md)；
    - **`cnhkmcp:check_correlation` 空体假通过陷阱**：遇 `HTTP 200` 空体误返 `all_passed: true`，严禁轻信，统一用 `wq_research_v2/pc_poller.py`（标 `PENDING_PC_COMPUTING`）；
+   - **PC / 回测 / 提交三者互斥、广州全停与「非提交不无端 `/check`」铁律**：计算 PC（`/correlations/prod`）、回测模拟（`/simulations`）与因子提交（`/check` + `/submit`）共享平台 worker 池，**严禁同时进行**！启动专心 PC 获取前必须核查并暂停本地及远程广州服务器上的全部回测/筛选/其他任务（确认 0 个 WorldQuant 进程与定时器在跑）；无特殊要求时**默认单槽串行逐条获取 PC（`max_slots=1`）**；**除非是为了正式 `submit` 或遇紧急排障，严禁无端调用 `GET /alphas/{id}/check`**（`pc_batch_harvester` 默认关闭 `/check`：`check_fallback_interval_sec=0, verify_check_on_pass=false`），完整「本地 SC → 远端 SC → Check → Submit」流水线统一放在新版 `scripts/ops/提交因子/submit_alphas_v2.py` 中执行；
    - 本地 SC 统一用全量同步的 `data/sc_cache_v2/os_pnl_cache.db` 并做 `N×N` 池内两两正交剪枝（`<0.68`）。
 5. **实证失败教训（[guangzhou_history_postmortem.md](docs/整理与研究/records/experiments/guangzhou_history_postmortem.md) & [t0_calibration_report.md](docs/整理与研究/records/rules/t0_calibration_report.md)）**：
    - 严禁无上限爬山、`ts_decay_linear(..., >252)` 与 `ts_target_tvr_decay(..., lambda_max > 1)`；
