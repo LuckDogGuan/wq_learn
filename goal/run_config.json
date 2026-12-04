@@ -53,7 +53,7 @@
     "delay": 1,
     "policy_reference": "docs/整理与研究/workflow/D1_RA_ROUTE6_YIELD_V1.md"
   },
-  "updated_at": "2026-12-03T21:16:00+08:00",
+  "updated_at": "2026-12-04T09:43:00+08:00",
   "tracks_and_logs_guide": "docs/TRACKS_AND_LOGS_GUIDE.md",
   "concurrency_limits": {
     "glb_max_threads": 3,
@@ -64,10 +64,10 @@
   "schedule_and_redundancy": {
     "sa_review_interval_minutes": 35,
     "check_interval_hours": "2-3 (active window only)",
-    "cron_expression": "10 23,2,5,8,13,16,19 * * *",
+    "cron_expression": "10 11,13,16,19,23,2,5,8 * * *",
     "exact_timing": true,
     "ny_rollover_cst": "13:00 (EST winter) / 12:00 (EDT summer)",
-    "quiet_idle_window_cst": "08:30-13:00 (when 5000 quota exhausted and no runnable Phase-2 Alpha0 queue)",
+    "quiet_idle_window_cst": "08:30-13:00 (used for off-peak slow-paced PC harvest & free ASI UNUSED_ALPHA0 until 2026-12-06)",
     "dynamic_reschedule_rule": "严禁死守 24h 无差别 0 */3 * * *！定时必须对齐纽约换日（13:00 CST）与在跑批次预计完工时间（ExactTiming=true）。当任务阶段、批次 ETA、剩余额度或用户排班指令变化时，必须主动 kill 旧定时并重建唯一新定时（始终仅保留 1 个定时任务且同步最新 Prompt），满额休眠期不空转唤醒。",
     "review_models": {
       "codex": {
