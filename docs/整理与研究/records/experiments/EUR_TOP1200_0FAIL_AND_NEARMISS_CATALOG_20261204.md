@@ -1,15 +1,15 @@
 # EUR/TOP1200/D1 全量 0-FAIL 因子（含 SC/PC 与打标）及可优化近线因子分类总表（2026-12-04）
 
 - **机器可读总表（供下次 Stage 3–4 批量回测直接读取）**：`data/route1_eur_top1200/eur_top1200_categorized_pool_20261204.json`
-- **真 RA `0-FAIL` 总计**：`133` 条 ｜ 分层统计：`{'TIER_C2_CHECK_REVEALED_FAIL': 1, 'TIER_A_USEFUL_READY': 9, 'TIER_C_0FAIL_SC_PASS_PENDING_PC': 92, 'TIER_C3_0FAIL_SC_GE65': 30, 'TIER_B1_SC_PASS_PC_RESCUE': 1}`
+- **真 RA `0-FAIL` 总计**：`133` 条 ｜ 分层统计：`{'TIER_C2_CHECK_REVEALED_FAIL': 1, 'TIER_A_USEFUL_READY': 10, 'TIER_C_0FAIL_SC_PASS_PENDING_PC': 91, 'TIER_C3_0FAIL_SC_GE65': 30, 'TIER_B1_SC_PASS_PC_RESCUE': 1}`
 - **可优化近线因子总计**：`499` 条（均保留不弃，按金字塔与失败项归类，待下轮 Stage 3–4 精修）｜ 分层统计：`{'TIER_G_PPA_PASSING_RA_NEAR': 118, 'TIER_E_1FAIL_LOW_FITNESS': 56, 'TIER_D_1FAIL_IS_LADDER': 178, 'TIER_H_SUB_UNIVERSE': 1, 'TIER_F_2FAIL_LADDER_AND_FIT': 140, 'TIER_I_OTHER_NEAR': 6}`
-- **自动 PATCH 统计**：`Useful = 8` 条，`SC_PASS = 2` 条（严守红线，未调用 `/submit`）。
+- **自动 PATCH 统计**：`Useful = 9` 条，`SC_PASS = 2` 条（严守红线，未调用 `/submit`）。
 
 ## 1. 全 8 金字塔分类汇总
 
 | 金字塔分类 | `0-FAIL` 总数 | `Useful` (`PC<0.70`) | `PC 救援 [0.70,0.78]` | `待补 PC` | 可优化近线因子数 | 代表高 Margin 冠军 |
 |---|---:|---:|---:|---:|---:|---|
-| **institutions** | 3 | 2 | 0 | 1 | 70 | `LL8o1xza` 15.90bp (Sh=1.76, SC=0.4202, PC=0.621) |
+| **institutions** | 3 | 3 | 0 | 0 | 70 | `LL8o1xza` 15.90bp (Sh=1.76, SC=0.4202, PC=0.621) |
 | **socialmedia** | 7 | 0 | 0 | 5 | 62 | `LL8weJ5n` 7.33bp (Sh=2.09, SC=0.5166, PC=None) |
 | **macro** | 12 | 2 | 0 | 10 | 40 | `E5mMkzgr` 10.39bp (Sh=1.96, SC=0.3261, PC=None) |
 | **insiders** | 31 | 3 | 0 | 27 | 44 | `ZYX9p7bn` 10.03bp (Sh=2.04, SC=0.4474, PC=0.6683) |
@@ -33,6 +33,7 @@
 | `gJr5xGRe` | macro | 8.03bp | 1.92 / 1.01 | 8.6% | 0.294 | 0.3494 | `Useful` / `SC 0.294 PC 0.349` | TIER_A_USEFUL_READY |
 | `pwWpnYKo` | macro | 6.56bp | 2.11 / 1.21 | 13.5% | 0.503 | 0.6278 | `Useful` / `SC 0.503 PC 0.628` | TIER_A_USEFUL_READY |
 | `np6XlP13` | insiders | 5.92bp | 2.04 / 1.11 | 12.9% | 0.325 | 0.3503 | `Useful` / `SC 0.325 PC 0.350` | TIER_A_USEFUL_READY |
+| `0mGaKVz1` | institutions | 5.57bp | 1.89 / 1.00 | 16.4% | 0.610 | 0.6099 | `Useful` / `SC 0.610 PC 0.610` | TIER_A_USEFUL_READY |
 
 ## 3. 各类别 Top 可优化近线因子（下轮 Stage 3–4 优先精修池，全量 499 条见 JSON）
 
