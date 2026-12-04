@@ -1,11 +1,13 @@
 {
-  "max_slots": 2,
+  "max_slots": 1,
   "per_alpha_timeout_sec": 900,
+  "retry_timeout_sec": 1800,
   "poll_interval_sec": 15.0,
   "slot_stagger_sec": 2.0,
   "between_poll_sleep_sec": 1.5,
-  "check_fallback_interval_sec": 60.0,
-  "throttle_429_sleep_sec": 25.0,
+  "check_fallback_interval_sec": 0.0,
+  "verify_check_on_pass": false,
+  "throttle_429_sleep_sec": 30.0,
   "network_error_sleep_sec": 8.0,
   "progress_log_interval_sec": 120.0,
   "max_count": 110,
@@ -15,5 +17,6 @@
   "data_dir": "data/route1_eur_top1200",
   "cache_filename": "pc_results_all_133_0fail_20261204.json",
   "status_filename": "pc_harvester_status.json",
-  "log_filename": "pc_harvester_debug.log"
+  "log_filename": "pc_harvester_debug.log",
+  "timeouts_filename": "pc_harvester_timeouts.json"
 }

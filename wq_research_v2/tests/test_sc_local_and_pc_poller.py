@@ -234,3 +234,21 @@ def test_pc_histogram_rejects_missing_empty_and_cross_threshold_buckets() -> Non
     # 5. Aligned crowded bucket [0.70, 0.75, 30] at max=0.74 -> PC_ABANDON_CROWDED_OR_FAR
     h_crowded = parse_pc_histogram_records({"max": 0.74, "min": -0.2, "records": [[0.70, 0.75, 30]]})
     assert h_crowded["decision"] == "PC_ABANDON_CROWDED_OR_FAR"
+
+
+def test_classify_readonly_check_payload_self_correlation_error() -> None:
+    error_body = json.dumps({"is": {"checks": [{"name": "SELF_CORRELATION", "result": "ERROR"}]}})
+    status, failures, detail = classify_readonly_check_payload(200, error_body)
+    assert status == "ERROR"
+    assert "SELF_CORRELATION=ERROR" in detail
+    assert any("SELF_CORRELATION=ERROR" in item for item in failures)
+
+    mixed_body = json.dumps({"is": {"checks": [
+        {"name": "LOW_SHARPE", "result": "FAIL", "value": 0.9},
+        {"name": "SELF_CORRELATION", "result": "ERROR"},
+    ]}})
+    status2, failures2, detail2 = classify_readonly_check_payload(200, mixed_body)
+    assert status2 == "ERROR"
+    assert "LOW_SHARPE=0.9" in detail2
+    assert "SELF_CORRELATION=ERROR" in detail2
+    assert any("LOW_SHARPE=0.9" in item for item in failures2)

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import subprocess
 import sys
 import time
@@ -26,13 +27,15 @@ CST = timezone(timedelta(hours=8))
 
 @dataclass
 class PCHarvesterConfig:
-    max_slots: int = 2
+    max_slots: int = 1
     per_alpha_timeout_sec: int = 900
+    retry_timeout_sec: int = 1800
     poll_interval_sec: float = 15.0
     slot_stagger_sec: float = 2.0
     between_poll_sleep_sec: float = 1.5
-    check_fallback_interval_sec: float = 60.0
-    throttle_429_sleep_sec: float = 25.0
+    check_fallback_interval_sec: float = 0.0
+    verify_check_on_pass: bool = False
+    throttle_429_sleep_sec: float = 30.0
     network_error_sleep_sec: float = 8.0
     progress_log_interval_sec: float = 120.0
     max_count: int = 110
@@ -43,6 +46,8 @@ class PCHarvesterConfig:
     cache_filename: str = "pc_results_all_133_0fail_20261204.json"
     status_filename: str = "pc_harvester_status.json"
     log_filename: str = "pc_harvester_debug.log"
+    timeouts_filename: str = "pc_harvester_timeouts.json"
+    priority_ids: tuple[str, ...] = ()
 
     @classmethod
     def from_json(cls, path: Path) -> "PCHarvesterConfig":
@@ -108,7 +113,11 @@ def setup_logger(log_path: Path) -> logging.Logger:
     return logger
 
 
-def load_pending_queue(data_dir: Path, cache_file: Path) -> list[str]:
+def load_pending_queue(
+    data_dir: Path,
+    cache_file: Path,
+    priority_ids: tuple[str, ...] | list[str] = (),
+) -> list[str]:
     pool_path = data_dir / "eur_top1200_categorized_pool_20261204.json"
     master_path = data_dir / "stage4_master_pending_pc_20261204_0815.json"
     pool = json.loads(pool_path.read_text(encoding="utf-8"))
@@ -123,18 +132,14 @@ def load_pending_queue(data_dir: Path, cache_file: Path) -> list[str]:
             seen.add(aid)
             ordered.append(aid)
 
-    for c in master.get("orthogonal_champions", []):
-        add(c.get("alpha_id"))
-    for aid in [
-        "LL8weJ5n", "88GZqv7o", "ZYX9ZJzY", "RR5ora3b", "blxg9PXl", "ZYX9KGzx",
-        "E5mMkzgr", "XgNx1zYa", "9qG2rZe9", "N1K2rxd8", "1YG2eoPM", "omPRkldn",
-        "YPl890RR", "d59YP0Nx", "d59YK5gE",
-    ]:
+    for aid in priority_ids:
         add(aid)
+
+    # Strictly prefer <=2-category (pyramid_effective_eligible) pending-PC alphas from catalog
     rest = []
     for grp in pool.get("by_pyramid", {}).values():
         for r in grp.get("zero_fail", []):
-            if r.get("tier") == "TIER_C_0FAIL_SC_PASS_PENDING_PC":
+            if r.get("tier") == "TIER_C_0FAIL_SC_PASS_PENDING_PC" and r.get("pyramid_effective_eligible", True):
                 rest.append(r)
     for r in sorted(rest, key=lambda x: (-x["margin_bp"], -x["sharpe"])):
         add(r.get("alpha_id"))
@@ -159,7 +164,64 @@ def safe_get(bs: Any, ep: str, logger: logging.Logger, sleep_sec: float = 8.0, t
         return None
 
 
-def verify_check_once(bs: Any, aid: str, logger: logging.Logger, sleep_sec: float = 8.0) -> tuple[float | None, list[str]]:
+def compute_429_sleep_seconds(resp: Any, default_sleep_sec: float) -> float:
+    """Honour a positive Retry-After header, otherwise keep the configured default sleep."""
+    try:
+        headers = getattr(resp, "headers", None) or {}
+        raw = headers.get("Retry-After")
+        if raw is None:
+            raw = headers.get("retry-after")
+        retry_after = float(raw)
+    except (TypeError, ValueError):
+        return float(default_sleep_sec)
+    if not math.isfinite(retry_after) or retry_after <= 0:
+        return float(default_sleep_sec)
+    return max(float(default_sleep_sec), retry_after)
+
+
+def load_timeout_registry(path: Path) -> dict[str, int]:
+    """Load per-alpha historical timeout counts, tolerating a missing/corrupt file."""
+    if not path.exists():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    registry: dict[str, int] = {}
+    for aid, count in raw.items():
+        try:
+            registry[str(aid)] = int(count)
+        except (TypeError, ValueError):
+            continue
+    return registry
+
+
+def save_timeout_registry(path: Path, registry: dict[str, int]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(registry, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def effective_timeout_sec(cfg: PCHarvesterConfig, aid: str, prior_timeouts: dict[str, int]) -> int:
+    """Historical timeout alphas get the longer retry timeout (default 30 minutes)."""
+    if aid in prior_timeouts:
+        return max(int(cfg.per_alpha_timeout_sec), int(cfg.retry_timeout_sec))
+    return int(cfg.per_alpha_timeout_sec)
+
+
+def count_ge070_alphas(recs: Any) -> int:
+    total = 0
+    for row in recs or []:
+        if isinstance(row, list) and len(row) >= 3 and isinstance(row[0], (int, float)) and row[0] >= 0.70:
+            if isinstance(row[2], (int, float)):
+                total += int(row[2])
+        elif isinstance(row, dict) and isinstance(row.get("min"), (int, float)) and row["min"] >= 0.70:
+            total += int(row.get("alphas") or 0)
+    return total
+
+
+def verify_check_once(bs: Any, aid: str, logger: logging.Logger, sleep_sec: float = 8.0) -> tuple[float | None, list[str], str | None]:
     r2 = safe_get(bs, f"/alphas/{aid}/check", logger, sleep_sec=sleep_sec)
     if r2 is not None and r2.status_code == 200 and (r2.text or "").strip():
         try:
@@ -169,10 +231,14 @@ def verify_check_once(bs: Any, aid: str, logger: logging.Logger, sleep_sec: floa
                 if c.get("result") == "FAIL" and c.get("name") not in ("PROD_CORRELATION", "SELF_CORRELATION")
             ]
             sc_v = next((c.get("value") for c in checks if c.get("name") == "SELF_CORRELATION" and c.get("value") is not None), None)
-            return (round(float(sc_v), 4) if sc_v is not None else None), ofails
+            sc_state = next(
+                (str(c.get("result")) for c in checks if c.get("name") == "SELF_CORRELATION" and c.get("result") is not None),
+                None,
+            )
+            return (round(float(sc_v), 4) if sc_v is not None else None), ofails, sc_state
         except Exception:
             pass
-    return None, []
+    return None, [], None
 
 
 def run_post_hooks(logger: logging.Logger) -> None:
@@ -195,11 +261,25 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
     log_file = data_dir / cfg.log_filename
     logger = setup_logger(log_file)
 
-    queue = load_pending_queue(data_dir, cache_file)[: cfg.max_count]
+    queue = load_pending_queue(data_dir, cache_file, priority_ids=cfg.priority_ids)[: cfg.max_count]
     results = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
+    timeouts_path = data_dir / cfg.timeouts_filename
+    prior_timeouts = load_timeout_registry(timeouts_path)
 
     logger.info("START PC Harvester | config=%s", json.dumps(asdict(cfg), ensure_ascii=False))
-    logger.info("Queue loaded: %d pending SC<0.65 0-FAIL alphas | log=%s", len(queue), log_file)
+    logger.info(
+        "Queue loaded: %d pending SC<0.65 0-FAIL alphas | prior_timeouts=%d | log=%s",
+        len(queue), len(prior_timeouts), log_file,
+    )
+
+    def note_timeout(aid: str) -> None:
+        prior_timeouts[aid] = int(prior_timeouts.get(aid, 0)) + 1
+        save_timeout_registry(timeouts_path, prior_timeouts)
+
+    def note_success(aid: str) -> None:
+        if aid in prior_timeouts:
+            prior_timeouts.pop(aid, None)
+            save_timeout_registry(timeouts_path, prior_timeouts)
 
     bs = BrainAuthSession()
     bs.authenticate()
@@ -244,12 +324,13 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
             r = safe_get(bs, f"/alphas/{aid}/correlations/prod", logger, sleep_sec=cfg.network_error_sleep_sec)
             if r is not None and r.status_code == 429:
                 q_idx -= 1
+                sleep_sec = compute_429_sleep_seconds(r, cfg.throttle_429_sleep_sec)
                 logger.warning(
                     "[429-SLOT] %s HTTP 429 rem_min=%s ra=%s -> sleep %.1fs (active=%s)",
                     aid, r.headers.get("X-RateLimit-Remaining-Minute"), r.headers.get("Retry-After"),
-                    cfg.throttle_429_sleep_sec, list(active.keys()),
+                    sleep_sec, list(active.keys()),
                 )
-                time.sleep(cfg.throttle_429_sleep_sec)
+                time.sleep(sleep_sec)
                 break
             if r is not None and r.status_code == 200 and (r.text or "").strip():
                 try:
@@ -257,10 +338,17 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
                     if j.get("max") is not None:
                         v = round(float(j["max"]), 4)
                         recs = j.get("records") or []
-                        ge070 = sum(1 for row in recs if isinstance(row, list) and len(row) >= 2 and isinstance(row[0], (int, float)) and row[0] >= 0.70)
-                        bsc, ofails = verify_check_once(bs, aid, logger, cfg.network_error_sleep_sec) if v < 0.70 else (None, [])
-                        results[aid] = {"pc": v, "pc_result": "PASS" if v < 0.70 else "FAIL", "ge070_buckets": ge070, "brain_sc": bsc, "other_fails": ofails, "src": "correlations/prod", "elapsed_s": 0.5}
+                        ge070 = count_ge070_alphas(recs)
+                        if cfg.verify_check_on_pass and v < 0.70:
+                            bsc, ofails, sc_state = verify_check_once(bs, aid, logger, cfg.network_error_sleep_sec)
+                        else:
+                            bsc, ofails, sc_state = None, [], None
+                        record = {"pc": v, "pc_result": "PASS" if v < 0.70 else "FAIL", "ge070_buckets": ge070, "brain_sc": bsc, "other_fails": ofails, "src": "correlations/prod", "elapsed_s": 0.5}
+                        if sc_state is not None:
+                            record["brain_sc_state"] = sc_state
+                        results[aid] = record
                         cache_file.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+                        note_success(aid)
                         resolved_new += 1
                         resolve_durations.append(30.0)
                         if v < 0.70 and not ofails:
@@ -275,9 +363,10 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
                     logger.warning("[PARSE-ERR] %s: %s", aid, e)
             active[aid] = time.time()
             last_check_ts[aid] = active[aid]
+            eff_timeout = effective_timeout_sec(cfg, aid, prior_timeouts)
             logger.info(
                 "[SLOT+] %s entered (%d/%d active, q=%d/%d, max=%ds, init_http=%s len=%d rem_min=%s)",
-                aid, len(active), cfg.max_slots, q_idx, len(queue), cfg.per_alpha_timeout_sec,
+                aid, len(active), cfg.max_slots, q_idx, len(queue), eff_timeout,
                 r.status_code if r is not None else None, len(r.text) if r is not None else -1,
                 r.headers.get("X-RateLimit-Remaining-Minute") if r is not None else None,
             )
@@ -293,17 +382,19 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
             elapsed = time.time() - started_ts
             r = safe_get(bs, f"/alphas/{aid}/correlations/prod", logger, sleep_sec=cfg.network_error_sleep_sec)
             if r is not None and r.status_code == 429:
+                sleep_sec = compute_429_sleep_seconds(r, cfg.throttle_429_sleep_sec)
                 logger.warning(
                     "[429-POLL] %s elapsed=%.0fs rem_min=%s ra=%s -> sleep %.1fs",
                     aid, elapsed, r.headers.get("X-RateLimit-Remaining-Minute"), r.headers.get("Retry-After"),
-                    cfg.throttle_429_sleep_sec,
+                    sleep_sec,
                 )
-                time.sleep(cfg.throttle_429_sleep_sec)
+                time.sleep(sleep_sec)
                 continue
             got_v = None
             ge070 = None
             src = None
             bsc = None
+            sc_state = None
             ofails = []
             if r is not None and r.status_code == 200 and (r.text or "").strip():
                 try:
@@ -312,13 +403,13 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
                         got_v = round(float(j["max"]), 4)
                         src = "correlations/prod"
                         recs = j.get("records") or []
-                        ge070 = sum(1 for row in recs if isinstance(row, list) and len(row) >= 2 and isinstance(row[0], (int, float)) and row[0] >= 0.70)
+                        ge070 = count_ge070_alphas(recs)
                 except Exception:
                     pass
             elif cfg.log_every_poll_debug:
                 logger.info(
                     "[POLL] %s elapsed=%.0fs/%ds prod_http=%s len=%d rem_min=%s ra=%s",
-                    aid, elapsed, cfg.per_alpha_timeout_sec,
+                    aid, elapsed, effective_timeout_sec(cfg, aid, prior_timeouts),
                     r.status_code if r is not None else None, len(r.text) if r is not None else -1,
                     r.headers.get("X-RateLimit-Remaining-Minute") if r is not None else None,
                     r.headers.get("Retry-After") if r is not None else None,
@@ -338,24 +429,31 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
                                 if c.get("value") is not None:
                                     got_v = round(float(c["value"]), 4)
                                     src = f"check({c.get('result')})"
-                            elif nm == "SELF_CORRELATION" and c.get("value") is not None:
-                                bsc = round(float(c["value"]), 4)
+                            elif nm == "SELF_CORRELATION":
+                                if c.get("value") is not None:
+                                    bsc = round(float(c["value"]), 4)
+                                if c.get("result") is not None:
+                                    sc_state = str(c.get("result"))
                             if c.get("result") == "FAIL" and nm not in ("PROD_CORRELATION", "SELF_CORRELATION"):
                                 ofails.append(nm)
                     except Exception:
                         pass
                 if got_v is None and cfg.log_every_poll_debug:
                     logger.info(
-                        "[CHECK-FB] %s elapsed=%.0fs check_http=%s len=%d pc_state=%s ofails=%s",
+                        "[CHECK-FB] %s elapsed=%.0fs check_http=%s len=%d pc_state=%s sc_state=%s ofails=%s",
                         aid, elapsed, r2.status_code if r2 is not None else None,
-                        len(r2.text) if r2 is not None else -1, chk_pc_state, ofails,
+                        len(r2.text) if r2 is not None else -1, chk_pc_state, sc_state, ofails,
                     )
 
             if got_v is not None:
-                if src == "correlations/prod" and got_v < 0.70:
-                    bsc, ofails = verify_check_once(bs, aid, logger, cfg.network_error_sleep_sec)
-                results[aid] = {"pc": got_v, "pc_result": "PASS" if got_v < 0.70 else "FAIL", "ge070_buckets": ge070, "brain_sc": bsc, "other_fails": ofails, "src": src, "elapsed_s": round(elapsed, 1)}
+                if cfg.verify_check_on_pass and src == "correlations/prod" and got_v < 0.70:
+                    bsc, ofails, sc_state = verify_check_once(bs, aid, logger, cfg.network_error_sleep_sec)
+                record = {"pc": got_v, "pc_result": "PASS" if got_v < 0.70 else "FAIL", "ge070_buckets": ge070, "brain_sc": bsc, "other_fails": ofails, "src": src, "elapsed_s": round(elapsed, 1)}
+                if sc_state is not None:
+                    record["brain_sc_state"] = sc_state
+                results[aid] = record
                 cache_file.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+                note_success(aid)
                 finished.append(aid)
                 resolved_new += 1
                 resolve_durations.append(elapsed)
@@ -369,10 +467,12 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
                 if cfg.auto_patch_on_pass and ((got_v < 0.70 and not ofails) or (resolved_new % max(1, cfg.auto_patch_every_n) == 0)):
                     run_post_hooks(logger)
                 persist_status(force_log=True)
-            elif elapsed >= cfg.per_alpha_timeout_sec:
+            elif elapsed >= effective_timeout_sec(cfg, aid, prior_timeouts):
+                eff_timeout = effective_timeout_sec(cfg, aid, prior_timeouts)
                 finished.append(aid)
                 timed_out += 1
-                logger.warning("[TIMEOUT] %s reached %ds limit (elapsed=%.0fs) -> releasing slot", aid, cfg.per_alpha_timeout_sec, elapsed)
+                note_timeout(aid)
+                logger.warning("[TIMEOUT] %s reached %ds limit (elapsed=%.0fs) -> releasing slot", aid, eff_timeout, elapsed)
                 persist_status(force_log=True)
             time.sleep(cfg.between_poll_sleep_sec)
 
@@ -393,14 +493,17 @@ def parse_args(argv: list[str] | None = None) -> PCHarvesterConfig:
     p.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to pc_harvester_config.json")
     p.add_argument("--slots", type=int, default=None, help="Max concurrent PC slots (e.g. 1 or 2)")
     p.add_argument("--per-alpha-timeout", type=int, default=None, help="Per-alpha max wait in seconds (default 900)")
+    p.add_argument("--retry-timeout", type=int, default=None, help="Extended timeout for historically timed-out alphas (default 1800)")
     p.add_argument("--poll-interval", type=float, default=None, help="Seconds between poll cycles")
     p.add_argument("--slot-stagger", type=float, default=None, help="Seconds between launching adjacent slots")
-    p.add_argument("--check-fallback-interval", type=float, default=None, help="Seconds between /check fallback probes (0=off)")
+    p.add_argument("--check-fallback-interval", type=float, default=None, help="Seconds between /check fallback probes (default 0=off)")
+    p.add_argument("--verify-check-on-pass", action="store_true", help="Enable optional /check verification after PC<0.70 (default off)")
     p.add_argument("--throttle-sleep", type=float, default=None, help="Seconds to sleep on HTTP 429")
     p.add_argument("--progress-log-interval", type=float, default=None, help="Seconds between [PROGRESS] ETA log lines")
     p.add_argument("--max-count", type=int, default=None, help="Max alphas to process this run")
     p.add_argument("--no-auto-patch", action="store_true", help="Disable auto-PATCH hook")
     p.add_argument("--quiet-polls", action="store_true", help="Suppress per-poll [POLL] debug lines")
+    p.add_argument("--priority-ids", type=str, default=None, help="Comma-separated Alpha IDs to prioritize first")
     args = p.parse_args(argv)
 
     cfg = PCHarvesterConfig.from_json(args.config) if args.config.exists() else PCHarvesterConfig()
@@ -408,12 +511,16 @@ def parse_args(argv: list[str] | None = None) -> PCHarvesterConfig:
         cfg.max_slots = args.slots
     if args.per_alpha_timeout is not None:
         cfg.per_alpha_timeout_sec = args.per_alpha_timeout
+    if args.retry_timeout is not None:
+        cfg.retry_timeout_sec = args.retry_timeout
     if args.poll_interval is not None:
         cfg.poll_interval_sec = args.poll_interval
     if args.slot_stagger is not None:
         cfg.slot_stagger_sec = args.slot_stagger
     if args.check_fallback_interval is not None:
         cfg.check_fallback_interval_sec = args.check_fallback_interval
+    if args.verify_check_on_pass:
+        cfg.verify_check_on_pass = True
     if args.throttle_sleep is not None:
         cfg.throttle_429_sleep_sec = args.throttle_sleep
     if args.progress_log_interval is not None:
@@ -424,6 +531,8 @@ def parse_args(argv: list[str] | None = None) -> PCHarvesterConfig:
         cfg.auto_patch_on_pass = False
     if args.quiet_polls:
         cfg.log_every_poll_debug = False
+    if args.priority_ids:
+        cfg.priority_ids = tuple(x.strip() for x in args.priority_ids.split(",") if x.strip())
     return cfg
 
 

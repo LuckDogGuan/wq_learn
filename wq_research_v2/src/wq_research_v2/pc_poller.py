@@ -18,8 +18,8 @@ from wq_research_v2.ledger_store import LedgerStore
 
 BACKOFF_SCHEDULE_SEC = (15, 30, 60, 120, 180)
 MAX_POLL_ATTEMPTS = 12
-# PC（/correlations/prod）是异步计算，回测完成后最多约 5 分钟才出结果。
-PC_MAX_WAIT_SECONDS = 300
+# PC（/correlations/prod）是异步计算，回测完成后通常需要数分钟；保留 15 分钟上限。
+PC_MAX_WAIT_SECONDS = 900
 
 
 @dataclass
@@ -161,11 +161,22 @@ def classify_readonly_check_payload(status_code: int, body_text: str) -> tuple[s
     if not isinstance(checks, list) or not checks:
         return "PENDING", [], "Empty checks list (never treat as pass)"
 
+    # Preserve the original FAIL detection (name=value) for backwards compatibility.
     fails = [
         f"{c.get('name', 'UNKNOWN')}={c.get('value')}"
         for c in checks
-        if isinstance(c, dict) and c.get("result") == "FAIL"
+        if isinstance(c, dict) and str(c.get("result") or "").upper() == "FAIL"
     ]
+    # Explicitly recognise terminal check errors (e.g. SELF_CORRELATION=ERROR) instead of
+    # silently classifying them as PENDING ("Checks still pending").
+    check_errors = [
+        f"{c.get('name', 'UNKNOWN')}={str(c.get('result') or '').upper()}"
+        for c in checks
+        if isinstance(c, dict) and str(c.get("result") or "").upper() in ("ERROR", "FAILED")
+    ]
+    if check_errors:
+        combined = [*fails, *check_errors]
+        return "ERROR", combined, f"CHECK_ERROR: {', '.join(combined)}"
     if fails:
         return "ERROR", fails, f"FAIL: {', '.join(fails)}"
     if any(not isinstance(c, dict) or c.get("result") not in ("PASS", "WARNING") for c in checks):
