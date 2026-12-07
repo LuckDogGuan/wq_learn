@@ -12,6 +12,7 @@
 6. **无 GUI、广州低内存（1.9 GiB RAM）与地区并发线程上限**：不建本地 Web GUI；后台任务必配 SQLite WAL Checkpoint、10m 认证刷新、10s 重连、流式低内存扫描与 `MemoryMax=512M`；**地区并发硬上限：`GLB` 最多 `3` 个线程，其他所有地区最多 `4` 个线程**（代码层 `WeightedSlotSemaphore` 与 `parse_region_caps` 强制封顶）；新模块必配 `tests/` 单测与 AST 校验。
 7. **GLB 仅限明确指定**：默认研究队列、补队和定时巡检派发均不跑 `GLB`。只有用户明确要求本轮跑 `GLB` 时才启用，仍遵守最多 3 个线程。
 8. **单条信号类别上限**：单条信号最多混用 2 个不同的数据类别（categories）。混用 3 个及以上类别的信号不会被记录。
+9. **时效主题与最终倍率优先**：选题、补队、跨区派发和晋级前，先核对[主题排程](docs/整理与研究/workflow/D1_THEME_PRIORITY_CALENDAR.md)中的有效期、资格和地区授权。可执行的当期主题优先于常规队列，主题候选按完整 Alpha 的合并倍率从高到低。活动到期按排程切回常规，D1、地区限制、质量门槛和平台互斥照常执行。
 
 ## 2. 核心研究与平台避坑要点（防止再次错过）
 
@@ -20,6 +21,7 @@
 2. **8:2 查资料优先级 + 可复用自动化规则 + 批次台账复盘**：
    - **严格 8:2 资料优先级**：遇到提效/降 PC/排雷问题，**80% 优先查阅「王哥 skill（`worldquant-brain-cyber-game-king`）+ Top100 黄金顾问（`wq-top-advisors-skill`）+ 管理员原创发帖」**；**仅当前三者无法解决时，才用 20% 查阅普通论坛资料**；
    - **可复用经验与动态微调真源**：筛选/提效/模板规则固化在 [REUSABLE_D1_RA_EXPERIENCE_PLAYBOOK.md](docs/整理与研究/records/rules/REUSABLE_D1_RA_EXPERIENCE_PLAYBOOK.md) 与 [reusable_experience_rules.json](wq_research_v2/config/reusable_experience_rules.json)；除 RA 硬门槛外，小范围参数（`decay`/`truncation`/窗口/中性化/剪枝）可多轮微调，且**数据集优先、持续试新集**；
+   - **研究储备与分组复筛**：补队、候选不足或复盘时读取[仓库研究记忆](docs/memory/D1_RESEARCH_MEMORY.md)，按可跑天数补充储备，按地区、股票池、Delay 和类别调整候选初筛并记录专项复验；
    - **每批必记漏斗与好坏复盘**：通过 `wq_research_v2/batch_audit_logger.py` 自动记录每批（地区/字段/模板/一二三阶段过关数）与过好/过差/超时批次根因至 [batch_audit_ledger.md](docs/整理与研究/records/experiments/batch_audit_ledger.md) 及 [sc_pass_pc_rescue_queue.json](docs/整理与研究/records/experiments/sc_pass_pc_rescue_queue.json)；
    - 默认一次运行一个地区。同一地区可以并行多个 category，分别记批次、进度与早停结果。当前地区可运行批次收口、在途清点后再切下一地区。各地区独立建档，全量结果落盘 SQLite。执行顺序见 [运行配置](goal/run_config.json)，地区档案见 [regions](docs/整理与研究/regions/README.md)。
    - **路线①例外**：当前锁定 EUR，只有用户明确下令才可切区。选字段、补队和派发前读 [EUR 锁定与字段筛选](docs/整理与研究/workflow/D1_RA_BASELINE_V1_TEMPLATE_ROTATION_PLAN.md#eur-锁定与字段筛选)。

@@ -323,6 +323,8 @@ def test_serve_drains_more_than_250_alphas_before_waiting(monkeypatch, tmp_path)
         raise StopIteration
 
     monkeypatch.setattr(alpha_screen_cli, "BrainAuthSession", Platform)
+    monkeypatch.setattr(alpha_screen_cli, "IS_WINDOWS", False)
+    monkeypatch.setattr(alpha_screen_cli, "DEFAULT_CONTROL_PATH", tmp_path / "runtime_control.json")
     monkeypatch.setattr(alpha_screen_cli, "ScreenEvidence", lambda store, client, cache: ScreenEvidence(store, client, cache, pace=0))
     monkeypatch.setattr(alpha_screen_cli.time, "sleep", stop_when_idle)
     parser = argparse.ArgumentParser()

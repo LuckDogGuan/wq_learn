@@ -2,6 +2,12 @@
 
 默认路线以 [运行配置](run_config.json) 的 `default_track_id` 为准。启动前应用 `AGENTS.md` 和 `wq-d1-closed-loop`。
 
+接班广州现有服务时，先只读核对 `worldquant-route1-eur.service` 的发布目录、JobOS 参数和运行状态。研究路线默认值与广州服务启动参数分别生效。JobOS 的日常地区顺序为 `EUR → USA → GBR → IND → ASI`，获本轮授权后通过显式 `--region EUR,USA,GLB,GBR,IND,ASI` 纳入 GLB。主题资格和有效期以主题排程为准。
+
+选题、补队或接班前，按活动日期核对当前主题和倍率顺序。调整入口为 [D1 主题优先排程](../docs/整理与研究/workflow/D1_THEME_PRIORITY_CALENDAR.md)。
+
+检查储备、调整初筛门槛或准备二次优化时，读取 [D1 仓库研究记忆](../docs/memory/D1_RESEARCH_MEMORY.md)。
+
 王哥 Skill、管理员原帖和 `cnhkmcp` 配置优先查看 [本地资料与配置](../docs/整理与研究/records/rules/CNHKMCP_WORKFLOW_SKILLS_OPTIMIZATION_20261126.md#代理共用入口)。
 
 ## 路线 ① · 基础优化

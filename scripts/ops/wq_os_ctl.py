@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Inspect and control the JobOS queue locally or through SSH."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shlex
+import sqlite3
+import subprocess
+import sys
+import time
+from collections import Counter
+from dataclasses import asdict, replace
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "wq_research_v2" / "src"))
+
+from wq_research_v2.config_loader import DATA_DIR, LEDGER_DB_PATH
+from wq_research_v2.job_os_manager import JobOSManager
+from wq_research_v2.quota_tracker import current_est_platform_date
+from wq_research_v2.runtime_control import (
+    DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker,
+    platform_drain_blockers, platform_worker_lock,
+)
+from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
+
+DEFAULT_PROGRESS_PATH = DATA_DIR / "job_os" / "progress.json"
+REMOTE_ENTRY = ["/root/miniconda3/bin/python", "scripts/ops/wq_os_ctl.py"]
+
+
+def _pair(value: str) -> tuple[int, int]:
+    try:
+        low, high = value.split(":")
+        return int(low), int(high)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected MIN:MAX integers") from exc
+
+
+def _cap(value: str) -> tuple[str, int]:
+    try:
+        region, count = value.split(":")
+        return region, int(count)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected REGION:COUNT") from exc
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--ssh", metavar="HOST", help="run the same command on the deployed SSH host")
+    parser.add_argument("--db", type=Path, default=LEDGER_DB_PATH)
+    parser.add_argument("--control", type=Path, default=DEFAULT_CONTROL_PATH)
+    parser.add_argument("--progress", type=Path, default=DEFAULT_PROGRESS_PATH)
+    commands = parser.add_subparsers(dest="action", required=True)
+    status = commands.add_parser("status")
+    status.add_argument("--summary", action="store_true", help="aggregate queue and limit drain blocker details")
+    commands.add_parser("pause-all")
+    commands.add_parser("resume-all")
+    final = commands.add_parser("set-final", help="Enable or suspend automatic daily RA finalization")
+    final.add_argument("state", choices=("on", "off"))
+    rollout = commands.add_parser("set-rollout", help="Select quota, rotation or full production phase")
+    rollout.add_argument("phase", choices=("quota", "rotation", "full"))
+    comparison = commands.add_parser("set-comparison", help="Enable or suspend the matched refinement cohorts")
+    comparison.add_argument("state", choices=("on", "off"))
+    drained = commands.add_parser("confirm-drained", help="Record external terminal evidence for one paused JobOS batch")
+    drained.add_argument("batch_id")
+    drained.add_argument("--evidence", required=True)
+    pc = commands.add_parser("run-pc", help="run one queued PC job while the platform workers are drained")
+    pc.add_argument("job_id")
+    pc.add_argument(
+        "--confirm-workers-stopped", required=True, action="store_true",
+        help="confirm unmanaged simulation, screening, PC and submission workers and timers are stopped on all hosts",
+    )
+
+    enqueue = commands.add_parser("enqueue")
+    enqueue.add_argument("job_id")
+    enqueue.add_argument("--name")
+    enqueue.add_argument("--region", required=True)
+    enqueue.add_argument("--universe", required=True)
+    enqueue.add_argument("--stage-band", choices=("S12", "S34", "EXCLUSIVE_PC"), required=True)
+    enqueue.add_argument("--sim-mode", choices=("QUICK", "FULL", "PC"), required=True)
+    enqueue.add_argument("--batch-prefix", required=True)
+    enqueue.add_argument("--planned-items", type=int, required=True)
+    enqueue.add_argument("--spec", action="append", default=[])
+    enqueue.add_argument("--alpha-id", action="append", default=[])
+    enqueue.add_argument("--priority", type=int, default=100)
+    enqueue.add_argument("--parent")
+    enqueue.add_argument("--no-auto-derive-s3", action="store_true")
+
+    for action in ("suspend", "freeze", "resume", "unfreeze", "delete", "reprioritize"):
+        command = commands.add_parser(action)
+        command.add_argument("job_id")
+        if action in ("suspend", "freeze"):
+            command.add_argument("--reason", default="")
+        if action == "reprioritize":
+            command.add_argument("--prio", type=int, required=True)
+
+    slots = commands.add_parser("set-slots")
+    slots.add_argument("--slots", type=int, required=True)
+    slots.add_argument("--cap", type=_cap, action="append", default=[])
+    budget = commands.add_parser("set-budget")
+    budget.add_argument("--s12", type=_pair)
+    budget.add_argument("--s34", type=_pair)
+    budget.add_argument("--reserve", type=int)
+    budget.add_argument("--daily-hard-cap", type=int)
+    rotation = commands.add_parser("rotation")
+    sub = rotation.add_subparsers(dest="rotation_action", required=True)
+    for action in ("status", "set", "pause", "resume", "refresh-pending"):
+        operation = sub.add_parser(action)
+        operation.add_argument("scope", help="REGION/UNIVERSE")
+        if action == "set":
+            operation.add_argument("--good", type=int, required=True)
+            operation.add_argument("--unverified", type=int, required=True)
+        if action in ("pause", "resume"):
+            operation.add_argument("kind", choices=("dataset", "field", "template"))
+            operation.add_argument("identifier")
+        if action == "pause":
+            operation.add_argument("--reason", required=True)
+        elif action != "status":
+            operation.add_argument("--reason", default=action)
+    return parser
+
+
+def _ssh_command(host: str, arguments: list[str]) -> list[str]:
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.@-]*", host):
+        raise ValueError("invalid SSH host")
+    forwarded = list(arguments)
+    for index, argument in enumerate(forwarded):
+        if argument == "--ssh":
+            del forwarded[index:index + 2]
+            break
+        if argument.startswith("--ssh="):
+            del forwarded[index]
+            break
+    command = ('release=$(systemctl show worldquant-route1-eur.service -p WorkingDirectory --value) && '
+               'test -n "$release" && cd "$release" && exec ' + shlex.join([*REMOTE_ENTRY, *forwarded]))
+    return ["ssh", host, command]
+
+
+def _set_runtime(control, args) -> dict:
+    current = control.load()
+    action = args.action
+    if action in ("pause-all", "resume-all"):
+        updated = replace(current, paused=(action == "pause-all"))
+    elif action == "set-final":
+        updated = replace(current, daily_final_enabled=args.state == "on")
+    elif action == "set-rollout":
+        updated = replace(current, rollout_phase={"quota": 1, "rotation": 2, "full": 3}[args.phase])
+    elif action == "set-comparison":
+        updated = replace(current, comparison_enabled=args.state == "on")
+    elif action == "set-slots":
+        updated = replace(
+            current,
+            max_slots=args.slots,
+            region_caps={**current.region_caps, **dict(args.cap)},
+        )
+    else:
+        old = current.budget
+        lower12, upper12 = args.s12 or (old.stage12_min, old.stage12_max)
+        lower34, upper34 = args.s34 or (old.stage34_min, old.stage34_max)
+        budget = replace(
+            old, stage12_min=lower12, stage12_max=upper12, stage34_min=lower34, stage34_max=upper34,
+            daily_reserve=old.daily_reserve if args.reserve is None else args.reserve,
+            daily_hard_cap=old.daily_hard_cap if args.daily_hard_cap is None else args.daily_hard_cap,
+        )
+        updated = replace(current, budget=budget)
+    control.save(updated)
+    return asdict(updated)
+
+
+def _run_exclusive_pc(manager: JobOSManager, control: RuntimeControl, args) -> dict:
+    from wq_research_v2.pc_batch_harvester import PCHarvesterConfig, run_harvester
+
+    job = manager.get_job(args.job_id)
+    if job.stage_band != "EXCLUSIVE_PC" or job.state not in ("PENDING", "RUNNING"):
+        raise ValueError("run-pc requires a pending or interrupted EXCLUSIVE_PC job")
+    root = control.path.parent
+    with exclusive_platform_worker(root / PLATFORM_LOCK_FILENAME, manager.db_path):
+        progress = json.loads(args.progress.read_text(encoding="utf-8"))
+        runtime = control.load()
+        written_at = args.progress.stat().st_mtime
+        age = time.time() - written_at
+        state = progress.get("state")
+        if progress.get("startup_reconciliation_pending"):
+            raise ValueError("wait for JobOS to reconcile outstanding simulations before running PC")
+        paused = state == "PAUSED" and runtime.paused
+        sleeping = (
+            state == "SLEEP_UNTIL_NY_ROLLOVER"
+            and current_est_platform_date(datetime.fromtimestamp(written_at, timezone.utc)) == current_est_platform_date()
+            and runtime.budget.dispatch_allowance("S12", progress.get("usage", {}), set()) == 0
+        )
+        if not 0 <= age <= 180 or not (paused or sleeping):
+            raise ValueError("wait for a fresh PAUSED or quota-sleep JobOS status before running PC")
+        output = root / "exclusive_pc" / job.job_id
+        cfg = PCHarvesterConfig(
+            max_slots=1, check_fallback_interval_sec=0, verify_check_on_pass=False,
+            max_count=job.planned_items, auto_patch_on_pass=False,
+            data_dir=str(output.resolve()), cache_filename="pc_results.json",
+        )
+        manager.start_job(job.job_id)
+        try:
+            summary = run_harvester(cfg, alpha_ids=job.alpha_ids)
+            cache_file = output / cfg.cache_filename
+            results = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.is_file() else {}
+            unresolved = [alpha_id for alpha_id in job.alpha_ids if results.get(alpha_id, {}).get("pc") is None]
+            if not unresolved and manager.get_job(job.job_id).state == "RUNNING":
+                manager.complete_job(job.job_id, "all managed PC results observed")
+            return {"job_id": job.job_id, "unresolved": unresolved, "summary": summary, "results": str(cache_file)}
+        finally:
+            if manager.get_job(job.job_id).state == "RUNNING":
+                manager.yield_job(job.job_id, "managed PC results incomplete")
+
+
+def _confirm_drained(manager, control, args) -> dict:
+    evidence = args.evidence.strip()
+    if not evidence:
+        raise ValueError("provide the BRAIN terminal state or support reference")
+    with platform_worker_lock(control.path.parent / PLATFORM_LOCK_FILENAME), manager._connection(write=True) as db:
+        if not control.load().paused:
+            raise ValueError("pause JobOS before recording terminal evidence")
+        blockers = platform_drain_blockers(db)
+        if any(status != 'RESULTS_UNOBSERVED' for _, status in blockers):
+            raise ValueError("wait for dispatched simulations to leave the in-flight queue")
+        if (args.batch_id, 'RESULTS_UNOBSERVED') not in blockers:
+            raise ValueError("no unconfirmed results for this managed batch")
+        rows = db.execute("""
+            UPDATE sim_tasks SET error_reason= 'JobOS drain confirmed at ' || ? || ': ' || ? || ' | ' || error_reason
+            WHERE batch_id=? AND status='RESULTS_UNOBSERVED'
+              AND (error_reason LIKE ? OR error_reason='JobOS restart: platform completion unconfirmed')
+        """, (datetime.now(timezone.utc).isoformat(), evidence, args.batch_id,
+              JOB_OS_COMPLETION_UNCONFIRMED + '%')).rowcount
+    return {"batch_id": args.batch_id, "rows_confirmed": rows}
+
+
+def _job_command(manager, control, args) -> dict:
+    action = args.action
+    if action == "status":
+        runtime = asdict(control.load())
+        jobs = manager.list_jobs()
+        progress = json.loads(args.progress.read_text(encoding="utf-8")) if args.progress.is_file() else None
+        remaining = manager.remaining_by_job()
+        with manager._connection() as db:
+            blockers = platform_drain_blockers(db)
+        result = {
+            "runtime": runtime,
+            "remaining_days": sum(remaining.get(job.job_id, 0) for job in jobs if job.stage_band != "EXCLUSIVE_PC")
+            / runtime["budget"]["daily_hard_cap"],
+            "progress": progress,
+            "platform_drain_blockers": blockers,
+        }
+        if args.summary:
+            counts = Counter()
+            items = Counter()
+            for job in jobs:
+                scope = job.state, job.region, job.universe, job.stage_band
+                counts[scope] += 1
+                items[scope] += remaining.get(job.job_id, 0)
+            result["job_groups"] = [
+                {"state": state, "region": region, "universe": universe, "stage_band": band,
+                 "job_count": count, "remaining_items": items[state, region, universe, band]}
+                for (state, region, universe, band), count in sorted(counts.items())
+            ]
+            result["platform_drain_blocker_count"] = len(blockers)
+            result["platform_drain_blockers"] = blockers[:10]
+            if progress is not None:
+                progress.pop("jobs", None)
+                daily_final = progress.get("daily_final")
+                if daily_final:
+                    for key, count_key in (("platform_drain_blockers", "platform_drain_blocker_count"),
+                                           ("batches", "batches_count")):
+                        if key in daily_final:
+                            daily_final[count_key] = len(daily_final[key])
+                            daily_final[key] = daily_final[key][:10]
+        else:
+            result["jobs"] = [
+                {**asdict(job), "remaining_items": 0 if job.state in ("COMPLETED", "DELETED") else remaining.get(job.job_id)}
+                for job in jobs
+            ]
+        return result
+    if action == "confirm-drained":
+        return _confirm_drained(manager, control, args)
+    if action == "run-pc":
+        return _run_exclusive_pc(manager, control, args)
+    if action == "enqueue":
+        job = manager.enqueue_job(
+            args.job_id, args.name or args.job_id, args.region, args.universe, args.stage_band, args.sim_mode,
+            args.batch_prefix, args.planned_items, args.priority, args.parent, not args.no_auto_derive_s3,
+            spec_paths=args.spec, alpha_ids=args.alpha_id, daily_hard_cap=control.load().budget.daily_hard_cap,
+        )
+    elif action == "reprioritize":
+        job = manager.set_priority(args.job_id, args.prio)
+    elif action in ("suspend", "freeze"):
+        handler = manager.suspend_job if action == "suspend" else manager.freeze_job
+        job = handler(args.job_id, args.reason)
+    else:
+        handler = {"resume": manager.resume_job, "unfreeze": manager.unfreeze_job, "delete": manager.delete_job}
+        job = handler[action](args.job_id)
+    return asdict(job)
+
+
+def _rotation_command(control, args) -> dict:
+    from wq_research_v2.multiday_queue import REGION_UNIVERSES, rotation_status
+
+    region, _, universe = args.scope.upper().partition("/")
+    if REGION_UNIVERSES.get(region) != universe:
+        raise ValueError("expected a supported REGION/UNIVERSE rotation scope")
+    scope = f"{region}/{universe}"
+    snapshot = control.load()
+    current = snapshot.rotation.for_scope(region, universe)
+    action = args.rotation_action
+    if action == "status":
+        report = {"scope": scope, "rules": asdict(current), **rotation_status(control.path.parent, scope),
+                  "recent_dispatch": []}
+        if args.db.is_file():
+            from contextlib import closing
+
+            with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                db.row_factory = sqlite3.Row
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='sim_tasks'").fetchone():
+                    report["recent_dispatch"] = [dict(row) for row in db.execute("""
+                        SELECT dataset_id, primary_field_id, template_id, submitted_at_utc FROM sim_tasks
+                        WHERE region=? AND universe=? AND delay=1 AND submitted_at_utc IS NOT NULL AND batch_id LIKE 'ROLL-%'
+                        ORDER BY submitted_at_utc DESC, task_id DESC LIMIT 8
+                    """, (region, universe))]
+        return report
+    revision = current.revision + 1
+    if action == "set":
+        next_rules = replace(current, revision=revision, good=args.good, unverified=args.unverified)
+    elif action == "refresh-pending":
+        next_rules = replace(current, revision=revision, refresh_revision=revision)
+    else:
+        paused = dict(current.paused)
+        key = f"{args.kind}:{args.identifier}"
+        if action == "pause":
+            paused[key] = args.reason
+        else:
+            paused.pop(key, None)
+        next_rules = replace(current, revision=revision, paused=paused)
+    updated = replace(snapshot.rotation, scopes={**snapshot.rotation.scopes, scope: next_rules})
+    control.save(replace(snapshot, rotation=updated))
+    with (control.path.parent / "rotation_events.jsonl").open("a", encoding="utf-8") as audit:
+        audit.write(json.dumps({"scope": scope, "action": action, "reason": args.reason,
+                               "at": datetime.now(timezone.utc).isoformat(), "rules": asdict(next_rules)}) + "\n")
+    return {"scope": scope, "rules": asdict(next_rules)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    parser = _parser()
+    args = parser.parse_args(arguments)
+    try:
+        if args.ssh:
+            return subprocess.run(_ssh_command(args.ssh, arguments), check=False).returncode
+        control = RuntimeControl(args.control)
+        if args.action in ("pause-all", "resume-all", "set-slots", "set-budget", "set-final", "set-rollout", "set-comparison"):
+            result = _set_runtime(control, args)
+        elif args.action == "rotation":
+            result = _rotation_command(control, args)
+        else:
+            result = _job_command(JobOSManager(args.db), control, args)
+    except (KeyError, OSError, ValueError, TypeError) as exc:
+        parser.exit(2, f"{exc}\n")
+    print(json.dumps(result, indent=2, ensure_ascii=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

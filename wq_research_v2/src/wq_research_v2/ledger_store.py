@@ -84,6 +84,8 @@ CREATE TABLE IF NOT EXISTS sim_tasks (
 );
 CREATE INDEX IF NOT EXISTS idx_sim_fp ON sim_tasks(payload_fingerprint, status);
 CREATE INDEX IF NOT EXISTS idx_sim_est_mode ON sim_tasks(est_platform_date, simulation_mode, status);
+CREATE INDEX IF NOT EXISTS idx_sim_submitted_at ON sim_tasks(submitted_at_utc);
+CREATE INDEX IF NOT EXISTS idx_sim_completed_at ON sim_tasks(completed_at_utc);
 CREATE INDEX IF NOT EXISTS idx_sim_scope ON sim_tasks(region, universe, delay, dataset_id, primary_field_id, template_id);
 CREATE INDEX IF NOT EXISTS idx_sim_alpha_id ON sim_tasks(alpha_id);
 
@@ -384,6 +386,13 @@ class LedgerStore:
                 (reason, task_id),
             )
             self._conn.commit()
+
+    def reserve_reconcile(self, task_ids: list[str]) -> None:
+        with self._lock, self._conn:
+            self._conn.executemany(
+                "UPDATE sim_tasks SET reconcile_attempts=1 WHERE task_id=? AND status='PENDING_RECONCILE'",
+                [(task_id,) for task_id in task_ids],
+            )
 
     def mark_reconcile_failed_unobserved(self, task_id: str, reason: str) -> None:
         """Enforce reconcile-once-never-resend: attempts <= 1, terminal RESULTS_UNOBSERVED."""

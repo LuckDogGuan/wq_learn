@@ -12,6 +12,7 @@ import argparse
 import json
 import logging
 import math
+import os
 import subprocess
 import sys
 import time
@@ -252,7 +253,9 @@ def run_post_hooks(logger: logging.Logger) -> None:
             logger.warning("[HOOK %s ERR] %s", script_name, e)
 
 
-def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
+def run_harvester(
+    cfg: PCHarvesterConfig, *, alpha_ids: tuple[str, ...] | None = None,
+) -> dict[str, Any]:
     from wq_research_v2.auth_session import BrainAuthSession
 
     data_dir = cfg.resolved_data_dir()
@@ -261,8 +264,12 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
     log_file = data_dir / cfg.log_filename
     logger = setup_logger(log_file)
 
-    queue = load_pending_queue(data_dir, cache_file, priority_ids=cfg.priority_ids)[: cfg.max_count]
     results = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
+    if alpha_ids is None:
+        queue = load_pending_queue(data_dir, cache_file, priority_ids=cfg.priority_ids)
+    else:
+        queue = [alpha_id for alpha_id in alpha_ids if results.get(alpha_id, {}).get("pc") is None]
+    queue = queue[:cfg.max_count]
     timeouts_path = data_dir / cfg.timeouts_filename
     prior_timeouts = load_timeout_registry(timeouts_path)
 
@@ -281,8 +288,9 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
             prior_timeouts.pop(aid, None)
             save_timeout_registry(timeouts_path, prior_timeouts)
 
-    bs = BrainAuthSession()
-    bs.authenticate()
+    if queue:
+        bs = BrainAuthSession()
+        bs.authenticate()
 
     active: dict[str, float] = {}
     last_check_ts: dict[str, float] = {}
@@ -452,7 +460,9 @@ def run_harvester(cfg: PCHarvesterConfig) -> dict[str, Any]:
                 if sc_state is not None:
                     record["brain_sc_state"] = sc_state
                 results[aid] = record
-                cache_file.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+                staged = cache_file.with_suffix(cache_file.suffix + ".tmp")
+                staged.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+                staged.replace(cache_file)
                 note_success(aid)
                 finished.append(aid)
                 resolved_new += 1
@@ -537,8 +547,13 @@ def parse_args(argv: list[str] | None = None) -> PCHarvesterConfig:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from wq_research_v2.runtime_control import DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, exclusive_platform_worker
+
     cfg = parse_args(argv)
-    run_harvester(cfg)
+    if os.name == "nt":
+        raise SystemExit("Use wq_os_ctl.py --ssh guangzhou run-pc for the shared worker lock")
+    with exclusive_platform_worker(DEFAULT_CONTROL_PATH.parent / PLATFORM_LOCK_FILENAME):
+        run_harvester(cfg)
     return 0
 
 

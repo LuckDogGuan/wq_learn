@@ -248,6 +248,24 @@
       "DATAFIELD_6PROBE_EXPLORE（对陌生新数据集执行 6 步覆盖/非零/更新频率探查）"
     ]
   },
+  "job_os_policy": {
+    "region_order": ["EUR", "USA", "GBR", "IND", "ASI"],
+    "region_order_with_explicit_glb": ["EUR", "USA", "GLB", "GBR", "IND", "ASI"],
+    "stage12_days_by_region": {"EUR": 2, "USA": 1, "GLB": 1, "GBR": 1, "IND": 1, "ASI": 1},
+    "refill_days": 3.0,
+    "low_waterline_days": 1.0,
+    "max_runway_days": 5.0,
+    "daily_hard_cap": 4800,
+    "daily_reserve": 200,
+    "stage12_range": [2000, 2500],
+    "stage34_range": [1500, 2000],
+    "inspect_cron": "10 8,13,19 * * *",
+    "inspect_timezone": "Asia/Shanghai",
+    "ExactTiming": true,
+    "auto_derive_full": true,
+    "derived_priority_delta": -10,
+    "exclusive_pc": {"max_slots": 1, "check": false, "launch_window": ["PAUSED", "SLEEP_UNTIL_NY_ROLLOVER"]}
+  },
   "subagent_profile": {
     "default_provider": "dsh-opencode-go",
     "default_model": "deepseek-v4.1-flash",

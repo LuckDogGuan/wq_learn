@@ -10,6 +10,16 @@
     "route6_yield_v1": "日配额产出路线 (Route 6 · EUR/TOP2500/D1)"
   },
   "updated_at": "2026-12-01T13:35:49+08:00",
+  "job_os_glb_topdiv_theme": {
+    "observed_on_cst": "2026-12-06",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "priority": 1,
+    "open_at_cst": "2026-12-07T13:00:30+08:00",
+    "status": "STAGED_TIMER_VERIFIED",
+    "run_log": "docs/整理与研究/records/experiments/GLB_TOPDIV3000_THEME_AND_QUOTA_20261206.md"
+  },
   "alphaforge_next_direction": "路线①锁定 EUR。model238/TOP2500 的 44 个 MATRIX 达覆盖门槛，待逐字段 WDS。news46/TOP1200 待匹配良好池，news17/TOP1200 的情绪 VECTOR 待核向量语义与匹配对照。两池断点保留，未派发。",
   "sa_next_direction": "路线⑤已暂停发单和巡检。此前 12 腿 QPWGWRZ5 原始 SC 0.5241/PC 0.6961，官方 /check 为 SC ERROR、PC PENDING。11 腿 2rGpXxkx 原始 SC 0.5246、PC 待回。恢复时以路线⑤独立日志和平台状态为准。",
   "mainline_policy": "主线=点塔(Pyramid)：某 category 已有>5个可点(可交付)因子即转其他 categories；docs/agents/TODO_20261127.md 为顺手/空闲项，核心是验证模板与操作符(T17，额度500-1000 FULL，PC仅记录不设门槛)。",

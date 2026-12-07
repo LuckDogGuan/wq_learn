@@ -31,6 +31,28 @@ def is_submitted(detail: dict) -> bool:
     ) in {"ACTIVE", "SUBMITTED", "ARCHIVED", "DELETED"}
 
 
+def verified_tag_patch(live, alpha_id: str, target: dict, evidence: dict) -> Decision:
+    endpoint = f"/alphas/{alpha_id}"
+    code = None
+    try:
+        code = live.patch(endpoint, explicit_user_confirmed=True, json=target, timeout=30).status_code
+    except requests.RequestException:
+        pass
+    if code == 429:
+        return Decision("PENDING_READBACK", "PATCH_RATE_LIMITED", {**evidence, "http_status": code})
+    _, updated, _ = live.request(endpoint)
+    verified = tag_readback_matches(alpha_id, target, updated)
+    return Decision("SYNCED" if verified else "PENDING_READBACK", "READBACK_MATCHED" if verified else "PATCH_UNVERIFIED",
+                    {**evidence, "http_status": code, "readback_tags": updated.get("tags"), "readback_name": updated.get("name")})
+
+
+def tag_readback_matches(alpha_id: str, target: dict, updated: dict) -> bool:
+    return updated.get("id") == alpha_id and all(
+        isinstance(updated.get(key), list) and set(updated[key]) == set(value)
+        if key == "tags" else updated.get(key) == value for key, value in target.items()
+    )
+
+
 class BatchScreen:
     def __init__(self, store: ScreenStore, evidence: ScreenEvidence | None, themes: dict, max_live: int):
         self.store = store
@@ -386,19 +408,7 @@ class BatchScreen:
                 return Decision("PENDING_READBACK", "PREVIOUS_PATCH_REMAINS_UNVERIFIED", evidence)
         with self.store.db:
             self.store.decision(run, "tag_sync", alpha_id, Decision("WRITE_STARTED", "PATCH_DISPATCHING", evidence))
-        code = None
-        try:
-            code = self.live.patch(endpoint, explicit_user_confirmed=True, json=target, timeout=30).status_code
-        except requests.RequestException:
-            pass
-        if code == 429:
-            return Decision("PENDING_READBACK", "PATCH_RATE_LIMITED", {**evidence, "http_status": code})
-        _, updated, _ = self.live.request(endpoint)
-        verified = updated.get("id") == alpha_id and all(
-            set(updated.get(key) or []) == set(value) if key == "tags" else updated.get(key) == value for key, value in target.items()
-        )
-        return Decision("SYNCED" if verified else "PENDING_READBACK", "READBACK_MATCHED" if verified else "PATCH_UNVERIFIED",
-                        {**evidence, "http_status": code, "readback_tags": updated.get("tags"), "readback_name": updated.get("name")})
+        return verified_tag_patch(self.live, alpha_id, target, evidence)
 
     def sc_is_current(self, alpha_id: str) -> bool:
         row = self.store.latest("ra_sc", alpha_id)

@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import sqlite3
 import time
 from contextlib import ExitStack, closing
@@ -17,9 +18,11 @@ from wq_research_v2.alpha_screening import BatchScreen
 from wq_research_v2.auth_session import BrainAuthSession
 from wq_research_v2.config_loader import LEDGER_DB_PATH, SC_CACHE_DB_PATH
 from wq_research_v2.sc_local import LocalSCEngine
+from wq_research_v2.runtime_control import DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, exclusive_platform_worker
 
 REGIONS_IN_THEME = {"USA", "EUR", "ASI", "GLB", "CHN", "GBR", "DEU", "AMR", "JPN", "KOR", "HKG", "TWN", "IND"}
 POLL_SECONDS = 600
+IS_WINDOWS = os.name == "nt"
 NEXT_STEPS = {
     "ready": "Review current BRAIN checks and submit manually",
     "pc-rescue": "Use the PC histogram to choose one PC-reduction trial",
@@ -124,6 +127,8 @@ def screen_command(args) -> int:
         return 0
     if args.apply_tags and not args.live:
         raise SystemExit("--apply-tags requires --live")
+    if args.live and IS_WINDOWS:
+        raise SystemExit("Run live screening on Guangzhou under the JobOS worker lock")
     max_live = args.max_live if action == "scan" else 0
     if max_live < 0:
         raise SystemExit("--max-live cannot be negative")
@@ -134,6 +139,8 @@ def screen_command(args) -> int:
     if args.archive:
         sources["archive"] = args.archive
     with ExitStack() as stack:
+        if args.live:
+            stack.enter_context(exclusive_platform_worker(DEFAULT_CONTROL_PATH.parent / PLATFORM_LOCK_FILENAME))
         store = stack.enter_context(closing(ScreenStore(args.db)))
         client = stack.enter_context(closing(BrainAuthSession())) if args.live else None
         cache = stack.enter_context(closing(LocalSCEngine(args.sc_cache))) if client else None

@@ -18,6 +18,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import shlex
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -37,6 +40,7 @@ from wq_research_v2.auth_session import (  # noqa: E402
 )
 from wq_research_v2.pc_poller import classify_readonly_check_payload  # noqa: E402
 from wq_research_v2.sc_local import LocalSCEngine  # noqa: E402
+from wq_research_v2.runtime_control import PLATFORM_LOCK_FILENAME, WorkerPoolBusyError, exclusive_platform_worker  # noqa: E402
 
 # 默认留空，建议通过命令行传入 Alpha ID；也可手动填入后直接运行。
 ALPHA_IDS: list[str] = []
@@ -589,12 +593,30 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(arguments)
     try:
         alpha_ids = parse_ids(args.ids)
     except ValueError as exc:
         print(f"[参数错误] {exc}", file=sys.stderr)
         return EXIT_FAILED
+
+    if os.name == "nt":
+        path = "scripts/ops/提交因子/submit_alphas_v2.py"
+        command = ('release=$(systemctl show worldquant-route1-eur.service -p WorkingDirectory --value) && '
+                   'test -n "$release" && cd "$release" && '
+                   f'exec /root/miniconda3/bin/python {shlex.quote(path)} ' + shlex.join(arguments))
+        return subprocess.run(["ssh", "-o", "BatchMode=yes", "guangzhou", command], check=False).returncode
+    root = REPO_ROOT / "data" / "job_os"
+    try:
+        with exclusive_platform_worker(root / PLATFORM_LOCK_FILENAME):
+            return _run_manual_pipeline(args, alpha_ids)
+    except WorkerPoolBusyError as exc:
+        print(f"[互斥] 广州 JobOS worker 尚未收口。{exc}", file=sys.stderr)
+        return EXIT_PENDING
+
+
+def _run_manual_pipeline(args: argparse.Namespace, alpha_ids: list[str]) -> int:
 
     mode_label = "只读四阶预检 (--check-only)" if args.check_only else "完整四阶校验并提交 (v2)"
     print(f"=== {mode_label} | 数量={len(alpha_ids)} | ID={', '.join(alpha_ids)} ===", flush=True)

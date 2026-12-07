@@ -14,8 +14,8 @@ import json
 import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Optional
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
+from typing import Any, Callable, Optional
 
 from wq_research_v2.expr_validator import ExprValidator
 from wq_research_v2.ledger_store import LedgerStore
@@ -24,6 +24,8 @@ from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date
 
 MAX_THREADS_GLB = 3
 MAX_THREADS_OTHER_REGION = 4
+JOB_OS_COMPLETION_UNCONFIRMED = "JobOS: platform completion unconfirmed"
+TERMINAL_SIMULATION_STATUSES = {"COMPLETE", "WARNING", "ERROR"}
 
 
 def max_threads_for_region(region: Optional[str]) -> int:
@@ -63,6 +65,25 @@ class WeightedSlotSemaphore:
         self._region_threads_in_flight: dict[str, int] = {}
         self._cond = threading.Condition()
 
+    def set_limits(
+        self,
+        max_slots: int,
+        max_per_region: int | None = None,
+        region_caps: dict[str, int] | None = None,
+    ) -> None:
+        if not 1 <= max_slots <= MAX_THREADS_OTHER_REGION:
+            raise ValueError("Runtime slots must be in 1..4")
+        with self._cond:
+            self._available += max_slots - self.max_slots
+            self.max_slots = max_slots
+            self.max_per_region = max_slots if max_per_region is None else max(1, min(max_per_region, max_slots))
+            if region_caps is not None:
+                self.region_caps = {
+                    region.upper(): max(1, min(cap, max_threads_for_region(region)))
+                    for region, cap in region_caps.items()
+                }
+            self._cond.notify_all()
+
     @property
     def available(self) -> int:
         with self._cond:
@@ -90,8 +111,8 @@ class WeightedSlotSemaphore:
 
     def acquire(self, weight: int = 1, timeout: Optional[float] = None, *, region: Optional[str] = None) -> bool:
         w = int(weight)
-        if w < 1 or w > self.max_slots:
-            raise ValueError(f"Invalid slot weight {w} for max_slots={self.max_slots}")
+        if w < 1:
+            raise ValueError(f"Invalid slot weight {w}")
         deadline = (time.monotonic() + timeout) if timeout is not None else None
         reg = str(region).upper() if region else None
         with self._cond:
@@ -111,6 +132,8 @@ class WeightedSlotSemaphore:
 
     def try_acquire(self, weight: int = 1, *, region: Optional[str] = None) -> bool:
         w = int(weight)
+        if w < 1:
+            raise ValueError(f"Invalid slot weight {w}")
         reg = str(region).upper() if region else None
         with self._cond:
             if not self._can_acquire_locked(w, reg):
@@ -400,8 +423,10 @@ class SimRunner:
         weight: int,
         *,
         already_acquired: bool = False,
-    ) -> dict[str, int]:
+        pre_post_guard: Callable[[str, list[dict[str, Any]]], bool] | None = None,
+    ) -> dict[str, int] | None:
         region = str(chunk[0]["region"]).upper() if chunk else ""
+        managed = pre_post_guard is not None
         if not already_acquired:
             self.semaphore.acquire(weight=weight, region=region)
         slot_released = False
@@ -427,6 +452,10 @@ class SimRunner:
             for attempt in range(self.max_post_429_retries + 1):
                 self.quota.wait_if_circuit_open()
                 self._pace_post_submission()
+                if pre_post_guard is not None and not pre_post_guard(batch_id, chunk):
+                    return None
+                if pre_post_guard is not None:
+                    self.ledger.update_batch_progress(batch_id, "RUNNING", progress_url="")
                 now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 for t in chunk:
                     t["status"] = "SUBMITTED"
@@ -437,7 +466,10 @@ class SimRunner:
                     resp = self.client.post("/simulations", json=body, timeout=45)
                 except Exception as exc:
                     _release_slot_once()
-                    return self._reconcile_once_chunk(chunk, None, f"POST exception: {type(exc).__name__}")
+                    return self._reconcile_once_chunk(
+                        chunk, None, f"POST exception: {type(exc).__name__}",
+                        platform_completion_unconfirmed=managed,
+                    )
 
                 if resp.status_code == 429 and attempt < self.max_post_429_retries:
                     # HTTP 429 on POST /simulations rejects BEFORE creation (zero quota spent, no Location).
@@ -457,13 +489,18 @@ class SimRunner:
             if resp is None or resp.status_code not in (200, 201):
                 code = resp.status_code if resp is not None else "NONE"
                 _release_slot_once()
-                return self._reconcile_once_chunk(chunk, None, f"POST HTTP {code}")
+                rejected = resp is not None and 400 <= resp.status_code < 500 and resp.status_code != 408
+                return self._reconcile_once_chunk(
+                    chunk, None, f"POST HTTP {code}", platform_completion_unconfirmed=managed and not rejected,
+                )
 
             progress_url = resp.headers.get("Location") or resp.headers.get("location")
             self.ledger.update_batch_progress(batch_id, "RUNNING", progress_url=progress_url)
             if not progress_url:
                 _release_slot_once()
-                return self._reconcile_once_chunk(chunk, None, "Missing Location header")
+                return self._reconcile_once_chunk(
+                    chunk, None, "Missing Location header", platform_completion_unconfirmed=managed,
+                )
 
             # Poll simulation until server finishes, then IMMEDIATELY release the simulation slot
             # BEFORE fetching 8x2 child alpha metadata payloads -> maximizes slot utilization!
@@ -476,7 +513,8 @@ class SimRunner:
                 chunk,
                 progress_url,
                 poll_res["reason"],
-                cancel_zombie=bool(poll_res.get("cancel_zombie", False)),
+                cancel_zombie=not managed and bool(poll_res.get("cancel_zombie", False)),
+                platform_completion_unconfirmed=managed,
             )
             _release_slot_once()
             return res
@@ -533,7 +571,7 @@ class SimRunner:
                 time.sleep(wait)
                 continue
 
-            if status in ("COMPLETE", "WARNING", "ERROR") or data.get("alpha") or data.get("children"):
+            if status in TERMINAL_SIMULATION_STATUSES or data.get("alpha") or data.get("children"):
                 return {"kind": "DONE", "data": data}
             time.sleep(self.poll_interval_sec)
 
@@ -616,11 +654,16 @@ class SimRunner:
     def _ingest_completed_progress(self, chunk: list[dict[str, Any]], data: dict[str, Any]) -> dict[str, int]:
         completed = unobserved = errors = 0
         children = data.get("children")
+        settled = {"COMPLETED_FULL", "COMPLETED_QUICK", "RESULTS_UNOBSERVED"}
         child_results: list[tuple[Optional[str], Optional[str]]] = []
 
         if isinstance(children, list) and len(chunk) > 1:
             with ThreadPoolExecutor(max_workers=min(4, max(1, len(children)))) as fetch_pool:
-                child_results = list(fetch_pool.map(self._fetch_child_result, children))
+                child_results = [(None, None)] * len(children)
+                pending = {fetch_pool.submit(self._fetch_child_result, child): idx
+                           for idx, child in enumerate(children[:len(chunk)]) if chunk[idx]["status"] not in settled}
+                for future in as_completed(pending):
+                    child_results[pending[future]] = future.result()
         else:
             aid_single = data.get("alpha")
             err_single = None if aid_single else (f"Sim ERROR: {str(data.get('message') or '')[:120]}" if str(data.get("status", "")).upper() == "ERROR" else "Missing child alpha_id")
@@ -638,6 +681,8 @@ class SimRunner:
                     alpha_payloads[futs[fut]] = fut.result()
 
         for idx, t in enumerate(chunk):
+            if t["status"] in settled:
+                continue
             aid = alpha_ids[idx] if idx < len(alpha_ids) else None
             if not aid:
                 err_msg = (child_errs[idx] if idx < len(child_errs) and child_errs[idx] else "Missing child alpha_id")
@@ -679,6 +724,7 @@ class SimRunner:
         batch_size: int = 8,
         should_stop: Optional[Any] = None,
         on_batch_complete: Optional[Any] = None,
+        pre_post_guard: Callable[[str, list[dict[str, Any]]], bool] | None = None,
     ) -> dict[str, int]:
         """Zero-barrier continuous rolling multi-region pipeline.
 
@@ -702,14 +748,17 @@ class SimRunner:
         with ThreadPoolExecutor(max_workers=self.max_slots) as pool:
             while pending_queue or active_futs:
                 # 1. Fill every available global + per-region slot without waiting for slow stragglers!
-                if pending_queue and not (should_stop and should_stop()):
+                if pending_queue:
                     dispatched = True
-                    while dispatched and pending_queue:
+                    while dispatched and pending_queue and not (should_stop and should_stop()):
                         dispatched = False
                         for i, (bid, reg, w, chunk) in enumerate(pending_queue):
                             if self.semaphore.try_acquire(weight=w, region=reg):
                                 pending_queue.pop(i)
-                                fut = pool.submit(self._run_chunk, bid, chunk, w, already_acquired=True)
+                                kwargs = {"already_acquired": True}
+                                if pre_post_guard is not None:
+                                    kwargs["pre_post_guard"] = pre_post_guard
+                                fut = pool.submit(self._run_chunk, bid, chunk, w, **kwargs)
                                 active_futs[fut] = (bid, reg, len(chunk), time.monotonic())
                                 dispatched = True
                                 break
@@ -722,10 +771,8 @@ class SimRunner:
                     continue
 
                 # 2. Wait only until the FIRST active simulation finishes, then immediately refill!
-                done_set = set()
-                for fut in as_completed(list(active_futs.keys())):
-                    done_set.add(fut)
-                    break
+                done_set, _ = wait(active_futs, timeout=15 if pre_post_guard is not None else None,
+                                   return_when=FIRST_COMPLETED)
 
                 for fut in done_set:
                     bid, reg, n_items, t0 = active_futs.pop(fut)
@@ -734,6 +781,8 @@ class SimRunner:
                         res = fut.result()
                     except Exception:
                         res = {"completed": 0, "unobserved": n_items, "errors": 1}
+                    if res is None:
+                        continue
                     self.ledger.update_batch_progress(bid, "DONE")
                     summary["batches_done"] += 1
                     summary["completed"] += res["completed"]
@@ -751,6 +800,7 @@ class SimRunner:
         reason: str,
         *,
         cancel_zombie: bool = False,
+        platform_completion_unconfirmed: bool = False,
     ) -> dict[str, int]:
         """Reconcile-once-never-resend protocol: read-only check once, cancel confirmed stuck zombie, else RESULTS_UNOBSERVED."""
         for t in chunk:
@@ -758,11 +808,15 @@ class SimRunner:
 
         zombie_canceled = False
         if progress_url:
+            self.ledger.reserve_reconcile([t["task_id"] for t in chunk])
             try:
                 resp = self.client.get(progress_url, timeout=30)
                 if resp.status_code == 200 and (resp.text or "").strip():
                     data = resp.json()
-                    if data.get("alpha") or data.get("children"):
+                    if (data.get("alpha") or data.get("children") or (
+                        platform_completion_unconfirmed
+                        and str(data.get("status", "")).upper() in TERMINAL_SIMULATION_STATUSES
+                    )):
                         return self._ingest_completed_progress(chunk, data)
                 # Even if GET returned HTTP 200 with empty body + Retry-After, cancel confirmed stalled zombie!
                 if cancel_zombie and resp.status_code == 200 and hasattr(self.client, "delete_simulation"):
@@ -776,6 +830,7 @@ class SimRunner:
                 pass
 
         suffix = " [zombie DELETE OK]" if zombie_canceled else ""
+        prefix = JOB_OS_COMPLETION_UNCONFIRMED if platform_completion_unconfirmed else "Unobserved after 1 reconcile"
         for t in chunk:
-            self.ledger.mark_reconcile_failed_unobserved(t["task_id"], f"Unobserved after 1 reconcile: {reason}{suffix}")
+            self.ledger.mark_reconcile_failed_unobserved(t["task_id"], f"{prefix}: {reason}{suffix}")
         return {"completed": 0, "unobserved": len(chunk), "errors": 0}

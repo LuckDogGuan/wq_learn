@@ -203,12 +203,12 @@ class BrainAuthSession:
             )
             self._net_thread.start()
 
-    def stop_background_monitors(self) -> None:
+    def stop_background_monitors(self, *, wait_for_monitors: bool = False) -> None:
         self._stop_event.set()
         self.network_available.set()
         for t in (self._refresh_thread, self._net_thread):
             if t is not None and t.is_alive():
-                t.join(timeout=2.0)
+                t.join(timeout=None if wait_for_monitors else 2.0)
 
     def _auth_refresh_loop(self) -> None:
         while not self._stop_event.wait(timeout=min(self.refresh_interval_sec, 60.0)):
@@ -307,6 +307,6 @@ class BrainAuthSession:
             )
         return self.request("PATCH", endpoint, **kwargs)
 
-    def close(self) -> None:
-        self.stop_background_monitors()
+    def close(self, *, wait_for_monitors: bool = False) -> None:
+        self.stop_background_monitors(wait_for_monitors=wait_for_monitors)
         self.session.close()

@@ -24,7 +24,7 @@ PC_READ_MAX_ATTEMPTS = 6
 
 
 class ScreenEvidence:
-    def __init__(self, store: ScreenStore, client: Any, cache: LocalSCEngine, *, pace=1.0):
+    def __init__(self, store: ScreenStore, client: Any, cache: LocalSCEngine, *, pace=1.0, deadline: datetime | None = None):
         self.store = store
         self.client = client
         self.cache = cache
@@ -36,6 +36,7 @@ class ScreenEvidence:
         self.pool_fresh = False
         self.pool_synced_at: datetime | None = None
         self.metadata: dict[tuple[str, ...], str | None] = {}
+        self.deadline = deadline
 
     def get(self, endpoint: str, **kwargs):
         return self._send(self.client.get, endpoint, **kwargs)
@@ -45,6 +46,11 @@ class ScreenEvidence:
 
     def _send(self, method, endpoint: str, **kwargs):
         wait = max(self.last_request + self.pace, self.paused_until) - time.monotonic()
+        if self.deadline is not None:
+            remaining = (self.deadline - datetime.now(timezone.utc)).total_seconds() - max(wait, 0)
+            if remaining <= 1:
+                raise requests.Timeout("Screening deadline reached")
+            kwargs["timeout"] = min(kwargs.get("timeout", 30), remaining)
         if wait > 0:
             time.sleep(wait)
         self.last_request = time.monotonic()
