@@ -263,3 +263,22 @@ python scripts/ops/sync_and_screen_local.py --source 'C:\path\to\ledger-snapshot
 3. **检查首窗与派发效果**。主题窗口开启后核对激活、QUICK 回收及满足资格的 FULL 倍率。修复上线后分别检查旧轮收口、GLB 小批未观测率与 A/B 终检产出。
 4. **用两臂数据决定下轮单轴**。候选按真实失败项和缺口排序，每次只改一个表达式参数或设置，保留原始 lineage 与既有止损条件。
 5. **不可逾越的红线**：严格 D1-Only（`delay == 1`）、永久禁止 `+ / * / trade_when`、单条信号最多 `2` 个数据类别、绝不自动调用 `POST /alphas/{id}/submit`、`GLB` 最多 `3` 线程 / 其他地区最多 `4` 线程、PC / 回测 / 提交三者严格互斥。
+
+---
+
+## 六、2026-12-07 上午上线与阻断核销验收记录
+
+- **代码收尾与本地验收**：
+  - 提取公共函数 `job_schedule_key`（[job_os_manager.py](../../../wq_research_v2/src/wq_research_v2/job_os_manager.py#L185-L194)），将 [daemon_ra_runner.py](../../../wq_research_v2/src/wq_research_v2/daemon_ra_runner.py#L2531-L2532) 生成 `progress.json` 的排序键与实际调度对齐，并在 [test_job_os_manager.py](../../../wq_research_v2/tests/test_job_os_manager.py#L160-L168) 新增单测覆盖；
+  - 本地全量回归 **`254 passed in 63.51s`**，AST 与 `git diff --check` 全部通过；
+  - 54 个 JobOS 相关改动与文档已干净提交至 `codex/local-sc-ppac-speedup`（commit `a4e8626`，未含 `.scratch/` 实验目录）。
+- **广州生产发布与回退指针**：
+  - 于休眠窗口（`SLEEP_UNTIL_NY_ROLLOVER`，受管在途 `0`）部署新 release：`/root/worldquont/releases/jobos_p0_fix_20261207_zJ8praRo`；
+  - 同步更新 `/etc/systemd/system/worldquant-route1-eur.service.d/50-jobos.conf` 与 `/etc/systemd/system/worldquant-glb-topdiv-theme-20261207.service` 的 `WorkingDirectory` 指向新目录；回退备份保存于新 release 目录内（`previous_50_jobos.conf`、`previous_theme.service`、`previous_runtime.json`，原版目录为 `jobos_glb_theme_20261206_Rv5Rd8Lt`）；
+  - 重启后服务 `active (running)`（Main PID `1354483`，内存约 `58.4 MiB / 512 MiB`，`NRestarts = 0`）；
+  - 运行 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary` 验证通过：输出紧凑摘要（`remaining_days = 3.2`，`rollout_phase = 3`，`state = SLEEP_UNTIL_NY_ROLLOVER`），且 `progress.json` 首列排队已由旧 `ROLL-2-USA-*` 切换为 `ROLL-1-GBR-92f3689635c531a6c1`。
+- **34 批历史阻断只读查验与合规核销**：
+  - 对全部 34 批 `platform_drain_blockers` 逐批串行只读 `GET <progress_url>`（0.5s 间隔，零 `POST` / 零 `/check` / 零 `DELETE`）：
+    - **已核销 `11` 批（`88` 条 `sim_tasks`）**：`3` 批返回 `HTTP 200 status=COMPLETE`（`ROLL-1-GLB-4420126d60216d8743-000`、`ROLL-1-GLB-d26480491dfdec7426-004`、`ROLL-2-USA-e0d7998ad28fb599ec-002`），`8` 批返回 `HTTP 404`（平台已过期清理）；在 `pause-all` 确认 `PAUSED` 后逐批执行 `confirm-drained` 写入观测证据，并立即 `resume-all` 恢复 `SLEEP_UNTIL_NY_ROLLOVER`；
+    - **保留未核销 `23` 批**：`18` 批仍返回 `HTTP 200 + Retry-After: 5.0`（`progress = 0.9 / 0.8 / 0.1`），`5` 批返回 `HTTP 500`（含 `S3-ROLL-1-GLB-331d535f018ec3a85e-S34-00001` 与 4 批 `ROLL-1-GLB-*`）；
+  - 核销后复查 `status --summary`：`platform_drain_blocker_count` 已由 **`34` 降至 `23`**，剩余 23 批在确认平台终态或支持工单前继续按红线保留门禁。
