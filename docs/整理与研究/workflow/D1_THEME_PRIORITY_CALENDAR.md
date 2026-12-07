@@ -6,16 +6,17 @@
 
 | 纽约活动窗口 | 上海时间 | 路线与坐标 | 适用条件和优先级 |
 |---|---|---|---|
-| **2026-12-07 至 2027-01-03**，含首尾两日 | **2026-12-07 13:00 起，2027-01-04 13:00 截止** | 已授权独立主题小批 · `GLB / TOPDIV3000 / D1` | 合格 Alpha 为 Theme **2×**。合格 RAA Child 或使用至少一个平台标记低使用率字段的单数据集 Alpha 可到 **3×**。按适用档位计算，剔除使用 `techindi_model` 的 Alpha。本窗口主题入队优先级为 `1`。 |
-| 首批激活 | **2026-12-07 13:00:30** | JobOS · 4 批、16 条 QUICK | 已预备顺序为 `model140 → other635 → model170`。现有在途收口后切到主题批次；按官方 Theme 字段回读补充 3× 候选。首批执行与配额证据见[运行台账](../records/experiments/GLB_TOPDIV3000_THEME_AND_QUOTA_20261206.md)。 |
+| **2026-12-07 至 2027-01-03**，含首尾两日 | **2026-12-07 13:00 起，2027-01-04 13:00 截止** | 全线主题最高优先 · `GLB / TOPDIV3000 / D1` | 合格 Alpha 为 Theme **2×**；合格 RAA Child 或使用至少一个平台标记低使用率/`theme=true` 字段的单数据集 Alpha 可到 **3×**（合并 Pyramid 达 **3.2×–3.4×**）。剔除 `techindi_model` 与低覆盖 `finnews_nlp_scores`（最高覆盖 46.2%，留观察池）。JobOS 自动以 `priority=1` 排在所有普通地区任务之前，默认维持 **8–10 天总队列（目标 9 天 = 43,200 条，其中主题常备 ~6 天 = 28,800 条）**，总余量 **< 3 天（或主题余量 < 2 天）** 时自动补入新一波高倍率主题批次。 |
+| 10 数据集+官方 3× 扩容 | **2026-12-07 14:00 起持续运行至 2027-01-04** | JobOS · 单批 4 条 / 每作业 128 条 QUICK + 自动晋级 S3/4 FULL | 首选推荐五集 `analyst10 → news36 → model307 → other327 → other546` + 对照五集 `fundamental44 / model140 / model170 / other635 / stock_cluster_dl` + 官方 `theme=true` 高覆盖 3× 字段（实盘已验 333 个达标字段，其中 125 个 3× 候选：49 个 3.4×、76 个 3.3×、171 个 2.4×）。主题 `Sh>=1.25, Fit>=0.55` 种子立即以 `priority=1` 抢占晋级 FULL 核验 `MATCHES_THEMES`。 |
 
 [BRAIN 活动公告](https://platform.worldquantbrain.com/messages/announcements) · [GLB 主题字段筛选](https://platform.worldquantbrain.com/data/data-fields?delay=1&instrumentType=EQUITY&region=GLB&theme=true&universe=TOPDIV3000)
 
 ## 候选怎么排
 
-1. **先过时间和资格。** 按公告确认账户适用性、有效期、Region、Delay、Universe、Alpha 类型及字段条件。窗口内有获授权且有可跑候选的主题时，先排主题。窗口结束或无可跑主题候选时，按常规路线接续。对 GLB 等受限地区沿用项目授权规则。
+1. **先定候选范围。** 适用于所有路线。按路线门槛、地区授权和用户排除项确定可跑范围。按公告确认主题有效期、账户适用性、Region、Delay、Universe、Alpha 类型及字段条件。用户明确指定运行顺序时，按该顺序在允许范围内执行。
 2. **再按完整 Alpha 的最终倍率降序。** 本表的最终倍率指 Theme 与 Pyramid 的合并质量倍率，计算为 `1 + Σ(实际适用倍率 − 1)`。同一活动取实际命中的一个档位。单条 Alpha 混用多个 Pyramid 时，Pyramid 项取最低有效倍率，再参与合并。例：Theme 3×、Pyramid 1.3× 合并为 **3.3×**；Theme 2×、Pyramid 1.4× 合并为 **2.4×**。 [官方主题概览](https://platform.worldquantbrain.com/learn/documentation/themes/overview-themes) · [合并与取低规则](https://support.worldquantbrain.com/hc/zh-cn/community/posts/43529198653719)
 3. **回测前用有证据的预估，回测后以实读重排。** 用公告、官方 Theme 字段和当日 Pyramid 倍率估算。3× 字段条件应由官方 Theme 筛选回读佐证。完整 Alpha 回测后，核对适用倍率及 `MATCHES_THEMES`、`MATCHES_PYRAMID`，再决定晋级。倍率相同，优先安排较早到期且来得及收口的活动，再看同口径产出和字段质量。进入终检仍按项目的 RA、SC、正交、PC 和同簇 Margin 规则。
+4. **地区难易只兜底。** 无活动加成时继续按可用 Pyramid 倍率排序。排除后没有证据支持的高倍率候选时，再按地区和类别的有效回收、过线率、字段覆盖、流动性及终检成本安排。
 
 ## 2026-12-07 至 2027-01-03 · GLB 补筛名单
 

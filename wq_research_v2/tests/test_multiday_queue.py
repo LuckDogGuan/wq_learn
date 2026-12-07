@@ -30,7 +30,8 @@ def test_refill_threshold_and_geographic_gate(tmp_path):
             "delay": 1, "source": "test fixture", "fields": rows}), encoding="utf-8")
     with closing(LedgerStore(db)) as ledger:
         manager = JobOSManager(db)
-        summary = refill_queue(manager, root, DEFAULT_REGION_ORDER, ledger, 8)
+        summary = refill_queue(manager, root, DEFAULT_REGION_ORDER, ledger, 8,
+                               target_days=3.0, low_waterline_days=1.0, max_runway_days=5.0)
         assert summary["queued"] == 24
         jobs = manager.list_jobs()
         assert sum(job.planned_items for job in jobs if job.region == "EUR") == 16
@@ -42,13 +43,16 @@ def test_refill_threshold_and_geographic_gate(tmp_path):
                     assert validated_categories(item["expression"],
                         {f"field_{job.region}_{i}": "fundamental" for i in range(8)}, spec["settings"]) == ("fundamental",)
                     assert spec["settings"]["delay"] == 1
-        assert refill_queue(manager, root, DEFAULT_REGION_ORDER, ledger, 8)["queued"] == 0
+        assert refill_queue(manager, root, DEFAULT_REGION_ORDER, ledger, 8,
+                            target_days=3.0, low_waterline_days=1.0, max_runway_days=5.0)["queued"] == 0
         for job in jobs:
             manager.suspend_job(job.job_id, "test")
-        next_tranche = refill_queue(manager, root, GLB_REGION_ORDER, ledger, 8)
+        next_tranche = refill_queue(manager, root, GLB_REGION_ORDER, ledger, 8,
+                                    target_days=3.0, low_waterline_days=1.0, max_runway_days=5.0)
         assert next_tranche["blocked"] == "MISSING_D1_METADATA:GLB/TOP3000"
         assert next_tranche["queued"] == 0
-        next_tranche = refill_queue(manager, root, DEFAULT_REGION_ORDER, ledger, 8)
+        next_tranche = refill_queue(manager, root, DEFAULT_REGION_ORDER, ledger, 8,
+                                    target_days=3.0, low_waterline_days=1.0, max_runway_days=5.0)
         assert next_tranche["queued"] == 8
         assert {manager.get_job(job_id).region for job_id in next_tranche["jobs"]} == {"GBR"}
 
@@ -66,11 +70,64 @@ def test_refill_glb_top3000_writes_independently_tracked_batches_of_four(tmp_pat
 
     with closing(LedgerStore(db)) as ledger:
         manager = JobOSManager(db)
-        refill_queue(manager, root, GLB_REGION_ORDER, ledger, 8, target_days=4)
+        refill_queue(manager, root, GLB_REGION_ORDER, ledger, 8, target_days=4, low_waterline_days=1.0, max_runway_days=5.0)
         glb, = (job for job in manager.list_jobs() if job.region == "GLB")
         specs = [manager.read_job_spec(glb, path) for path in glb.spec_paths]
         assert [len(spec["items"]) for spec in specs] == [4, 4]
         assert len({spec["batch_id"] for spec in specs}) == 2
+
+
+def test_theme_first_multiplier_priority_and_8_to_10_day_runway(tmp_path):
+    root = tmp_path / "job_os"
+    metadata = root / "metadata"
+    metadata.mkdir(parents=True)
+    db = tmp_path / "fixture.db"
+    theme_rows = [
+        {"id": "anl10_cpsfy2_pred_surps_v1_6286", "dataset_id": "analyst10", "category_id": "analyst",
+         "type": "MATRIX", "coverage": 1.0, "dateCoverage": 1.0, "pyramidMultiplier": 1.4, "officialTheme3x": True,
+         "expectedMergedMultiplier": 3.4},
+        {"id": "mws36_sentiment_positive_confidence", "dataset_id": "news36", "category_id": "news",
+         "type": "MATRIX", "coverage": 0.85, "dateCoverage": 0.95, "pyramidMultiplier": 1.3, "officialTheme3x": True,
+         "expectedMergedMultiplier": 3.3},
+        {"id": "tech_bad", "dataset_id": "techindi_model", "category_id": "model",
+         "type": "MATRIX", "coverage": 0.99, "dateCoverage": 0.99, "pyramidMultiplier": 1.5, "officialTheme3x": True},
+        {"id": "finnews_obs", "dataset_id": "finnews_nlp_scores", "category_id": "news",
+         "type": "MATRIX", "coverage": 0.90, "dateCoverage": 0.90, "pyramidMultiplier": 1.4},
+    ]
+    (metadata / "GLB-TOPDIV3000.json").write_text(json.dumps({
+        "region": "GLB", "universe": "TOPDIV3000", "delay": 1, "source": "theme fixture", "fields": theme_rows,
+    }), encoding="utf-8")
+    for region, universe in (("EUR", "TOP1200"), ("USA", "TOP3000")):
+        rows = [{"id": f"f_{region}_{i}", "dataset_id": f"ds{i}", "category_id": "model",
+                 "type": "MATRIX", "coverage": 0.9, "dateCoverage": 0.8} for i in range(6)]
+        (metadata / f"{region}.json").write_text(json.dumps({
+            "region": region, "universe": universe, "delay": 1, "source": "fixture", "fields": rows,
+        }), encoding="utf-8")
+
+    with closing(LedgerStore(db)) as ledger:
+        manager = JobOSManager(db)
+        # Default policy: target 9.0 days, low waterline 3.0 days, max 10.0 days (with cap=8 -> target=72, theme_target=48)
+        summary = refill_queue(manager, root, GLB_REGION_ORDER, ledger, 8, today_est="2026-12-07")
+        assert summary["theme_queued"] == 48
+        assert summary["queued"] == 72  # 48 Theme (6d) + 16 EUR (2d) + 8 USA (1d) = 72 (9d in 8-10d band!)
+        jobs = manager.list_jobs()
+        theme_jobs = [j for j in jobs if j.job_id.startswith("THEME-")]
+        assert theme_jobs and all(j.priority == 1 and j.universe == "TOPDIV3000" for j in theme_jobs)
+        for tj in theme_jobs:
+            for sp in tj.spec_paths:
+                spec = manager.read_job_spec(tj, sp)
+                assert len(spec["items"]) <= 4
+                for it in spec["items"]:
+                    assert it["dataset_id"] not in {"techindi_model", "finnews_nlp_scores"}
+        # Above 3-day low waterline (runway=72 >= 24) and theme_runway=48 >= 16 -> no refill
+        assert refill_queue(manager, root, GLB_REGION_ORDER, ledger, 8, today_est="2026-12-07")["queued"] == 0
+        # Outside theme window (2027-02-01) -> falls back to regional order only
+        db2 = tmp_path / "fallback.db"
+        with closing(LedgerStore(db2)) as ledger2:
+            mgr2 = JobOSManager(db2)
+            fb = refill_queue(mgr2, root, DEFAULT_REGION_ORDER, ledger2, 8,
+                              target_days=3.0, low_waterline_days=1.0, max_runway_days=5.0, today_est="2027-02-01")
+            assert fb["theme_queued"] == 0 and fb["queued"] == 24
 
 
 @pytest.mark.parametrize("crash_boundary", [None, "refresh", "enqueue"])

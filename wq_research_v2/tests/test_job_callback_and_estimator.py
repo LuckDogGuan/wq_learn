@@ -283,8 +283,8 @@ def test_full_queue_does_not_block_completion_callback(tmp_path):
     manager, parent = _record_job(tmp_path, "QUICK", [("BEST", "rank(field_a)", 1.4, [], "COMPLETED_QUICK")])
     spec_path = tmp_path / "NEXT-001.json"
     spec_path.write_text(json.dumps({"batch_id": spec_path.stem, "region": "EUR", "universe": "TOP1200",
-                                     "simulation_mode": "QUICK", "items": [{}] * 5}), encoding="utf-8")
-    manager.enqueue_job("NEXT", "Next", "EUR", "TOP1200", "S12", "QUICK", "NEXT-", 5, spec_paths=[spec_path], daily_hard_cap=1)
+                                     "simulation_mode": "QUICK", "items": [{}] * 10}), encoding="utf-8")
+    manager.enqueue_job("NEXT", "Next", "EUR", "TOP1200", "S12", "QUICK", "NEXT-", 10, spec_paths=[spec_path], daily_hard_cap=1)
     engine = JobCallbackEngine(manager, tmp_path / "reports", field_categories=_categories)
     report = engine.on_job_completed(parent, daily_hard_cap=1)
     assert report["stage34_derivation"] == "BLOCKED_QUEUE_CAPACITY"

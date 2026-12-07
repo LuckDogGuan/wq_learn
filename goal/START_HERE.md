@@ -1,10 +1,10 @@
 # WorldQuant BRAIN D1-Only 启动
 
-默认路线以 [运行配置](run_config.json) 的 `default_track_id` 为准。启动前应用 `AGENTS.md` 和 `wq-d1-closed-loop`。
+默认路线以 [运行配置](run_config.json) 的 `default_track_id` 为准。启动前应用 [AGENTS.md](../AGENTS.md)。
 
-接班广州现有服务时，先只读核对 `worldquant-route1-eur.service` 的发布目录、JobOS 参数和运行状态。研究路线默认值与广州服务启动参数分别生效。JobOS 的日常地区顺序为 `EUR → USA → GBR → IND → ASI`，获本轮授权后通过显式 `--region EUR,USA,GLB,GBR,IND,ASI` 纳入 GLB。主题资格和有效期以主题排程为准。
+接班广州现有服务时，先只读核对 `worldquant-route1-eur.service` 的发布目录、JobOS 参数和运行状态。研究路线默认值与广州服务启动参数分别生效。地区列表用于限定授权范围和倍率证据不足时兜底，获本轮授权后方可纳入 GLB。启动验收同时核对部署版的实际选单顺序。
 
-选题、补队或接班前，按活动日期核对当前主题和倍率顺序。调整入口为 [D1 主题优先排程](../docs/整理与研究/workflow/D1_THEME_PRIORITY_CALENDAR.md)。
+选题、补队、派发或晋级时，所有路线默认按完整 Alpha 的最终倍率降序。有效主题计入加成，无主题时比较 Pyramid。用户指定顺序优先，排除后没有高倍率候选时按地区难易接续。调整入口为 [D1 主题优先排程](../docs/整理与研究/workflow/D1_THEME_PRIORITY_CALENDAR.md)。
 
 检查储备、调整初筛门槛或准备二次优化时，读取 [D1 仓库研究记忆](../docs/memory/D1_RESEARCH_MEMORY.md)。
 
@@ -25,7 +25,7 @@
 ## 显式启动路线 ④
 
 ```text
-按 wq-d1-closed-loop 启动路线④。应用 AGENTS.md，先读 forge handoff 摘要，按案例编号验真上轮有效和无效结果，再派 DSH 只读核验并确定下一轮的单一变量。保留完整日志和台账。
+启动路线④。应用 AGENTS.md，先读 forge handoff 摘要，按案例编号验真上轮有效和无效结果，再派 DSH 只读核验并确定下一轮的单一变量。保留完整日志和台账。
 ```
 
 在仓库根目录执行。主控用 Codex CLI，子代理用 DSH。

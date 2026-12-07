@@ -1,7 +1,10 @@
-# JobOS 多日滚动排期、六地优先级与额度安排（2026-12-05 版）
+# JobOS 多日滚动排期、主题最高优先与 8–10 天水位规划（2026-12-07 更新版）
 
-> **编制方式**：由主 Agent 实盘拉取六地 D1 元数据与广州生产快照，并并发派发 DSH 子代理（`hub-77-mx9znp15`、`hub-78-mx9znp2c`，`dsh-opencode-go/deepseek-v4.1-flash`）完成只读盘点与口径核对后由主 Agent 复核定稿。  
-> **真源输入**：[guangzhou_live_snapshot_20261205.json](../../../data/job_os/guangzhou_live_snapshot_20261205.json) · [fetch_summary_20261205.json](../../../data/job_os/metadata/fetch_summary_20261205.json) · [run_config.json](../../../goal/run_config.json) · [JOB_OS_ACCEPTANCE_20261204.md](../records/experiments/JOB_OS_ACCEPTANCE_20261204.md)
+> **2026-12-07 核心升级（已同步写入 `AGENTS.md` 硬红线 #9 与 `goal/run_config.json`）**：
+> 1. **主题与高最终倍率最高优先（所有路线默认）**：在当期主题有效期内（`2026-12-07` 至 `2027-01-03` EST，持续至 2027 年初），全线默认优先排跑 **`GLB / TOPDIV3000 / D1`（2×–3× 主题，合并倍率 `2.2×–3.4×`，`priority=1`，严守 `GLB <= 3` 线程 / 单批 4 条）**；实盘已拉齐 **10 个核定数据集（首选推荐 5 集 `analyst10 / news36 / model307 / other327 / other546` + 对照 5 集 `fundamental44 / model140 / model170 / other635 / stock_cluster_dl`）+ 官方 `theme=true` 高覆盖 3× 字段共 `333` 个达标字段（其中 `125` 个官方 3× 候选：`3.4×` 49 个、`3.3×` 76 个、`2.4×` 171 个；已剔除 `techindi_model` 与低覆盖观察池 `finnews_nlp_scores`）**。仅当无有效主题、主题已排满或用户明确排除/指定顺序时，才按地区难易顺位 `EUR > USA > GLB > GBR > IND > ASI` 兜底。
+> 2. **8–10 天滚动水位（`< 3` 天自动补队）**：默认排量升级为 **`8–10` 天**（`refill_days = 9.0` ≈ `43,200` 条，硬上限 `max_runway_days = 10.0` = `48,000` 条，预留 `4,800` 条余量供自动派生的 S3–4 FULL 抢占插队）；总余量 **`< 3.0` 天（`< 14,400` 条）** 或有效主题余量 **`< 2.0` 天（`< 9,600` 条）** 时自动补入新一波高倍率主题与兜底批次。
+>
+> **历史编制基线**：2026-12-05 初版由主 Agent 并发派发 DSH 子代理（`hub-77-mx9znp15`、`hub-78-mx9znp2c`）盘点六地元数据定稿；2026-12-07 增补 `GLB-TOPDIV3000` 主题元数据 [glb_topdiv3000_theme_summary_20261207.json](../../../data/job_os/metadata/glb_topdiv3000_theme_summary_20261207.json)。
 
 ---
 

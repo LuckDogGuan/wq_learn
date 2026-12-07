@@ -16,14 +16,15 @@ SIM_BANDS = ("S12", "S34")
 RUNNABLE = ("PENDING", "RUNNING")
 ACTIVE = (*RUNNABLE, "SUSPENDED", "FROZEN")
 DEFAULT_REGION_ORDER = ("EUR", "USA", "GBR", "IND", "ASI")
+MAX_QUEUE_DAYS = 10
 
 
 class QueueCapacityError(ValueError):
-    """The managed simulation queue would exceed five days."""
+    """The managed simulation queue would exceed ten days."""
 
 
 def job_os_batch_size(region: str, universe: str) -> int:
-    return 4 if (region, universe) == ("GLB", "TOP3000") else 8
+    return 4 if region == "GLB" else 8
 
 
 SCHEMA = """
@@ -301,6 +302,7 @@ class JobOSManager:
         self, job_id: str, name: str, region: str, universe: str, stage_band: str, sim_mode: str,
         batch_prefix: str, planned_items: int, priority: int = 100, parent_job_id: str | None = None,
         auto_derive_s3: bool = True, *, spec_paths=(), alpha_ids=(), daily_hard_cap: int = 4800,
+        max_runway_days: float = MAX_QUEUE_DAYS,
     ) -> ManagedJob:
         if any(not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_.%-]+", token)
                or token in (".", "..") for token in (job_id, batch_prefix)):
@@ -340,8 +342,8 @@ class JobOSManager:
                     raise ValueError(f"overlapping batch prefix: {prefix}")
             if stage_band != "EXCLUSIVE_PC":
                 remaining = self._queue_remaining(db, self._terminal_counts(db))
-                if remaining + planned_items > 5 * daily_hard_cap:
-                    raise QueueCapacityError("queue admission would exceed five days")
+                if remaining + planned_items > int(max_runway_days * daily_hard_cap):
+                    raise QueueCapacityError("queue admission would exceed ten days")
             now = _now()
             db.execute(
                 """
@@ -425,7 +427,8 @@ class JobOSManager:
                 and job.region in region_order and job.job_id not in excluded]
         urgent = [job for job in jobs if job.priority == 1]
         if urgent:
-            return [job for job in urgent if job.region == urgent[0].region]
+            same_region = [job for job in urgent if job.region == urgent[0].region]
+            return sorted(same_region, key=lambda job: (job.stage_band != "S34", job.created_at, job.job_id))
         # Keep later cycles visible to the daily stage budget and use them if the earlier stage is capped.
         return sorted(jobs, key=job_schedule_key(jobs, region_order))
 

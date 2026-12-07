@@ -106,4 +106,13 @@ WebDataScope-*/
 .scratch/acl-recovery/
 .scratch/dsh-bundles/
 .scratch/mcp_setup/
+.scratch/context-optimization/runs/
+.scratch/context-optimization/runs_flash_pilot/
+.scratch/context-optimization/audit_and_blind.py
+.scratch/context-optimization/unblind_and_summarize.py
+.scratch/context-optimization/blind_bundle.md
+.scratch/context-optimization/blind_key.json
+.scratch/context-optimization/blind_scores.json
+.scratch/context-optimization/leakage_and_opened_audit.json
+.scratch/context-optimization/unblinded_results.json
 _route6_staging/

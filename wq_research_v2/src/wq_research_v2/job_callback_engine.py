@@ -15,7 +15,7 @@ from wq_research_v2.expr_validator import ExprValidator
 from wq_research_v2.config_loader import load_d1_thresholds
 from wq_research_v2.field_rotation_registry import FieldRotationRegistry
 from wq_research_v2.job_os_manager import (
-    JobOSManager, ManagedJob, QueueCapacityError, job_os_batch_size, literal_sql_prefix, read_job_spec,
+    JobOSManager, MAX_QUEUE_DAYS, ManagedJob, QueueCapacityError, job_os_batch_size, literal_sql_prefix, read_job_spec,
 )
 from wq_research_v2.job_os_refinement import next_refinement
 from wq_research_v2.quota_tracker import NY_TZ
@@ -131,7 +131,8 @@ class JobCallbackEngine:
         refinement_decisions = []
         if job.sim_mode == "QUICK" and job.auto_derive_s3 and (qualified or near_line):
             thresholds = self.ra_thresholds["chn" if job.region == "CHN" else "non_chn"]
-            fitness_min = 0.9 * next(value for key, value in thresholds.items() if key.startswith("fitness_"))
+            base_fit_min = 0.9 * next(value for key, value in thresholds.items() if key.startswith("fitness_"))
+            fitness_min = 0.55 if (job.universe == "TOPDIV3000" or job.job_id.startswith("THEME-")) else base_fit_min
             eligible = qualified + near_line
             if not legacy_refinement:
                 eligible = [seed for seed in eligible if _passes_quick_fitness(seed, fitness_min)]
@@ -371,7 +372,7 @@ class JobCallbackEngine:
                     "parent_family_id": seed["parent_family_id"], "single_changed_axis": refinement.get("setting", "simulationMode"),
                 })
         planned_total = sum(len(items) for items in groups.values())
-        if planned_total > max(0, 5 * daily_hard_cap - self.manager.remaining_items()):
+        if planned_total > max(0, MAX_QUEUE_DAYS * daily_hard_cap - self.manager.remaining_items()):
             raise QueueCapacityError("Stage 3–4 child would exceed the queue runway")
         spec_paths = []
         batch_size = job_os_batch_size(job.region, job.universe)

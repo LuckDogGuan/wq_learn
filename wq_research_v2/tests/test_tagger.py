@@ -8,8 +8,11 @@ from wq_research_v2.tagger import (
     SC_HIGH_TAG,
     USEFUL_TAG,
     apply_alpha_tag,
+    classify_passing_tier,
     compute_merged_tags,
+    is_double2_excellent,
     iter_unsubmitted_d1_window,
+    sort_passing_candidates_double2_priority,
 )
 
 
@@ -97,3 +100,18 @@ def test_low_memory_streaming_scanner_pushes_d1_filters_and_skips_terminal_tags(
     assert "settings.delay=1" in called_url
     assert "status=UNSUBMITTED" in called_url
     assert "settings.region=GBR" in called_url
+
+
+def test_double2_classification_and_priority_ranking() -> None:
+    assert is_double2_excellent(2.01, 2.01) is True
+    assert is_double2_excellent(2.0, 2.5) is False
+    assert is_double2_excellent(2.5, 2.0) is False
+    assert classify_passing_tier(2.2, 2.1) == "DOUBLE2_EXCELLENT"
+    assert classify_passing_tier(1.85, 1.45) == "STANDARD_PASS"
+
+    ranked = sort_passing_candidates_double2_priority([
+        {"alpha_id": "PASS_HIGH_MGN", "margin_bp": 40.0, "sharpe": 1.85, "fitness": 1.45},
+        {"alpha_id": "D2_LOW_MGN", "margin_bp": 14.0, "sharpe": 2.15, "fitness": 2.08},
+        {"alpha_id": "D2_HIGH_MGN", "margin_bp": 24.0, "sharpe": 2.10, "fitness": 2.05},
+    ])
+    assert [x["alpha_id"] for x in ranked] == ["D2_HIGH_MGN", "D2_LOW_MGN", "PASS_HIGH_MGN"]

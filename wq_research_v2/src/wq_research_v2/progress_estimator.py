@@ -16,7 +16,8 @@ def next_ny_rollover(now: datetime) -> datetime:
     return datetime.combine(tomorrow, time(), NY_TZ).astimezone(SHANGHAI)
 
 
-def estimate_progress(jobs, remaining_by_id, rates_per_slot, slots, daily_used, daily_cap=4800, *, now=None) -> dict:
+def estimate_progress(jobs, remaining_by_id, rates_per_slot, slots, daily_used, daily_cap=4800, *,
+                      low_waterline_days: float = 3.0, now=None) -> dict:
     now = (now or datetime.now(timezone.utc)).astimezone(SHANGHAI)
     rollover = next_ny_rollover(now)
     checks = [datetime.combine(now.date() + timedelta(days=offset), hour, SHANGHAI)
@@ -65,7 +66,7 @@ def estimate_progress(jobs, remaining_by_id, rates_per_slot, slots, daily_used, 
                      "before_next_inspection": before})
 
     return {"observed_at_cst": now.isoformat(), "remaining_items": remaining, "runway_days": remaining / daily_cap,
-            "refill_needed": remaining < daily_cap, "next_inspection_cst": inspection.isoformat(),
+            "refill_needed": remaining < low_waterline_days * daily_cap, "next_inspection_cst": inspection.isoformat(),
             "next_rollover_cst": rollover.isoformat(), "before_next_inspection": before_inspection,
             "next_six_hours": next_six, "daily_used": daily_used,
             "estimated_quota_full_cst": quota_full_at.isoformat() if quota_full_at else None,

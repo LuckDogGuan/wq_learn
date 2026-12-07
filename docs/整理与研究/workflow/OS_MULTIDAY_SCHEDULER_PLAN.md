@@ -4,9 +4,9 @@
 
 ## 队列与额度
 
-- JobOS 依次处理 `EUR/TOP1200 → USA/TOP3000 → GLB/TOP3000 → GBR/TOP700 → IND/TOP500 → ASI/MINVOL1M`，保持 D1。GLB 单批占 2 槽，地区硬上限 3 线程，其他地区 4 线程。
+- **主题与高最终倍率最高优先（所有路线通用）**：每次补队与派发先读取 `goal/run_config.json -> job_os_policy.active_themes` 与 [主题排程](D1_THEME_PRIORITY_CALENDAR.md)。在有效活动期内（如 `2026-12-07` 至 `2027-01-03` EST 的 `GLB / TOPDIV3000 / D1` 2×–3× 主题），JobOS 默认优先排做高合并倍率主题批次（`priority=1`、单批 4 条、每作业 128 条；`theme=true` 官方 3× 候选与 10 个核定数据集按 `3.4× → 3.3× → 2.4× → 2.3× → 2.2×` 排序，剔除 `techindi_model` 与低覆盖观察池 `finnews_nlp_scores`；主题 `Sh>=1.25, Fit>=0.55` 种子立即以 `priority=1` 抢占晋级 FULL 核验 `MATCHES_THEMES`）。**仅当无有效主题、主题候选已排满或用户明确排除/指定顺序时**，才退回按地区难易与无加成 Pyramid 倍率顺位 `EUR/TOP1200 → USA/TOP3000 → GLB/TOP3000 → GBR/TOP700 → IND/TOP500 → ASI/MINVOL1M` 兜底推进，全程保持 D1。GLB 单批占 2 槽，地区硬上限 3 线程，其他地区 4 线程。
 - 每日计划派发上限 4,800，平台日余额到 200 时停发。Stage 1–2 默认用 QUICK、`decay=0` 和 `SUBINDUSTRY`。按地区先安排约 2,000–2,500 条 QUICK 与 1,500–2,000 条 FULL 的软目标，剩余额度由当时可执行阶段使用。所需 4,800 条日用量按 `America/New_York` 日期统计，上海时间冬令时 13:00、夏令时 12:00 换日。
-- 队列低于一天时补约三天量，SQLite 入队时执行五天硬上限。缺少该地区和 Universe 的 D1 字段分类证据时，补队报告阻塞位置。手动冻结的任务继续保留其容量。
+- **8–10 天滚动水位（`< 3` 天自动补队）**：默认排入 **8–10 天量**（目标 `refill_days=9.0` ≈ `43,200` 条，预留 `1.0` 天 = `4,800` 条余量供自动派生的 S3–4 FULL 插队，SQLite 入队执行 **十天硬上限 `max_runway_days=10.0` = `48,000` 条**）。当总队列低于 **三天（`low_waterline_days=3.0` = `< 14,400` 条）** 或有效主题队列低于 **两天（`theme_low_waterline_days=2.0` = `< 9,600` 条）** 时自动补充回 8–10 天水位（主题常备约 6 天 = `28,800` 条）。缺少该地区和 Universe 的 D1 字段分类证据时，补队报告阻塞位置。手动冻结的任务继续保留其容量。
 - 每个完成任务生成 JSON 战报和 Markdown 台账。QUICK 合格种子可派生一个优先级更高的 FULL 子任务，固定 `maxTrade=ON` 并比较 `decay=5,10`。实盘 `MATCHES_PYRAMID.effective` 单独取平台记录。通过本地 SC 的合规 FULL 候选登记到独占 PC 队列。
 
 ## 在本地验证

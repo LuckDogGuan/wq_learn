@@ -9,7 +9,12 @@ import pytest
 from wq_research_v2.ablation_engine import build_dual_branch_ablation, build_sign_flip_expression
 from wq_research_v2.blacklist_registry import BlacklistRegistry
 from wq_research_v2.ledger_store import LedgerStore
-from wq_research_v2.ra_evaluator import D1RAEvaluator, evaluate_turnover_action, margin_to_bps
+from wq_research_v2.ra_evaluator import (
+    D1RAEvaluator,
+    diagnose_double2_fitness_levers,
+    evaluate_turnover_action,
+    margin_to_bps,
+)
 
 
 def test_ra_evaluator_d1_gates_flat_kill_and_margin_bps() -> None:
@@ -123,3 +128,18 @@ def test_evaluate_turnover_action_high_vs_low_skip_and_tail_guard() -> None:
     hi_asi = evaluate_turnover_action(0.32, expression="group_rank(x, country)", region="ASI")
     assert hi_asi["action"] == "REDUCE_HIGH_TURNOVER"
     assert not any(re.search(r"\bhump\(", s) for s in hi_asi["recommended_steps"])
+
+
+def test_diagnose_double2_fitness_levers() -> None:
+    done = diagnose_double2_fitness_levers(sharpe=2.25, fitness=2.12, returns=0.12, turnover=0.11)
+    assert done["is_double2"] is True and done["primary_lever"] == "DOUBLE2_ACHIEVED"
+
+    tvr_lever = diagnose_double2_fitness_levers(sharpe=2.3, fitness=1.55, returns=0.12, turnover=0.26)
+    assert tvr_lever["primary_lever"] == "LOWER_TURNOVER_TO_KINK"
+
+    ret_lever = diagnose_double2_fitness_levers(sharpe=2.2, fitness=1.65, returns=0.07, turnover=0.10)
+    assert ret_lever["primary_lever"] == "LIFT_RETURNS_AT_KINK"
+    assert ret_lever["required_returns_at_current_tvr"] is not None
+
+    sh_lever = diagnose_double2_fitness_levers(sharpe=1.80, fitness=1.50, returns=0.09, turnover=0.12)
+    assert sh_lever["primary_lever"] == "RAISE_SHARPE_FIRST"

@@ -31,11 +31,40 @@ def format_sc_pc_alias(sc_val: Optional[float], pc_val: Optional[float]) -> Opti
     return f"SC {sc_str} PC {pc_str}"
 
 
+DOUBLE2_SHARPE_GT = 2.0
+DOUBLE2_FITNESS_GT = 2.0
+
+
+def is_double2_excellent(sharpe: Optional[float], fitness: Optional[float]) -> bool:
+    """Return True iff alpha hits the user's Double-2 excellence bar (Sharpe > 2.0 and Fitness > 2.0)."""
+    if sharpe is None or fitness is None:
+        return False
+    return float(sharpe) > DOUBLE2_SHARPE_GT and float(fitness) > DOUBLE2_FITNESS_GT
+
+
+def classify_passing_tier(sharpe: Optional[float], fitness: Optional[float]) -> str:
+    """Classify a passing alpha as DOUBLE2_EXCELLENT (priority highlight) vs STANDARD_PASS."""
+    return "DOUBLE2_EXCELLENT" if is_double2_excellent(sharpe, fitness) else "STANDARD_PASS"
+
+
 def sort_passing_candidates_margin_first(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Among fully passing RA candidates, prioritize HIGHER margin (bp) first, then Sharpe & Fitness."""
     return sorted(
         candidates,
         key=lambda c: (
+            -(float(c["margin_bp"]) if c.get("margin_bp") is not None else -1e9),
+            -(float(c["sharpe"]) if c.get("sharpe") is not None else -1e9),
+            -(float(c["fitness"]) if c.get("fitness") is not None else -1e9),
+        ),
+    )
+
+
+def sort_passing_candidates_double2_priority(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Surface Double-2 (Sharpe > 2 & Fitness > 2) passing alphas first, then sort by Margin, Sharpe, Fitness."""
+    return sorted(
+        candidates,
+        key=lambda c: (
+            0 if is_double2_excellent(c.get("sharpe"), c.get("fitness")) else 1,
             -(float(c["margin_bp"]) if c.get("margin_bp") is not None else -1e9),
             -(float(c["sharpe"]) if c.get("sharpe") is not None else -1e9),
             -(float(c["fitness"]) if c.get("fitness") is not None else -1e9),

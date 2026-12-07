@@ -80,14 +80,18 @@ def test_region_waterfall_stage_budget_and_preemption(tmp_path):
 def test_highest_priority_crosses_regions_within_allowed_order(tmp_path):
     manager = JobOSManager(tmp_path / "queue.db")
     earlier = enqueue(manager, tmp_path, "earlier")
-    theme = enqueue(manager, tmp_path, "theme", region="GLB", priority=1)
+    theme_s12 = enqueue(manager, tmp_path, "theme", region="GLB", priority=1)
+    theme_s34 = enqueue(manager, tmp_path, "theme-s34", region="GLB", band="S34", priority=1,
+                        parent="theme", prefix="S3-theme-s34-")
     enqueue(manager, tmp_path, "ordinary_glb_full", region="GLB", band="S34", priority=10)
     budget = DailyStageBudget()
     order = ("EUR", "GLB")
-    assert manager.pick_next_runnable_job({"stage12": 2500}, budget, order, active_region="EUR") == theme
+    assert manager.pick_next_runnable_job({}, budget, order, active_region="EUR") == theme_s34
+    manager.suspend_job(theme_s34.job_id)
+    assert manager.pick_next_runnable_job({"stage12": 2500}, budget, order, active_region="EUR") == theme_s12
     assert manager.runnable_bands(order) == {"S12"}
     assert manager.pick_next_runnable_job({}, budget, ("EUR",)) == earlier
-    manager.suspend_job(theme.job_id)
+    manager.suspend_job(theme_s12.job_id)
     assert manager.pick_next_runnable_job({}, budget, order) == earlier
 
 
@@ -119,15 +123,15 @@ def test_later_quick_roll_remains_visible_when_earlier_full_reaches_its_budget(t
     assert manager.pick_next_runnable_job({"stage34": budget.stage34_max}, budget) == newer
 
 
-def test_spec_binding_progress_and_five_day_cap(tmp_path):
+def test_spec_binding_progress_and_ten_day_cap(tmp_path):
     path = tmp_path / "ledger.db"
     manager = JobOSManager(path)
-    first = enqueue(manager, tmp_path, "first", prefix="FIRST_%", count=5, daily_hard_cap=1)
-    assert enqueue(manager, tmp_path, "first", prefix="FIRST_%", count=5, daily_hard_cap=1) == first
+    first = enqueue(manager, tmp_path, "first", prefix="FIRST_%", count=10, daily_hard_cap=1)
+    assert enqueue(manager, tmp_path, "first", prefix="FIRST_%", count=10, daily_hard_cap=1) == first
     assert read_job_spec(first, first.spec_paths[0])["batch_id"] == "FIRST_%01"
     with pytest.raises(ValueError, match="registered"):
         read_job_spec(first, tmp_path / "foreign.json")
-    with pytest.raises(ValueError, match="five days"):
+    with pytest.raises(ValueError, match="ten days"):
         enqueue(manager, tmp_path, "second", daily_hard_cap=1)
     with sqlite3.connect(path) as db:
         db.execute("CREATE TABLE sim_tasks(batch_id TEXT, status TEXT)")
@@ -138,7 +142,7 @@ def test_spec_binding_progress_and_five_day_cap(tmp_path):
         ])
         pattern = literal_sql_prefix(first.batch_prefix)
         assert db.execute("SELECT count(*) FROM sim_tasks WHERE batch_id LIKE ? ESCAPE '\\'", (pattern,)).fetchone() == (2,)
-    assert manager.remaining_items(first) == 4
+    assert manager.remaining_items(first) == 9
     enqueue(manager, tmp_path, "second", daily_hard_cap=1)
     manager.delete_job("first")
     with sqlite3.connect(path) as db:

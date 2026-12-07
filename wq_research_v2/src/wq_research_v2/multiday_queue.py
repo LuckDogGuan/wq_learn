@@ -14,8 +14,11 @@ from wq_research_v2.intra_dataset_pair_miner import (
     FieldMeta, build_mode_a_expressions, build_strict_2cat_multileg_expr,
     find_intra_dataset_pairs, normalize_field_meta,
 )
-from wq_research_v2.job_os_manager import DEFAULT_REGION_ORDER, job_os_batch_size
+from wq_research_v2.job_os_manager import DEFAULT_REGION_ORDER, MAX_QUEUE_DAYS, job_os_batch_size
 from wq_research_v2.legacy_template_harvester import harvest_legacy_templates
+from wq_research_v2.quota_tracker import current_est_platform_date
+from wq_research_v2.region_template_adapter import adapt_rings_for_region
+from wq_research_v2.route1_dual_ring import BLACKLISTED_STAGE12_TEMPLATES
 from wq_research_v2.runtime_control import RotationControl
 
 REGION_UNIVERSES = dict(EUR="TOP1200", USA="TOP3000", GLB="TOP3000", GBR="TOP700", IND="TOP500", ASI="MINVOL1M")
@@ -113,21 +116,265 @@ def _candidates(fields, good, unverified, validator, rules, cursors):
                 yield cand.expression, field.dataset_id, field.field_id, f"JOBOS_{cand.mode}", "unv"
 
 
+def _theme_candidates(fields, raw_meta_by_id, good, unverified, validator, rules, cursors):
+    """Yield Theme-first candidates prioritizing single-dataset (3x eligible) and intra-dataset pairs first."""
+    raw = [{"id": f.field_id, "dataset_id": f.dataset_id, "category_id": f.category_id,
+            "type": f.field_type, "coverage": f.coverage, "date_coverage": f.date_coverage,
+            "description": f.description} for f in fields]
+    by_field = {f.field_id: f for f in fields}
+    partners = defaultdict(list)
+    for pair in find_intra_dataset_pairs(raw, min_coverage=0.75, min_date_coverage=0.60):
+        partners[pair.field_a].extend(build_mode_a_expressions(pair, validator))
+
+    # Pass 1: Single-dataset templates + intra-dataset economic pairs (preserves 3x single-dataset eligibility & lightweight on GLB)
+    for index, field in enumerate(fields):
+        wrapped = f"ts_backfill({field.wrapped_expr()}, 21)"
+        for side, rings in (("good", good), ("unv", unverified)):
+            if not (rules.good if side == "good" else rules.unverified):
+                continue
+            offset = (cursors.get(f"{side}_cursor", 0) + index) % len(rings) if rings else 0
+            for template in rings[offset:] + rings[:offset]:
+                # Keep fundamental44 lightweight on 3000-stock GLB universes
+                if field.dataset_id == "fundamental44" and template["fmt"].count("(") > 5:
+                    continue
+                yield template["fmt"].replace("{x}", wrapped), field.dataset_id, field.field_id, template["id"], side
+        if rules.unverified:
+            for cand in partners[field.field_id]:
+                yield cand.expression, field.dataset_id, field.field_id, f"THEME_A_{cand.family}", "unv"
+
+    # Pass 2: High-multiplier <=2-category pairings across approved theme datasets (2x + min_pyramid)
+    if not rules.unverified:
+        return
+    first_by_dataset = {}
+    for field in fields:
+        first_by_dataset.setdefault(field.dataset_id, field)
+    anchors = list(first_by_dataset.values())[:12]
+    for index, field in enumerate(fields):
+        for other in anchors:
+            if other.field_id not in by_field or other.field_id == field.field_id or other.dataset_id == field.dataset_id:
+                continue
+            def leg(f):
+                return f.category_id, f.dataset_id, f.field_id, f"group_zscore(ts_backfill({f.wrapped_expr()}, 21), subindustry)"
+            cand = build_strict_2cat_multileg_expr(leg(field), leg(other), validator=validator)
+            if cand:
+                yield cand.expression, field.dataset_id, field.field_id, f"THEME_{cand.mode}", "unv"
+
+
+def _active_themes_for_day(policy: dict, region_order: tuple[str, ...], day_est: str) -> list[dict]:
+    if not policy.get("theme_first_enabled", True):
+        return []
+    result = []
+    for theme in policy.get("active_themes", ()):
+        start_est = str(theme.get("start_est") or "")
+        end_est = str(theme.get("end_est") or "")
+        region = str(theme.get("region") or "").upper()
+        universe = str(theme.get("universe") or "").upper()
+        if region in region_order and universe and start_est <= day_est <= end_est:
+            result.append({**theme, "region": region, "universe": universe})
+    return result
+
+
+def _refill_theme_tranche(
+    manager,
+    root: Path,
+    theme: dict,
+    *,
+    capacity: int,
+    daily_hard_cap: int,
+    max_runway_days: float,
+    ledger,
+    registry,
+    validator: ExprValidator,
+    screener: FieldScreener,
+    ring: dict,
+    rotation: RotationControl,
+    state: dict,
+    rotation_path: Path,
+    seen: set[str],
+    dataset_stopped,
+    jobs,
+) -> tuple[int, list[str]]:
+    region, universe = theme["region"], theme["universe"]
+    meta_file = root / "metadata" / (f"{region}.json" if REGION_UNIVERSES.get(region) == universe else f"{region}-{universe}.json")
+    if capacity <= 0 or not meta_file.is_file():
+        return 0, []
+    field_map = load_field_metadata(root, region, universe)
+    if not field_map:
+        return 0, []
+    raw_snapshot = json.loads(meta_file.read_text(encoding="utf-8"))
+    raw_by_id = {str(r.get("id") or ""): r for r in raw_snapshot.get("fields", ()) if r.get("id")}
+
+    excluded_ds = set(theme.get("excluded_datasets", ()))
+    recommended_ds = list(theme.get("recommended_datasets", ()))
+    approved_ds = list(theme.get("approved_datasets", ()))
+    anchor_fields = list(theme.get("anchor_fields", ()))
+    anchor_rank = {fid: idx for idx, fid in enumerate(anchor_fields)}
+    rec_rank = {ds: idx for idx, ds in enumerate(recommended_ds)}
+    app_rank = {ds: idx for idx, ds in enumerate(approved_ds)}
+
+    rules = rotation.for_scope(region, universe)
+    scope = f"{region}/{universe}"
+    scope_state = state.setdefault(scope, {})
+    cursors = scope_state.setdefault("cursors", dict(ring.get("cursors", {})))
+    evidence = ring.get("stage12_evidence", {}).get(scope, {})
+    ring_state = lambda row: evidence.get(row["id"], {}).get("status")
+    good = [row for row in ring["good_ring"] if ring_state(row) != "BLACKLIST_STAGE12"]
+    good.extend(row for row in ring["unverified_ring"] if ring_state(row) == "PROMOTE_TO_GOOD")
+    unverified = [row for row in ring["unverified_ring"]
+                  if ring_state(row) not in {"BLACKLIST_STAGE12", "PROMOTE_TO_GOOD"}]
+    bl_ids = set((ring.get("blacklisted_templates") or {}).keys()) | set(BLACKLISTED_STAGE12_TEMPLATES.keys())
+    good, unverified = adapt_rings_for_region(region, universe, good, unverified, blacklisted_ids=bl_ids)
+
+    allowed = {
+        ds for ds in {f.dataset_id for f in field_map.values()}
+        if ds not in excluded_ds
+        and not rules.blocked(ds, "", "")
+        and not screener.is_dataset_blacklisted(region, ds)[0]
+        and (dataset_stopped is None or not dataset_stopped(region, universe, ds))
+    }
+    eligible_by_ds = defaultdict(list)
+    for f in field_map.values():
+        if (f.coverage >= 0.75 and f.date_coverage >= 0.60 and f.dataset_id in allowed
+                and not screener.is_trap_field(f.field_id) and not rules.blocked(f.dataset_id, f.field_id, "")):
+            eligible_by_ds[f.dataset_id].append(f.field_id)
+    if not eligible_by_ds:
+        return 0, []
+
+    with ledger._lock:
+        last_sent = dict(ledger._conn.execute("""
+            SELECT primary_field_id, MAX(submitted_at_utc) FROM sim_tasks
+            WHERE region=? AND universe=? AND delay=1 AND submitted_at_utc IS NOT NULL GROUP BY primary_field_id
+        """, (region, universe)).fetchall())
+
+    def _mult(fid: str) -> float:
+        raw = raw_by_id.get(fid, {})
+        if raw.get("expectedMergedMultiplier") is not None:
+            return float(raw["expectedMergedMultiplier"])
+        is_3x = bool(raw.get("officialTheme3x") or raw.get("themes"))
+        t_mult = float(theme.get("official_theme_field_multiplier", 3.0) if is_3x else theme.get("base_multiplier", 2.0))
+        pyr = float(raw.get("pyramidMultiplier") or 1.0)
+        return round(1.0 + max(0.0, t_mult - 1.0) + max(0.0, pyr - 1.0), 3)
+
+    def _ds_priority_key(item: tuple[str, list[str]]) -> tuple:
+        ds, fids = item
+        best_mult = max((_mult(fid) for fid in fids), default=2.0)
+        has_anchor = any(fid in anchor_rank for fid in fids)
+        return (
+            0 if ds in rec_rank else (1 if has_anchor else 2),
+            -best_mult,
+            rec_rank.get(ds, 99),
+            app_rank.get(ds, 500),
+            min((last_sent.get(fid, ""), fid) for fid in fids),
+        )
+
+    ordered_ds_iters = []
+    for ds, fids in sorted(eligible_by_ds.items(), key=_ds_priority_key):
+        base_ranked = list(registry.ranked_fields(region, universe, ds, sorted(fids), last_sent=last_sent))
+        rank_pos = {fid: idx for idx, fid in enumerate(base_ranked)}
+        sorted_fids = sorted(
+            base_ranked,
+            key=lambda fid: (
+                0 if fid in anchor_rank else 1,
+                anchor_rank.get(fid, 999),
+                -_mult(fid),
+                rank_pos[fid],
+            ),
+        )
+        ordered_ds_iters.append(iter(sorted_fids))
+
+    fields = [field_map[fid] for wave in itertools.zip_longest(*ordered_ds_iters) for fid in wave if fid is not None]
+    settings = stage12_settings(region, universe)
+    cats = {f.field_id: f.category_id for f in field_map.values()}
+    batch_size = job_os_batch_size(region, universe)
+    wave_size = 128  # 32 x 4-item batches -> ~20m feedback & S34 promotion loop
+
+    selected_items = []
+    for expr, dataset, field, template, side in _theme_candidates(fields, raw_by_id, good, unverified, validator, rules, cursors):
+        if rules.blocked(dataset, field, template):
+            continue
+        item = {"expression": expr, "dataset_id": dataset, "primary_field_id": field, "template_id": template}
+        report = validator.validate(expr, settings)
+        try:
+            categories = validated_categories(expr, cats, report=report)
+        except ValueError:
+            continue
+        if blocked_rotation_task(rules, item, validator, settings, field_metadata=field_map, report=report):
+            continue
+        fingerprint = compute_payload_fingerprint(expr, settings)[0]
+        if fingerprint in seen or ledger.has_completed_fingerprint(fingerprint):
+            continue
+        seen.add(fingerprint)
+        selected_items.append({
+            **item,
+            "categories": list(categories),
+            "category_count": len(categories),
+            "expected_merged_multiplier": _mult(field),
+        })
+        if len(selected_items) >= capacity:
+            break
+
+    theme_cycles = [
+        int(j.job_id.split("-", 2)[1])
+        for j in jobs
+        if j.job_id.startswith("THEME-") and j.job_id.split("-", 2)[1].isdecimal()
+    ]
+    cycle = max(theme_cycles, default=0) + 1
+    priority = int(theme.get("priority", 1))
+    good_ids = {row["id"] for row in good}
+    queued_total = 0
+    queued_jobs = []
+
+    for start in range(0, len(selected_items), wave_size):
+        wave = selected_items[start:start + wave_size]
+        identity = json.dumps([theme.get("theme_id", "THEME"), rules.revision, start, wave], sort_keys=True).encode()
+        job_id = f"THEME-{cycle}-{region}-{hashlib.sha256(identity).hexdigest()[:18]}"
+        prefix = job_id + "-"
+        paths = []
+        for i in range(0, len(wave), batch_size):
+            batch_id = f"{prefix}{i // batch_size:03d}"
+            chunk = wave[i:i + batch_size]
+            path = root / "normal_inbox" / f"{batch_id}.json"
+            _write_json(path, {
+                "batch_id": batch_id, "queue_type": "NORMAL", "region": region, "universe": universe,
+                "delay": 1, "dataset_id": chunk[0]["dataset_id"], "simulation_mode": "QUICK",
+                "settings": settings, "items": chunk,
+            })
+            paths.append(str(path.resolve()))
+        good_count = sum(item["template_id"] in good_ids for item in wave)
+        scope_state["pending_enqueue"] = {
+            "job_id": job_id, "good": good_count, "unv": len(wave) - good_count,
+            "revision": rules.revision, "refresh": False,
+        }
+        _write_json(rotation_path, state)
+        manager.enqueue_job(
+            job_id, f"Theme {region}/{universe}", region, universe, "S12", "QUICK",
+            prefix, len(wave), priority=priority, spec_paths=paths,
+            daily_hard_cap=daily_hard_cap, max_runway_days=max_runway_days,
+        )
+        queued_jobs.append(job_id)
+        queued_total += len(wave)
+        _apply_rotation_enqueue(scope_state, scope_state.pop("pending_enqueue"))
+        _write_json(rotation_path, state)
+
+    return queued_total, queued_jobs
+
+
 def load_job_policy() -> dict:
     return json.loads((REPO_ROOT / "goal" / "run_config.json").read_text(encoding="utf-8"))["job_os_policy"]
 
 
 def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None, *,
                  target_days=None, low_waterline_days=None, max_runway_days=None, registry=None,
-                 rotation=None, dataset_stopped=None) -> dict:
+                 rotation=None, dataset_stopped=None, today_est: str | None = None,
+                 theme_first: bool | None = None) -> dict:
     policy = load_job_policy()
     rotation = rotation or RotationControl()
     daily_hard_cap = policy["daily_hard_cap"] if daily_hard_cap is None else daily_hard_cap
     target_days = policy["refill_days"] if target_days is None else target_days
     low_waterline_days = policy["low_waterline_days"] if low_waterline_days is None else low_waterline_days
     max_runway_days = policy["max_runway_days"] if max_runway_days is None else max_runway_days
-    if not 0 < low_waterline_days <= target_days <= max_runway_days <= 5:
-        raise ValueError("Require 0 < low waterline <= target <= max runway <= 5")
+    if not 0 < low_waterline_days <= target_days <= max_runway_days <= MAX_QUEUE_DAYS:
+        raise ValueError(f"Require 0 < low waterline <= target <= max runway <= {MAX_QUEUE_DAYS}")
     if tuple(region_order) not in ROLLING_REGION_ORDERS:
         raise ValueError("JobOS rolling region order must be EUR,USA,GBR,IND,ASI with optional GLB after USA")
     jobs = manager.list_jobs()
@@ -139,14 +386,48 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
     reservations = [job for job in jobs if job.state in {"RUNNING", "PENDING", "FROZEN", "SUSPENDED"} and job.sim_mode != "PC"]
     progress = manager.remaining_by_job()
     remaining = [(job, progress[job.job_id]) for job in reservations]
+    total_reserved = sum(left for _, left in remaining)
     runway = sum(left for job, left in remaining if job.state in {"RUNNING", "PENDING"} and job.region in region_order)
-    capacity = min(int(target_days * daily_hard_cap), int(max_runway_days * daily_hard_cap) - sum(left for _, left in remaining))
-    status = {"remaining_before": runway, "requested": max(0, capacity), "queued": 0, "jobs": [], "blocked": None}
+    theme_runway = sum(
+        left for job, left in remaining
+        if job.state in {"RUNNING", "PENDING"} and (job.job_id.startswith("THEME-") or job.universe == "TOPDIV3000")
+    )
+
+    day_est = today_est or current_est_platform_date()
+    use_themes = policy.get("theme_first_enabled", True) if theme_first is None else theme_first
+    active_themes = _active_themes_for_day(policy, tuple(region_order), day_est) if use_themes and not refresh_scopes else []
+    ready_themes = [
+        t for t in active_themes
+        if (root / "metadata" / (
+            f"{t['region']}.json" if REGION_UNIVERSES.get(t["region"]) == t["universe"] else f"{t['region']}-{t['universe']}.json"
+        )).is_file()
+    ]
+    theme_low_waterline = float(policy.get("theme_low_waterline_days", min(2.0, low_waterline_days))) * daily_hard_cap
+    theme_target_items = int(min(float(policy.get("theme_target_days", target_days)), float(target_days)) * daily_hard_cap)
+    need_theme_topup = bool(ready_themes) and theme_runway < theme_low_waterline
+
+    desired_addition = int(target_days * daily_hard_cap) - runway if runway > 0 else int(target_days * daily_hard_cap)
+    capacity = min(max(0, desired_addition), int(max_runway_days * daily_hard_cap) - total_reserved)
+    status = {
+        "remaining_before": runway,
+        "theme_remaining_before": theme_runway,
+        "requested": max(0, capacity),
+        "queued": 0,
+        "theme_queued": 0,
+        "jobs": [],
+        "blocked": None,
+    }
     if refresh_scopes:
-        capacity = min(capacity, sum(refresh_scopes.values()))
+        capacity = min(int(max_runway_days * daily_hard_cap) - total_reserved, sum(refresh_scopes.values()))
         status["requested"] = max(0, capacity)
-    if (not refresh_scopes and runway >= low_waterline_days * daily_hard_cap) or capacity <= 0:
+    if (not refresh_scopes and not need_theme_topup and runway >= low_waterline_days * daily_hard_cap) or capacity <= 0:
         return status
+    if not refresh_scopes and runway >= low_waterline_days * daily_hard_cap and need_theme_topup:
+        # Only top up the active theme slice when total runway is already at/above low waterline
+        capacity = min(capacity, max(0, theme_target_items - theme_runway))
+        status["requested"] = max(0, capacity)
+        if capacity <= 0:
+            return status
     if registry is None:
         from wq_research_v2.field_rotation_registry import FieldRotationRegistry
         registry = FieldRotationRegistry(root / "field_scoreboard.json")
@@ -178,7 +459,28 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
                 settings = {**spec["settings"], **item.get("settings_override", {}), "simulationMode": job.sim_mode}
                 seen.add(compute_payload_fingerprint(item["expression"], settings)[0])
 
-    coordinates = itertools.product((latest_cycle, latest_cycle + 1), region_order)
+    # Step A: Active high-multiplier Theme priority refill FIRST
+    theme_only_mode = not refresh_scopes and runway >= low_waterline_days * daily_hard_cap and need_theme_topup
+    if ready_themes and capacity > 0:
+        theme_room = min(capacity, max(0, theme_target_items - theme_runway))
+        for theme in ready_themes:
+            if theme_room <= 0:
+                break
+            q_cnt, q_jobs = _refill_theme_tranche(
+                manager, root, theme, capacity=theme_room, daily_hard_cap=daily_hard_cap,
+                max_runway_days=max_runway_days, ledger=ledger, registry=registry, validator=validator,
+                screener=screener, ring=ring, rotation=rotation, state=state, rotation_path=rotation_path,
+                seen=seen, dataset_stopped=dataset_stopped, jobs=jobs,
+            )
+            status["jobs"].extend(q_jobs)
+            status["queued"] += q_cnt
+            status["theme_queued"] += q_cnt
+            capacity -= q_cnt
+            theme_room -= q_cnt
+        if theme_only_mode:
+            return status
+
+    coordinates = itertools.product((latest_cycle, latest_cycle + 1, latest_cycle + 2), region_order)
     if refresh_scopes:
         coordinates = ((latest_cycle, region) for region in region_order if f"{region}/{REGION_UNIVERSES[region]}" in refresh_scopes)
     for cycle, region in coordinates:
@@ -196,6 +498,8 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
         good.extend(row for row in ring["unverified_ring"] if ring_state(row) == "PROMOTE_TO_GOOD")
         unverified = [row for row in ring["unverified_ring"]
                       if ring_state(row) not in {"BLACKLIST_STAGE12", "PROMOTE_TO_GOOD"}]
+        bl_ids = set((ring.get("blacklisted_templates") or {}).keys()) | set(BLACKLISTED_STAGE12_TEMPLATES.keys())
+        good, unverified = adapt_rings_for_region(region, universe, good, unverified, blacklisted_ids=bl_ids)
         region_capacity = min(capacity, daily_hard_cap * policy["stage12_days_by_region"][region] - scheduled[cycle, region])
         if refresh_scopes:
             region_capacity = min(region_capacity, refresh_scopes[scope])
@@ -274,7 +578,7 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
                                                "revision": rules.revision, "refresh": scope in refresh_scopes}
             _write_json(rotation_path, state)
             manager.enqueue_job(job_id, f"D1 rolling {region}", region, universe, "S12", "QUICK", prefix, len(wave),
-                                spec_paths=paths, daily_hard_cap=daily_hard_cap)
+                                spec_paths=paths, daily_hard_cap=daily_hard_cap, max_runway_days=max_runway_days)
             status["jobs"].append(job_id)
             status["queued"] += len(wave)
             capacity -= len(wave)
