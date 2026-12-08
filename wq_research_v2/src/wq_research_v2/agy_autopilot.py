@@ -1,0 +1,802 @@
+"""Autonomous Antigravity CLI (`agy`) closed-loop research & learning supervisor.
+
+Combines Route ① (Baseline v1 / JobOS background daemon) + Route ④ (AlphaForge v4
+P0/P1/P2 + ExperienceReuser + DSH + forum_kb/cnhkmcp) into a hands-free multi-generation
+closed loop (`agy_os_autopilot_v1`):
+- Monitors active context tokens from `antigravity-cli/brain/<cid>/.../transcript.jsonl`
+  and `agy --output-format json` usage envelopes after every turn.
+- At `context_threshold_ratio` (default 0.30) or `max_turns_per_session`, automatically:
+  1. Runs a closing handoff turn (persists findings/ledger + writes `.scratch/handoffs/HANDOFF_*.md`),
+  2. Runs native headless `/learn` and archives `learning_proposal.md` into the run directory,
+  3. Starts a fresh `agy.exe` conversation (`0%` context) referencing `@HANDOFF_*.md`.
+- Persists durable checkpoints (`state.json`) and a human-readable `TIMELINE.md` after every turn.
+- Strictly enforces zero auto `/submit` and never reads credentials.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from wq_research_v2.alphaforge_v4 import (
+    build_startup_handoff,
+    locate_agy_executable,
+)
+from wq_research_v2.config_loader import DATA_DIR, REPO_ROOT
+from wq_research_v2.experience_reuser import ExperienceReuser
+
+AUTOPILOT_TRACK_ID = "agy_os_autopilot_v1"
+AUTOPILOT_LOG_PREFIX = "[TRACK:agy_os_autopilot_v1]"
+DEFAULT_MODEL = "gemini-4-neon-high"
+DEFAULT_VERIFY_MODEL = "gemini-4-neon-low"
+DEFAULT_REGIONS = ("GLB", "EUR", "USA", "GBR", "IND", "ASI")
+DEFAULT_CADENCE_PATH = DATA_DIR / "agy_os_autopilot" / "cadence_state.json"
+DEFAULT_SPRINT_INTERVAL_HOURS = 36.0
+
+
+class DesktopLaunchBlockedError(RuntimeError):
+    """Raised when Route ⑦ (`agy.exe`-only) is invoked from Antigravity Desktop App."""
+
+
+def is_antigravity_desktop_env(env: Optional[dict[str, str]] = None) -> bool:
+    """Detect whether the current process is running inside Antigravity Desktop App."""
+    e = env if env is not None else dict(os.environ)
+    if str(e.get("ANTIGRAVITY_AGENT", "")).strip() != "1":
+        return False
+    app_dir = str(e.get("ANTIGRAVITY_APP_DATA_DIR", "")).replace("\\", "/").lower()
+    if "antigravity-cli" in app_dir:
+        return False
+    return True
+
+
+def enforce_agy_cli_only(
+    *,
+    env: Optional[dict[str, str]] = None,
+    allow_desktop_override: bool = False,
+) -> None:
+    """Block launching Route ⑦ inside Antigravity Desktop App (must use agy.exe CLI)."""
+    if not allow_desktop_override and is_antigravity_desktop_env(env):
+        raise DesktopLaunchBlockedError(
+            "【无法在 Antigravity 桌面版启动】路线 ⑦ (agy_os_autopilot_v1) 仅支持通过 agy.exe CLI 或 Windows 计划任务运行。"
+            "原因：Antigravity 桌面版不支持全自动压缩与无头自动换代。请改用本地终端或 Windows 计划任务调用 "
+            "`scripts/ops/launch_agy_autopilot.py`（底层仅使用 agy.exe）。"
+        )
+
+
+def evaluate_template_tower_sprint_due(
+    cadence_path: Path = DEFAULT_CADENCE_PATH,
+    *,
+    interval_hours: float = DEFAULT_SPRINT_INTERVAL_HOURS,
+    force: bool = False,
+    now_utc: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Determine if the 1-2 day highest-priority template summary + tower-factor sprint is due."""
+    now = now_utc or datetime.now(timezone.utc)
+    last_dt: Optional[datetime] = None
+    last_source = "none"
+
+    if cadence_path.is_file():
+        try:
+            raw = json.loads(cadence_path.read_text(encoding="utf-8"))
+            ts = raw.get("last_template_sprint_utc")
+            if ts:
+                last_dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+                if last_dt.tzinfo is None:
+                    last_dt = last_dt.replace(tzinfo=timezone.utc)
+                last_source = "cadence_state"
+        except Exception:
+            last_dt = None
+
+    if last_dt is None:
+        rules_dir = REPO_ROOT / "docs" / "整理与研究" / "records" / "rules"
+        audits = sorted(rules_dir.glob("TEMPLATE_AUDIT_AND_REGION_REFRESH_*.md")) if rules_dir.is_dir() else []
+        if audits:
+            mtime = max(p.stat().st_mtime for p in audits)
+            last_dt = datetime.fromtimestamp(mtime, tz=timezone.utc)
+            last_source = audits[-1].name
+
+    hours_since = round((now - last_dt).total_seconds() / 3600.0, 2) if last_dt else None
+    due = bool(force or hours_since is None or hours_since >= float(interval_hours))
+    return {
+        "due": due,
+        "forced": bool(force),
+        "interval_hours": float(interval_hours),
+        "hours_since_last": hours_since,
+        "last_sprint_utc": last_dt.isoformat() if last_dt else None,
+        "last_source": last_source,
+        "priority_mode": (
+            "TOP_PRIORITY_TEMPLATE_SUMMARY_AND_TOWER_SPRINT"
+            if due
+            else "STANDARD_AUTONOMOUS_OPTIMIZATION"
+        ),
+    }
+
+
+def record_template_tower_sprint_completed(
+    run_id: str,
+    cadence_path: Path = DEFAULT_CADENCE_PATH,
+    *,
+    now_utc: Optional[datetime] = None,
+) -> Path:
+    now = now_utc or datetime.now(timezone.utc)
+    cadence_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "last_template_sprint_utc": now.isoformat(),
+        "last_sprint_run_id": run_id,
+        "track_id": AUTOPILOT_TRACK_ID,
+    }
+    tmp = cadence_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(cadence_path)
+    return cadence_path
+
+MODEL_CONTEXT_WINDOWS: dict[str, int] = {
+    "gemini-4-neon": 1_000_000,
+    "gemini-4-hydrogen": 1_000_000,
+    "gemini-4-carbon": 1_000_000,
+    "gemini-4-argon": 1_000_000,
+    "claude-": 200_000,
+    "gpt-": 200_000,
+    "default": 1_000_000,
+}
+
+
+def resolve_model_context_window(model: str) -> int:
+    lowered = (model or "").strip().lower()
+    for prefix, window in sorted(MODEL_CONTEXT_WINDOWS.items(), key=lambda kv: len(kv[0]), reverse=True):
+        if prefix != "default" and lowered.startswith(prefix):
+            return window
+    return MODEL_CONTEXT_WINDOWS["default"]
+
+
+def resolve_cli_brain_dir(conversation_id: str, cli_root: Optional[Path] = None) -> Path:
+    base = cli_root or (Path.home() / ".gemini" / "antigravity-cli" / "brain")
+    return base / conversation_id
+
+
+def inspect_cli_transcript(conversation_id: str, cli_root: Optional[Path] = None) -> dict[str, Any]:
+    """Read active prompt tokens and CHECKPOINT count from antigravity-cli transcript.jsonl."""
+    tp = resolve_cli_brain_dir(conversation_id, cli_root) / ".system_generated" / "logs" / "transcript.jsonl"
+    if not tp.is_file():
+        return {"exists": False, "active_tokens": 0, "compaction_count": 0, "model": ""}
+
+    compactions = 0
+    latest_in = 0
+    latest_cache = 0
+    latest_model = ""
+    try:
+        raw_bytes = tp.read_bytes()
+    except OSError:
+        return {"exists": False, "active_tokens": 0, "compaction_count": 0, "model": ""}
+
+    for line in raw_bytes.splitlines():
+        if not line:
+            continue
+        if b'"CHECKPOINT"' not in line and b'"PLANNER_RESPONSE"' not in line:
+            continue
+        try:
+            obj = json.loads(line.decode("utf-8", errors="replace"))
+        except json.JSONDecodeError:
+            continue
+        t = obj.get("type")
+        if t == "CHECKPOINT":
+            compactions += 1
+            latest_in = 0
+            latest_cache = 0
+        elif t == "PLANNER_RESPONSE":
+            latest_in = int(obj.get("input_tokens") or 0)
+            latest_cache = int(obj.get("cache_read_tokens") or 0)
+            if obj.get("model"):
+                latest_model = str(obj["model"])
+    return {
+        "exists": True,
+        "transcript_path": tp.as_posix(),
+        "active_tokens": latest_in + latest_cache,
+        "compaction_count": compactions,
+        "model": latest_model,
+    }
+
+
+@dataclass(frozen=True)
+class AutopilotConfig:
+    direction: str
+    materials: tuple[str, ...] = ()
+    regions: tuple[str, ...] = DEFAULT_REGIONS
+    model: str = DEFAULT_MODEL
+    mode: str = "once"  # "once" | "continuous"
+    agent_mode: str = "auto"  # agy --mode ("auto" | "accept-edits" | "plan")
+    context_threshold_ratio: float = 0.30
+    max_compactions_per_session: int = 3
+    max_turns_per_session: int = 4
+    max_generations: int = 4
+    max_hours: float = 4.0
+    turn_timeout_sec: int = 600
+    enable_learn: bool = True
+    multi_region_mix: bool = True
+    read_only_verify: bool = False
+    force_template_tower_sprint: bool = False
+    sprint_interval_hours: float = DEFAULT_SPRINT_INTERVAL_HOURS
+    cadence_path: Path = field(default_factory=lambda: DEFAULT_CADENCE_PATH)
+    allow_desktop_override: bool = False
+    agy_bin: Optional[str] = None
+    run_id: str = ""
+    runs_root: Path = field(default_factory=lambda: DATA_DIR / "alphaforge_v4_runs")
+    handoffs_root: Path = field(default_factory=lambda: REPO_ROOT / ".scratch" / "handoffs")
+    cli_brain_root: Optional[Path] = None
+
+    def resolved_run_id(self) -> str:
+        if self.run_id:
+            return self.run_id
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        tag = "verify" if self.read_only_verify else self.mode
+        return f"agy_autopilot_{tag}_{stamp}"
+
+
+@dataclass
+class TurnRecord:
+    generation: int
+    turn_index: int
+    kind: str  # "work" | "handoff" | "learn"
+    conversation_id: str
+    status: str
+    active_tokens: int
+    context_window: int
+    usage_pct: float
+    compaction_count: int
+    duration_sec: float
+    response_excerpt: str
+    error: str = ""
+    timestamp_utc: str = ""
+
+
+@dataclass
+class GenerationRecord:
+    generation: int
+    conversation_id: str
+    started_at_utc: str
+    finished_at_utc: str = ""
+    peak_usage_pct: float = 0.0
+    turns: int = 0
+    handoff_path: str = ""
+    learn_proposal_path: str = ""
+    rollover_reason: str = ""
+
+
+@dataclass
+class AutopilotState:
+    run_id: str
+    track_id: str = AUTOPILOT_TRACK_ID
+    direction: str = ""
+    model: str = DEFAULT_MODEL
+    status: str = "RUNNING"
+    started_at_utc: str = ""
+    updated_at_utc: str = ""
+    generations: list[GenerationRecord] = field(default_factory=list)
+    turns: list[TurnRecord] = field(default_factory=list)
+    last_handoff_path: str = ""
+
+    def save(self, path: Path) -> None:
+        self.updated_at_utc = datetime.now(timezone.utc).isoformat()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+
+
+def _format_rel(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def build_generation_prompt(
+    cfg: AutopilotConfig,
+    *,
+    generation: int,
+    prev_handoff_path: Optional[Path] = None,
+    reuser: Optional[ExperienceReuser] = None,
+) -> str:
+    """Build compact, high-signal prompt connecting Route ① + JobOS + Route ④ + data/forum sources."""
+    regions_str = ", ".join(cfg.regions)
+    materials_block = (
+        "\n".join(f"- `{m}`" for m in cfg.materials)
+        if cfg.materials
+        else "- 默认入口：`goal/START_HERE.md`、`goal/run_config.json`、`docs/agy_os_autopilot/AGY_OS_AUTOPILOT_WORKFLOW.md`"
+    )
+    handoff_line = (
+        f"请先完整读取上一代交接文档 `@{_format_rel(prev_handoff_path)}`（绝对路径：`{prev_handoff_path.as_posix()}`），承接其中「未完成项」与「下一步行动」直接推进，不要重复探索。\n"
+        if prev_handoff_path
+        else ""
+    )
+
+    if cfg.read_only_verify:
+        return (
+            f"【{AUTOPILOT_TRACK_ID} · 只读闭环验收 · 第 {generation} 代】\n"
+            f"{handoff_line}"
+            f"方向：{cfg.direction}\n"
+            f"参考资料：\n{materials_block}\n\n"
+            "只读验证要求（严禁修改仓库代码、严禁下发回测、严禁调用 `/submit`、严禁读取 `Password/config.yaml`）：\n"
+            "1. 确认你能读取工作区闭环核心入口：`goal/run_config.json`（核对 `default_track_id` 与多地区混跑策略 `multi_region_mix`）、"
+            "`WebDataScope-1.0.6/data`（华子哥数据源目录是否存在）以及 `scripts/forum_kb/server.py`（本地论坛知识库是否存在）。\n"
+            "2. 用最多 6 行中文汇报核查结果、当前第几代会话以及下一代衔接建议，并在末行输出 `AUTOPILOT_VERIFY_GEN_OK`。"
+        )
+
+    startup = build_startup_handoff()
+    startup_compact = json.dumps(startup, ensure_ascii=False, separators=(",", ":"))
+    exp_reuser = reuser or ExperienceReuser()
+    primary_region = cfg.regions[0] if cfg.regions else "EUR"
+    exp_card = exp_reuser.retrieve(
+        region=primary_region,
+        universe="TOP1200" if primary_region == "EUR" else "TOP3000",
+        top_eff=3,
+        top_ineff=3,
+        top_imp=2,
+        top_audited=2,
+    ).render_compact_markdown(max_bytes=2000)
+
+    mix_note = (
+        "启用 JobOS 多地区混跑（`wq_os_ctl.py set-mix on`）：当 `GLB` 较慢（占 weight=2）时与快区（`EUR/USA/GBR/IND/ASI`）并发混跑，守住 `max_slots<=4 / GLB<=3 / 他区<=4` 并打满 4,800/天额度。"
+        if cfg.multi_region_mix
+        else "按单地区顺序推进 JobOS 队列。"
+    )
+
+    sprint_info = evaluate_template_tower_sprint_due(
+        cfg.cadence_path,
+        interval_hours=cfg.sprint_interval_hours,
+        force=cfg.force_template_tower_sprint,
+    )
+    sprint_block = (
+        "\n### ★ 最高优先级强制任务（1–2 天定期触发：模板总结轮动 + 点塔因子专项冲刺）\n"
+        f"- 触发状态：`{sprint_info['priority_mode']}`（距上次总结：`{sprint_info['hours_since_last']}h` / 周期 `{sprint_info['interval_hours']}h`）\n"
+        "1. **模板总结与强制轮动**：读取广州最新盲筛 SQLite 统计，复盘 `GOOD_RING` / `UNVERIFIED_RING` 实盘命中率，拉黑低产模板、晋升优胜模板，推进双环游标并核对 `region_template_adapter.py` 六区物理适配，**必须确保模板池持续轮动，严禁反复死跑同一批旧模板**。\n"
+        "2. **点塔因子专项优化（`priority=1` 最高优先级热插队）**：直接拉取当前「过线概率 × 最终倍率」最高（如 `GLB 5.1×` 主题、未点亮金字塔空位及快区高转化母版）的近过线种子，走 Stage 3–4 `FULL` 控制变量精修（降换手/修 2Y/降 PC/冲双2），**确保稳定产出可提交点塔 `Useful` 因子（每天不到 4 个也没关系，但必须持续有干净的 RA/ATOM 点塔因子可交）**。\n"
+        if sprint_info["due"]
+        else (
+            f"\n### 周期状态：`{sprint_info['priority_mode']}`（距上次模板总结+点塔冲刺 `{sprint_info['hours_since_last']}h`，满 `{sprint_info['interval_hours']}h` 自动升为最高优先级）\n"
+            "- 常规自主轮仍须**自主决定方向、按「过线概率 × 倍率」优先优化并保持模板轮动，不要询问用户**。\n"
+        )
+    )
+
+    return (
+        f"你是 WorldQuant BRAIN 路线 ⑦「AGY+JobOS 全自动锻造学习闭环」(`{AUTOPILOT_TRACK_ID}`) 第 {generation} 代主控 Agent（仅运行于 `agy.exe` CLI）。\n"
+        f"{handoff_line}"
+        f"### 本轮自主方向（不要询问用户，直接按过线概率 × 倍率决策并推进）\n{cfg.direction}\n"
+        f"{sprint_block}\n"
+        f"### 参考资料与闭环数据源\n{materials_block}\n"
+        f"- **候选地区池**：`{regions_str}`（{mix_note}）\n"
+        "- **数据来源闭环**：① 华子哥 WDS (`WebDataScope-1.0.6/data` / `FieldScreener`)；② 官方 BRAIN API / `cnhkmcp`（字段/数据集/金字塔/进度/相关性）；③ 论坛与官方知识库（`scripts/forum_kb/server.py` + `cnhkmcp` 论坛搜索 + 王哥/Top100 80/20）；④ 历史归因台账（`docs/agents/OPTIMIZATION_LEDGER.json` + `wq_research_v2/config/route1_dual_ring_state.json`）。\n\n"
+        "### 执行闭环（严守 AGENTS.md 红线：D1-Only、禁 `+`/`*`/`trade_when`、零自动 `/submit`、仅筛选 RA/ATOM 且未显式开启时绝不动 PPA、全过线自动 PATCH 并置顶高亮双2 `Sh>2 & Fit>2`）\n"
+        "1. **查状态与缺口**：先看 Job-OS 后台状态（`python scripts/ops/wq_os_ctl.py status --summary` 或广州只读快照）与当日已跑额度，核对 `GLB` 与快区混跑队列深度（保持 8–10 天冗余，<3 天补队）。\n"
+        "2. **查论坛与历史经验**：针对当前卡点（如 `LOW_2Y_SHARPE` / `HIGH_PC` / `LOW_FITNESS` / 双2冲刺），先检索本地 `forum_kb` / `cnhkmcp` 论坛与历史台账，严禁重复已知 `[无效]` 路径。\n"
+        "3. **动态分级子代理 + 控制变量优化与补队**：配合路线 ① 双环副本（`docs/agy_os_autopilot/cloned_sources/`）与 Job-OS（`multiday_queue.py` / `wq_os_ctl.py`）生成并校验新候选。按任务难度动态派发子代理省主模型额度：简单只读盘点/计数/模板统计派 **`dsh-flash`**（并发 2–3 路，≤4 轮），复杂归因/双2与降 PC 设计/多文件改动派 **`dsh-pro`**；若 `dsh-opencode-go` 额度不足，可探测本地 **`http://127.0.0.1:7863/v1`**（凭据读取仓库外 `~/.gemini/config/workbuddy_local.env`，严禁打印或写入仓库）动态接力。\n"
+        "4. **落账与汇报**：将本轮实证 `[有效]/[无效]` 写入 `docs/agents/OPTIMIZATION_LEDGER.json` 并追加简明战报至 `docs/agy_os_autopilot/agy_os_autopilot_log.md`（前缀 `[TRACK:agy_os_autopilot_v1]`）。\n"
+        "- 若本阶段全部目标已完成无需续跑，末行输出 `AUTOPILOT_GOAL_REACHED`；若当前队列充足等待下次窗口，末行输出 `AUTOPILOT_WAIT_NEXT_WINDOW`。\n\n"
+        f"启动摘要：{startup_compact}\n\n{exp_card}\n"
+    )
+
+
+def build_handoff_prompt(handoff_abs: Path, cfg: AutopilotConfig, generation: int) -> str:
+    rel = _format_rel(handoff_abs)
+    ledger_line = (
+        ""
+        if cfg.read_only_verify
+        else "1. 先确保本轮实证 `[有效]/[无效]` 结论已写入 `docs/agents/OPTIMIZATION_LEDGER.json` 与 `docs/agy_os_autopilot/agy_os_autopilot_log.md`。\n"
+    )
+    return (
+        f"当前第 {generation} 代会话即将切入下一代全新会话，请立即完成交接文档（严禁再开启耗时新任务）：\n"
+        f"{ledger_line}"
+        f"请将结构化交接文档（≤100 行，高信息密度）写入 `{handoff_abs.as_posix()}`（相对路径 `{rel}`），固定包含 5 节：\n"
+        "1. `## 1. 当前目标（Goal）`\n"
+        "2. `## 2. 本代已完成与实测数据（Completed & Evidence）`\n"
+        "3. `## 3. 论坛/历史经验关键结论（Lessons & Constraints）`\n"
+        "4. `## 4. 未完成项与 Job-OS 队列状态（Open Items）`\n"
+        "5. `## 5. 下一代精确第一步（Exact Next Step）`\n"
+        "写完后在回复中用 2 行确认文件路径并输出 `HANDOFF_WRITTEN_OK`。"
+    )
+
+
+def build_learn_prompt(cfg: AutopilotConfig, generation: int) -> str:
+    return (
+        f"/learn 总结第 {generation} 代围绕「{cfg.direction[:80]}」发现的最具复用价值的一条规律、排障经验或 Job-OS 多地区混跑/优化要点，"
+        "生成简洁可审阅的学习提案（如无新增可复用规律则说明无需新增）。"
+    )
+
+
+def invoke_agy_turn(
+    prompt: str,
+    *,
+    agy_bin: str,
+    model: str,
+    agent_mode: str = "auto",
+    conversation_id: Optional[str] = None,
+    timeout_sec: int = 600,
+    cwd: Path = REPO_ROOT,
+) -> dict[str, Any]:
+    """Execute one headless `agy.exe --output-format json` turn and parse envelope."""
+    cmd = [
+        agy_bin,
+        "--model",
+        model,
+        "--output-format",
+        "json",
+        "--print-timeout",
+        f"{max(30, int(timeout_sec))}s",
+    ]
+    if agent_mode:
+        cmd.extend(["--mode", agent_mode])
+    if conversation_id:
+        cmd.extend(["--conversation", conversation_id])
+    cmd.extend(["-p", prompt])
+
+    env = os.environ.copy()
+    env["CONTEXT_GUARD_AUTOPILOT"] = "1"
+    env["PYTHONPATH"] = os.pathsep.join(
+        filter(None, [str(REPO_ROOT / "wq_research_v2" / "src"), env.get("PYTHONPATH", "")])
+    )
+
+    t0 = time.monotonic()
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(cwd),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_sec + 30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "returncode": 124,
+            "conversation_id": conversation_id or "",
+            "status": "TIMEOUT",
+            "response": "",
+            "error": f"agy turn exceeded {timeout_sec + 30}s wall timeout",
+            "duration_seconds": round(time.monotonic() - t0, 2),
+            "usage": {},
+        }
+
+    elapsed = round(time.monotonic() - t0, 2)
+    raw = (proc.stdout or "").strip()
+    data: dict[str, Any] = {}
+    if raw:
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            # Handle trailing/leading log lines around final JSON envelope
+            for line in reversed(raw.splitlines()):
+                line = line.strip()
+                if line.startswith("{") and line.endswith("}"):
+                    try:
+                        data = json.loads(line)
+                        break
+                    except json.JSONDecodeError:
+                        continue
+    if not isinstance(data, dict) or not data:
+        data = {
+            "conversation_id": conversation_id or "",
+            "status": "ERROR" if proc.returncode != 0 else "SUCCESS",
+            "response": raw[:1000],
+            "error": (proc.stderr or "")[:500],
+            "usage": {},
+        }
+    data["returncode"] = proc.returncode
+    data.setdefault("duration_seconds", elapsed)
+    if not data.get("conversation_id") and conversation_id:
+        data["conversation_id"] = conversation_id
+    return data
+
+
+def _harvest_learn_proposal(
+    conversation_id: str,
+    dest_dir: Path,
+    generation: int,
+    cli_brain_root: Optional[Path] = None,
+) -> str:
+    if not conversation_id:
+        return ""
+    src = resolve_cli_brain_dir(conversation_id, cli_brain_root) / "learning_proposal.md"
+    if not src.is_file():
+        return ""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dst = dest_dir / f"gen{generation:02d}_learning_proposal.md"
+    shutil.copy2(src, dst)
+    return dst.as_posix()
+
+
+def render_timeline_markdown(state: AutopilotState, cfg: AutopilotConfig) -> str:
+    lines = [
+        f"# AGY Autopilot 历史过程总览 (`{state.run_id}`)",
+        "",
+        f"- **路线**: `{state.track_id}` | **状态**: `{state.status}` | **模型**: `{state.model}`",
+        f"- **方向**: {state.direction}",
+        f"- **地区池**: `{', '.join(cfg.regions)}` | **多地区混跑**: `{cfg.multi_region_mix}` | **上下文换代阈值**: `{cfg.context_threshold_ratio * 100:.0f}%`",
+        f"- **开始时间 (UTC)**: `{state.started_at_utc}` | **最后更新 (UTC)**: `{state.updated_at_utc}`",
+        "",
+        "## 各代会话与学习产物",
+        "",
+        "| 代数 | 会话 ID | 轮数 | 峰值上下文 | 换代原因 | 交接文档 | `/learn` 学习提案 |",
+        "| :---: | --- | :---: | :---: | --- | --- | --- |",
+    ]
+    for g in state.generations:
+        h_link = f"[{Path(g.handoff_path).name}](file:///{g.handoff_path})" if g.handoff_path else "—"
+        l_link = f"[{Path(g.learn_proposal_path).name}](file:///{g.learn_proposal_path})" if g.learn_proposal_path else "—"
+        lines.append(
+            f"| Gen {g.generation:02d} | `{g.conversation_id[:8]}` | {g.turns} | {g.peak_usage_pct:.1f}% | "
+            f"{g.rollover_reason or '—'} | {h_link} | {l_link} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## 逐轮执行明细",
+            "",
+            "| 代/轮 | 类型 | 状态 | 上下文占用 | 耗时 | 摘要 |",
+            "| :---: | :---: | :---: | :---: | ---: | --- |",
+        ]
+    )
+    for t in state.turns:
+        excerpt = (t.response_excerpt or t.error or "").replace("\n", " ").replace("|", r"\|")[:110]
+        lines.append(
+            f"| G{t.generation:02d}-T{t.turn_index} | `{t.kind}` | `{t.status}` | "
+            f"{t.usage_pct:.1f}% (`{t.active_tokens:,}`) | {t.duration_sec:.1f}s | {excerpt} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def run_autopilot(
+    cfg: AutopilotConfig,
+    *,
+    turn_runner: Optional[Callable[..., dict[str, Any]]] = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> AutopilotState:
+    """Run the multi-generation hands-free AGY closed-loop supervisor."""
+    if turn_runner is None and not cfg.read_only_verify:
+        enforce_agy_cli_only(allow_desktop_override=cfg.allow_desktop_override)
+
+    agy_bin = cfg.agy_bin or locate_agy_executable()
+    if not agy_bin and turn_runner is None:
+        raise FileNotFoundError("Antigravity CLI (`agy.exe`) not found in PATH or ~/.gemini/bin/agy.exe")
+
+    sprint_due_before_run = (
+        False
+        if cfg.read_only_verify
+        else evaluate_template_tower_sprint_due(
+            cfg.cadence_path,
+            interval_hours=cfg.sprint_interval_hours,
+            force=cfg.force_template_tower_sprint,
+        )["due"]
+    )
+
+    run_id = cfg.resolved_run_id()
+    run_dir = cfg.runs_root / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    state_path = run_dir / "state.json"
+    timeline_path = run_dir / "TIMELINE.md"
+    proposals_dir = run_dir / "learn_proposals"
+
+    window = resolve_model_context_window(cfg.model)
+    runner = turn_runner or invoke_agy_turn
+    deadline = time.monotonic() + max(0.05, cfg.max_hours) * 3600.0
+    max_gens = 1 if cfg.mode == "once" and not cfg.read_only_verify else max(1, cfg.max_generations)
+
+    state = AutopilotState(
+        run_id=run_id,
+        direction=cfg.direction,
+        model=cfg.model,
+        status="RUNNING",
+        started_at_utc=datetime.now(timezone.utc).isoformat(),
+    )
+
+    def _persist() -> None:
+        state.save(state_path)
+        timeline_path.write_text(render_timeline_markdown(state, cfg), encoding="utf-8")
+
+    prev_handoff: Optional[Path] = None
+    backoff_schedule = (10.0, 30.0, 60.0)
+
+    def _call_with_retry(prompt: str, cid: Optional[str]) -> dict[str, Any]:
+        last_res: dict[str, Any] = {}
+        for attempt in range(len(backoff_schedule) + 1):
+            last_res = runner(
+                prompt,
+                agy_bin=agy_bin or "agy",
+                model=cfg.model,
+                agent_mode=cfg.agent_mode,
+                conversation_id=cid,
+                timeout_sec=cfg.turn_timeout_sec,
+                cwd=REPO_ROOT,
+            )
+            err_txt = f"{last_res.get('error', '')} {last_res.get('response', '')}".lower()
+            is_transient = last_res.get("status") in ("ERROR", "TIMEOUT") and any(
+                tok in err_txt for tok in ("429", "rate limit", "temporarily", "connection", "timeout")
+            )
+            if not is_transient or attempt >= len(backoff_schedule):
+                return last_res
+            sleep_fn(backoff_schedule[attempt])
+        return last_res
+
+    def _measure_context(cid: str, res: dict[str, Any]) -> tuple[int, int]:
+        stats = inspect_cli_transcript(cid, cfg.cli_brain_root) if cid else {"exists": False}
+        if stats.get("exists") and stats.get("active_tokens", 0) > 0:
+            return int(stats["active_tokens"]), int(stats.get("compaction_count", 0))
+        usage = res.get("usage") if isinstance(res.get("usage"), dict) else {}
+        tokens = int(usage.get("input_tokens") or 0) + int(usage.get("cache_read_tokens") or 0)
+        return tokens, int(stats.get("compaction_count", 0))
+
+    stop_all = False
+    for gen in range(1, max_gens + 1):
+        if time.monotonic() >= deadline:
+            state.status = "STOPPED_MAX_HOURS"
+            break
+
+        gen_rec = GenerationRecord(
+            generation=gen,
+            conversation_id="",
+            started_at_utc=datetime.now(timezone.utc).isoformat(),
+        )
+        state.generations.append(gen_rec)
+        cid: Optional[str] = None
+        rollover_reason = ""
+
+        max_work_turns = 1 if cfg.read_only_verify else max(1, cfg.max_turns_per_session)
+        for turn_idx in range(1, max_work_turns + 1):
+            if turn_idx == 1:
+                prompt = build_generation_prompt(cfg, generation=gen, prev_handoff_path=prev_handoff)
+            else:
+                prompt = (
+                    "继续按本代方向推进下一个最小闭环步骤（先核验上一步实证结果，再做单一变量优化或队列/论坛核查，"
+                    "更新台账与日志；若全部完成输出 `AUTOPILOT_GOAL_REACHED`，若队列充足等待下窗口输出 `AUTOPILOT_WAIT_NEXT_WINDOW`）。"
+                )
+
+            res = _call_with_retry(prompt, cid)
+            cid = str(res.get("conversation_id") or cid or "")
+            if cid and not gen_rec.conversation_id:
+                gen_rec.conversation_id = cid
+
+            active_tokens, compactions = _measure_context(cid, res)
+            pct = round((active_tokens / window) * 100.0, 2) if window > 0 else 0.0
+            gen_rec.turns += 1
+            gen_rec.peak_usage_pct = max(gen_rec.peak_usage_pct, pct)
+            resp_text = str(res.get("response") or "")
+            status = str(res.get("status") or "ERROR")
+
+            state.turns.append(
+                TurnRecord(
+                    generation=gen,
+                    turn_index=turn_idx,
+                    kind="work",
+                    conversation_id=cid,
+                    status=status,
+                    active_tokens=active_tokens,
+                    context_window=window,
+                    usage_pct=pct,
+                    compaction_count=compactions,
+                    duration_sec=float(res.get("duration_seconds") or 0.0),
+                    response_excerpt=resp_text.strip()[:260],
+                    error=str(res.get("error") or "")[:200],
+                    timestamp_utc=datetime.now(timezone.utc).isoformat(),
+                )
+            )
+            _persist()
+
+            if status != "SUCCESS":
+                rollover_reason = f"TURN_ERROR:{status}"
+                stop_all = True
+                state.status = f"FAILED_{status}"
+                break
+
+            if "AUTOPILOT_GOAL_REACHED" in resp_text:
+                rollover_reason = "GOAL_REACHED"
+                stop_all = True
+                state.status = "COMPLETED_GOAL_REACHED"
+                break
+            if "AUTOPILOT_WAIT_NEXT_WINDOW" in resp_text:
+                rollover_reason = "WAIT_NEXT_WINDOW"
+                stop_all = True
+                state.status = "COMPLETED_WAIT_NEXT_WINDOW"
+                break
+
+            if active_tokens / window >= cfg.context_threshold_ratio:
+                rollover_reason = f"CONTEXT_THRESHOLD_{pct:.1f}%"
+                break
+            if compactions >= cfg.max_compactions_per_session:
+                rollover_reason = f"MAX_COMPACTIONS_{compactions}"
+                break
+            if time.monotonic() >= deadline:
+                rollover_reason = "MAX_HOURS_REACHED"
+                stop_all = True
+                state.status = "STOPPED_MAX_HOURS"
+                break
+
+        if not rollover_reason:
+            rollover_reason = (
+                "VERIFY_ROLLOVER" if cfg.read_only_verify else f"MAX_TURNS_{max_work_turns}"
+            )
+        gen_rec.rollover_reason = rollover_reason
+
+        # Closing phase: write handoff doc & run /learn (whenever we have a live cid and didn't hard-crash)
+        need_handoff = bool(cid) and not state.status.startswith("FAILED_") and (
+            gen < max_gens or not stop_all or cfg.mode == "once" or cfg.read_only_verify
+        )
+        if need_handoff and cid:
+            handoff_abs = cfg.handoffs_root / f"HANDOFF_{run_id}_gen{gen:02d}.md"
+            handoff_abs.parent.mkdir(parents=True, exist_ok=True)
+            h_res = _call_with_retry(build_handoff_prompt(handoff_abs, cfg, gen), cid)
+            h_tokens, h_comp = _measure_context(cid, h_res)
+            h_pct = round((h_tokens / window) * 100.0, 2) if window > 0 else 0.0
+            state.turns.append(
+                TurnRecord(
+                    generation=gen,
+                    turn_index=gen_rec.turns + 1,
+                    kind="handoff",
+                    conversation_id=cid,
+                    status=str(h_res.get("status") or "ERROR"),
+                    active_tokens=h_tokens,
+                    context_window=window,
+                    usage_pct=h_pct,
+                    compaction_count=h_comp,
+                    duration_sec=float(h_res.get("duration_seconds") or 0.0),
+                    response_excerpt=str(h_res.get("response") or "").strip()[:240],
+                    error=str(h_res.get("error") or "")[:200],
+                    timestamp_utc=datetime.now(timezone.utc).isoformat(),
+                )
+            )
+            if not handoff_abs.is_file():
+                # Fallback: synthesize minimal handoff from model response so next generation never breaks
+                handoff_abs.write_text(
+                    f"# 自动交接文档 ({run_id} · Gen {gen:02d})\n\n"
+                    f"- 来源会话: `{cid}`\n- 方向: {cfg.direction}\n\n"
+                    f"## 本代输出摘要\n{h_res.get('response') or '(无输出)'}\n",
+                    encoding="utf-8",
+                )
+            gen_rec.handoff_path = handoff_abs.as_posix()
+            state.last_handoff_path = handoff_abs.as_posix()
+            prev_handoff = handoff_abs
+            _persist()
+
+            if cfg.enable_learn and (not cfg.read_only_verify or gen == 1):
+                l_res = _call_with_retry(build_learn_prompt(cfg, gen), cid)
+                l_tokens, l_comp = _measure_context(cid, l_res)
+                l_pct = round((l_tokens / window) * 100.0, 2) if window > 0 else 0.0
+                proposal_dst = _harvest_learn_proposal(cid, proposals_dir, gen, cfg.cli_brain_root)
+                gen_rec.learn_proposal_path = proposal_dst
+                state.turns.append(
+                    TurnRecord(
+                        generation=gen,
+                        turn_index=gen_rec.turns + 2,
+                        kind="learn",
+                        conversation_id=cid,
+                        status=str(l_res.get("status") or "ERROR"),
+                        active_tokens=l_tokens,
+                        context_window=window,
+                        usage_pct=l_pct,
+                        compaction_count=l_comp,
+                        duration_sec=float(l_res.get("duration_seconds") or 0.0),
+                        response_excerpt=str(l_res.get("response") or "").strip()[:240],
+                        error=str(l_res.get("error") or "")[:200],
+                        timestamp_utc=datetime.now(timezone.utc).isoformat(),
+                    )
+                )
+                _persist()
+
+        gen_rec.finished_at_utc = datetime.now(timezone.utc).isoformat()
+        _persist()
+        if stop_all:
+            break
+
+    if state.status == "RUNNING":
+        state.status = "COMPLETED"
+    if sprint_due_before_run and not state.status.startswith("FAILED_"):
+        record_template_tower_sprint_completed(run_id, cfg.cadence_path)
+    _persist()
+    return state

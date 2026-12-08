@@ -1,0 +1,94 @@
+{
+  "schema_version": "wq_d1_agy_os_autopilot_v1",
+  "track_id": "agy_os_autopilot_v1",
+  "track_name": "全自动 AGY+JobOS 锻造学习闭环 (Route 1+4 融合版)",
+  "log_prefix": "[TRACK:agy_os_autopilot_v1]",
+  "cloned_from": ["baseline_v1", "alphaforge_agy_dsh_v4"],
+  "isolated_cloned_sources": {
+    "route1_frozen": "docs/agy_os_autopilot/cloned_sources/route1_baseline_v1_frozen.json",
+    "route1_manual": "docs/agy_os_autopilot/cloned_sources/route1_baseline_v1_manual.md",
+    "route1_dual_ring_snapshot": "docs/agy_os_autopilot/cloned_sources/route1_dual_ring_state.json",
+    "route4_config": "docs/agy_os_autopilot/cloned_sources/route4_alphaforge_v4_config.json",
+    "route4_workflow": "docs/agy_os_autopilot/cloned_sources/route4_alphaforge_v4_workflow.md"
+  },
+  "dynamic_subagent_tiering": {
+    "primary_light_tier": {
+      "agent": "ds-flash / dsh_crew(tier=flash)",
+      "provider": "dsh-opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "use_for": "只读盘点、计数分类、模板/数据集红黑榜统计、WDS/台账核对、日志摘要（最多 2-3 路并发，每路 <=4 轮）"
+    },
+    "primary_heavy_tier": {
+      "agent": "ds-pro / dsh_crew(tier=pro)",
+      "provider": "dsh-opencode-go",
+      "model": "deepseek-v4-pro",
+      "use_for": "复杂瓶颈归因（2Y/PC/双2 杠杆）、六区物理模板设计、多文件代码改动与深度排障"
+    },
+    "local_overflow_proxy": {
+      "name": "workbuddy-local",
+      "base_url": "http://127.0.0.1:7863/v1",
+      "env_file_outside_repo": "~/.gemini/config/workbuddy_local.env",
+      "pro_model": "workbuddy/deepseek-v4-pro",
+      "flash_model": "workbuddy/deepseek-v4.1-flash",
+      "trigger": "当 dsh-opencode-go 额度不足/限流或需要大批量并发核验时，先探测 127.0.0.1:7863/v1 存活后动态切换至该本地端点，绝不将密钥写入仓库。"
+    }
+  },
+  "updated_at": "2026-12-08T11:15:00+08:00",
+  "controller": {
+    "runtime": "agy_exe_cli_only",
+    "desktop_app_allowed": false,
+    "desktop_app_block_message": "【无法在 Antigravity 桌面版启动】路线 ⑦ 仅支持通过 agy.exe CLI / Windows 计划任务运行，桌面版不支持全自动压缩与无头换代，已禁止桌面版直接启动。",
+    "cli_launcher": "scripts/ops/launch_agy_autopilot.py",
+    "windows_scheduler_script": "scripts/ops/run_agy_autopilot_scheduled.ps1",
+    "windows_scheduled_tasks": ["WQ_AGY_Autopilot_0810", "WQ_AGY_Autopilot_1310", "WQ_AGY_Autopilot_1910"],
+    "default_model": "gemini-4-neon-high",
+    "verify_model": "gemini-4-neon-low",
+    "agent_mode": "auto",
+    "context_threshold_ratio": 0.30,
+    "max_compactions_per_session": 3,
+    "max_turns_per_session": 4,
+    "max_generations": 3,
+    "max_hours": 2.5,
+    "enable_learn_proposals": true,
+    "autonomous_decision_policy": "全自主按「过线概率 × 最终倍率」决定方向、自主查论坛（forum_kb + cnhkmcp）并推进优化，不向用户提问确认。"
+  },
+  "template_and_tower_sprint_cadence": {
+    "enabled": true,
+    "priority": 1,
+    "interval_hours": 36,
+    "cadence_state_file": "data/agy_os_autopilot/cadence_state.json",
+    "mandatory_deliverables": [
+      "1) 每 1–2 天执行一次模板红黑榜总结与双环游标推进，确保模板池持续轮动不卡死；",
+      "2) 提升为最高优先级（priority=1）执行点塔因子专项优化（Stage 3–4 FULL 单轴精修），稳定产出可提交的 RA/ATOM 点塔 Useful 因子（不到 4 个也可，绝不动 PPA，绝不自动 /submit）。"
+    ]
+  },
+  "job_os_integration": {
+    "control_cli": "scripts/ops/wq_os_ctl.py",
+    "multi_region_mix": true,
+    "region_pool": ["GLB", "EUR", "USA", "GBR", "IND", "ASI"],
+    "daily_hard_cap": 4800,
+    "max_slots": 4,
+    "glb_mix_thread_cap": 1,
+    "hard_caps": {"GLB": 3, "OTHER": 4},
+    "daily_inspect_cron_cst": "10 8,13,19 * * *",
+    "rationale": "GLB 慢区占 weight=2 时，同步混跑 2 路快区（EUR/USA/GBR/IND/ASI，各 weight=1）以打满 4,800 日额，避免单区串行拖慢全天产能。"
+  },
+  "closed_loop_sources": {
+    "huazige_wds": "WebDataScope-1.0.6/data",
+    "official_brain_api_mcp": "cnhkmcp",
+    "local_forum_kb_mcp": "scripts/forum_kb/server.py",
+    "experience_reuser": "wq_research_v2.experience_reuser.ExperienceReuser",
+    "route1_dual_ring": "wq_research_v2/config/route1_dual_ring_state.json",
+    "optimization_ledger": "docs/agents/OPTIMIZATION_LEDGER.json"
+  },
+  "outputs": {
+    "dedicated_log": "docs/agy_os_autopilot/agy_os_autopilot_log.md",
+    "run_history_dir": "data/alphaforge_v4_runs/",
+    "handoffs_dir": ".scratch/handoffs/",
+    "submission_screening_scope": ["RA", "ATOM"],
+    "ppa_opt_in_only": true,
+    "ppa_rule": "提交筛选仅限 RA 或 ATOM；用户未显式说明开启 PPA 时严禁触碰或改动 PPA。",
+    "never_auto_submit": true,
+    "double2_priority_target": {"sharpe_gt": 2.0, "fitness_gt": 2.0}
+  }
+}

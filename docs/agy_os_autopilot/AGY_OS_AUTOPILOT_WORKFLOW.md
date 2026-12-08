@@ -1,0 +1,54 @@
+# 路线 ⑦：全自动 AGY+JobOS 锻造学习闭环（`agy_os_autopilot_v1`）
+
+> **来源**：独立复制融合 **路线 ①（基础优化 + JobOS 后台服务）** + **路线 ④（AlphaForge 经验复用 + DSH + 论坛知识库）**，所有基线与规则文件已独立拷贝至 `docs/agy_os_autopilot/cloned_sources/`，后续单独修改路线 ① 或路线 ④ 均互不干扰。  
+> **配置文件**：[agy_os_autopilot_config.json](agy_os_autopilot_config.json) · **专属日志**：[agy_os_autopilot_log.md](agy_os_autopilot_log.md) · **启动器**：[launch_agy_autopilot.py](../../scripts/ops/launch_agy_autopilot.py)
+
+---
+
+> [!CAUTION]
+> **仅限 `agy.exe` CLI 运行（严禁在 Antigravity 桌面版直接启动）**：由于 Antigravity 桌面版不支持全自动压缩与无头自动换代，在桌面版中直接启动路线 ⑦ 时必须立即提示「无法在桌面版启动」并拒绝执行，统一改由 Windows 计划任务或本机终端调用 `scripts/ops/launch_agy_autopilot.py`（底层仅使用 `agy.exe`）。
+
+## 一、闭环架构（数据 → 动态子代理 → 每 1–2 天最高优模板轮动+点塔冲刺 → 后台多地区混跑 → 自动学习 → 30% 自动换代）
+
+- **每 1–2 天最高优先级强制节拍（36 小时自动触发，`priority=1`）**：
+  1. **模板总结与强制轮动**：复盘最新盲筛红黑榜，拉黑低产模板、晋升冠军模板并推进双环游标，确保模板池持续轮动；
+  2. **点塔因子专项优化**：围绕高 `过线概率 × 倍率` 与未点亮金字塔，做 Stage 3–4 `FULL` 单轴精修，稳定产出可提交的 RA/ATOM 点塔 `Useful` 因子（每天不到 4 个也可，全自主推进不询问用户）。
+
+1. **数据源闭环**
+   - **华子哥 WDS**：`WebDataScope-1.0.6/data`（蓝海字段、覆盖率与四差距初筛）
+   - **官方 BRAIN API / `cnhkmcp`**：字段元数据、数据集覆盖、回测进度、相关性与金字塔状态
+   - **论坛与官方知识库**：`scripts/forum_kb/server.py`（265 篇 Top100 QA + 1,928 块官方准则）+ `cnhkmcp` 实时检索
+   - **历史经验与模板真源**：`ExperienceReuser` + `OPTIMIZATION_LEDGER.json` + 独立副本 `docs/agy_os_autopilot/cloned_sources/route1_dual_ring_state.json`（及线上最新双环登记）
+2. **动态分级子代理（按难度切档，降低主模型额度损耗）**
+   - **轻任务首选 `dsh-flash`（`dsh_crew` `tier=flash` / `deepseek-v4.1-flash`）**：只读核验、台账/红黑榜计数、WDS 字段过滤、日志摘要（最多 2–3 路只读并发，每路 ≤4 轮）。
+   - **重任务切换 `dsh-pro`（`dsh_crew` `tier=pro` / `deepseek-v4-pro`）**：复杂 Stage 3–4 瓶颈归因（双2 杠杆、降 PC、六区物理模板设计）、多文件改写与排障。
+   - **本地溢出兜底 `workbuddy-local`（`http://127.0.0.1:7863/v1`）**：凭据仅存仓库外 `~/.gemini/config/workbuddy_local.env`（严禁入库）；当 DSH 额度吃紧或 429 时，探测 `127.0.0.1:7863/v1` 可用后动态切入 `workbuddy/deepseek-v4-pro` / `flash` 接力。
+2. **后台 Job-OS 多地区混跑（解决 GLB 慢、打满 4,800 日额）**
+   - 开启混跑：`python scripts/ops/wq_os_ctl.py [--ssh guangzhou] set-mix on`
+   - 死守 `max_slots <= 4`、`GLB <= 3`、他区 `<= 4` 红线：`GLB`（`weight=2`）与快区（`EUR/USA/GBR/IND/ASI`，`weight=1`）同窗交错并发，避免慢区阻塞日额完成。
+3. **AGY CLI 全自动执行与自动学习**
+   - **单轮定时模式**（对接每天 3 次巡检 `08:10 / 13:10 / 19:10 CST`）：`--mode once --execute`
+   - **连续无人值守模式**：`--mode continuous --max-generations 4 --max-hours 4 --execute`
+   - **上下文与学习治理**：每轮实时读取 `antigravity-cli/brain/<cid>/.../transcript.jsonl`，达到 **30%**（或单代轮次上限）自动：① 写回 `[有效]/[无效]` 至 `OPTIMIZATION_LEDGER.json` 并生成 `.scratch/handoffs/HANDOFF_*.md`；② 自动调用无头 **`/learn`** 并将 `learning_proposal.md` 归档至 `data/alphaforge_v4_runs/<run_id>/learn_proposals/`；③ 自动重启全新 0% `agy.exe` 会话并 `@HANDOFF_*.md` 续跑。
+4. **随时查看历史全过程**
+   - 每次运行在 `data/alphaforge_v4_runs/<run_id>/` 自动生成 **`TIMELINE.md`**（含每代会话 ID、峰值上下文、交接文档、`/learn` 提案、逐轮摘要）与 `state.json`。
+
+- **提交筛选边界**：仅筛选 **RA** 或 **ATOM**（单数据集）；**未明确说明开启 PPA 时严禁触碰或改动 PPA**；全过线自动 `PATCH` 标签与别名（**双2 `Sh>2 & Fit>2` 置顶高亮**），任何情况下严禁自动调用 `/submit`。
+
+---
+
+## 二、快速启动命令
+
+```powershell
+# 1. 预览配置与首代提示词（0 成本）
+python scripts/ops/launch_agy_autopilot.py --direction "EUR/GLB 混跑补队并冲刺双2因子"
+
+# 2. 只读 2 代闭环实机验收（验证 Gen1 -> HANDOFF -> /learn -> Gen2 @HANDOFF，0 回测 0 提交）
+python scripts/ops/launch_agy_autopilot.py --verify
+
+# 3. 单轮正式执行（适合每天 3 次定时）
+python scripts/ops/launch_agy_autopilot.py --mode once --execute --direction "<你的方向>" --materials "<可选参考文件路径>"
+
+# 4. 连续全自动执行（启动一次，30% 自动交接 + /learn + 换新会话续跑）
+python scripts/ops/launch_agy_autopilot.py --mode continuous --max-generations 4 --max-hours 4 --execute --direction "<你的方向>"
+```

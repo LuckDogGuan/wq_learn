@@ -1,7 +1,8 @@
 {
   "schema_version": "wq_d1_goal_run_config_v1",
-  "default_track_id": "baseline_v1",
-  "active_track_name": "基础优化路径 (Baseline v1.0 · EUR/TOP1200/D1 · 未点亮类别 8×4 双环 · 常规满额后切 Alphas=0)",
+  "default_track_id": "agy_os_autopilot_v1",
+  "guangzhou_daemon_base_track_id": "baseline_v1",
+  "active_track_name": "路线 ⑦：全自动 AGY+JobOS 锻造学习闭环（仅限 agy.exe CLI / Windows 3×/天定时 · 桌面端禁用 · 多地区混跑 · 每 1-2 天最高优先级模板总结轮动+点塔冲刺）",
   "baseline_v1": {
     "allowed_regions": [
       "EUR"
@@ -37,12 +38,15 @@
     "dataset_200_blacklist_rule": "按 (region, category, universe, dataset_id) 严格隔离统计纯一二阶段盲筛表现（严禁混入 Stage-3 二次精修）：同坐标下盲筛满 200 次仍 0 条 >=1.25 且 >=0.80 命中率 < 2% 的数据集永久记档拉黑（BLACKLISTED_DATASET），48-199 次弱集标 WEAK_EARLY_STOPPED；榜单落盘 wq_research_v2/config/dataset_scoreboard.json 与 docs/整理与研究/records/rules/DATASET_SCOREBOARD_BY_REGION_CATEGORY.md，并优先派发 DSH 子代理做分类统计、拉黑核验与模板/数据集复盘。"
   },
   "track_registry": {
-    "baseline_v1": "基础优化路径 (Baseline v1.0 · EUR/USA 双区单模板冻结版)",
-    "current_main_v2": "多域星阵路径 (Multi-Region Matrix v2.0 · 严控种子 × 多地区轮巡 × 3模板族配对 × >=4200自动切免额)",
-    "asi_isolated": "亚太孤岛实验线 (ASI Isolated Track · 独立文档/台账/标签，不接入主调度器)",
+    "baseline_v1": "基础优化路径 (Baseline v1.0 · 广州 Job-OS 底座 · EUR/TOP1200 双环与回退基准)",
     "alphaforge_agy_dsh_v4": "锻造闭环路径 (AlphaForge v4.0 · P0/P1/P2，Codex CLI 主控 + DSH 子代理 + 历史经验复用)",
-    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · type=SUPER 回测 · SA 400/天 · 独立 data/sa_own_ledger.db)",
-    "route6_yield_v1": "日配额产出路线 (Route 6 · EUR/TOP2500/D1 · 历史复用与同参 FULL 晋级)"
+    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · 暂停备用 · SA 400/天 · 独立 data/sa_own_ledger.db)",
+    "route6_yield_v1": "日配额产出路线 (Route 6 · EUR/TOP2500/D1 · 历史复用与同参 FULL 晋级)",
+    "agy_os_autopilot_v1": "全自动 AGY+JobOS 锻造学习闭环 (Route 1+4 独立复制融合版 · agy CLI 30% 自动交接 + /learn + 动态子代理 + 多地区混跑打满 4,800)"
+  },
+  "archived_tracks": {
+    "current_main_v2": "已归档 (2026-12-08)：已被 Job-OS 多日队列与多地区混跑替代",
+    "asi_isolated": "已归档 (2026-12-08)：原文档已迁至 docs/archive/legacy_tracks/route3_asi_isolated/"
   },
   "route6_yield_v1": {
     "derived_from": "baseline_v1",
@@ -124,7 +128,7 @@
       "response_source": "按 est_platform_date 查 ratelimit_events 中 /simulations 最新有效的 limit_val、remaining_val、reset_val，附 HTTP 状态和观测时间；当日无额度响应头则标未观测。",
       "completed_source": "同平台日按 sim_tasks 的 queue_type 分列 NORMAL 与 UNUSED_ALPHA0，分别汇总 COMPLETED_FULL、COMPLETED_QUICK；排队、在途与待对账单列。"
     },
-    "asi_isolated_experiment_config": "docs/asi_d0_d1_isolated/asi_isolated_config.json（路线 ③ 亚太孤岛实验线：完全隔离，不接入主线调度器）"
+    "asi_isolated_experiment_config": "docs/archive/legacy_tracks/route3_asi_isolated/asi_isolated_config.json（已归档）"
   },
   "universal_turnover_policy": {
     "applies_to_all_tracks": true,
@@ -298,6 +302,8 @@
     ],
     "daily_hard_cap": 4800,
     "daily_reserve": 200,
+    "multi_region_mix_enabled": true,
+    "multi_region_mix_note": "开启 wq_os_ctl.py set-mix on 后，慢区 GLB (weight=2, 1 路) 可与快区 EUR/USA/GBR/IND/ASI (weight=1, 2 路) 在 max_slots=4 内同窗混跑，确保每天打满 4,800 额度。",
     "stage12_range": [2000, 2500],
     "stage34_range": [1500, 2000],
     "inspect_cron": "10 8,13,19 * * *",

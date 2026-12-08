@@ -1,0 +1,312 @@
+"""Unit tests for Route ⑦ AGY CLI autopilot and JobOS multi-region concurrent mixing."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from wq_research_v2.agy_autopilot import (
+    AutopilotConfig,
+    DesktopLaunchBlockedError,
+    build_generation_prompt,
+    enforce_agy_cli_only,
+    evaluate_template_tower_sprint_due,
+    inspect_cli_transcript,
+    is_antigravity_desktop_env,
+    record_template_tower_sprint_completed,
+    run_autopilot,
+)
+from wq_research_v2.job_os_manager import DailyStageBudget, JobOSManager
+from wq_research_v2.runtime_control import RuntimeControl, RuntimeSnapshot
+
+
+def _make_spec(specs_dir: Path, batch_prefix: str, region: str, universe: str, idx: int, mode: str = "QUICK") -> Path:
+    batch_id = f"{batch_prefix}{idx:03d}"
+    path = specs_dir / f"{batch_id}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "batch_id": batch_id,
+                "region": region,
+                "universe": universe,
+                "simulation_mode": mode,
+                "delay": 1,
+                "items": [{"expression": f"rank(close_{idx})", "dataset_id": "ds1", "primary_field_id": "f1"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_runtime_control_persists_multi_region_mix(tmp_path: Path) -> None:
+    ctrl = RuntimeControl(tmp_path / "control.json")
+    assert ctrl.load().multi_region_mix is False
+    ctrl.save(RuntimeSnapshot(multi_region_mix=True))
+    loaded = ctrl.load()
+    assert loaded.multi_region_mix is True
+
+
+def test_job_os_manager_picks_glb_plus_fast_companion_regions(tmp_path: Path) -> None:
+    mgr = JobOSManager(tmp_path / "ledger.db")
+    specs = tmp_path / "specs"
+    mgr.enqueue_job(
+        job_id="glb-theme",
+        name="GLB Theme",
+        region="GLB",
+        universe="TOPDIV3000",
+        stage_band="S12",
+        sim_mode="QUICK",
+        batch_prefix="THEME-GLB-",
+        planned_items=1,
+        priority=1,
+        spec_paths=[_make_spec(specs, "THEME-GLB-", "GLB", "TOPDIV3000", 1)],
+    )
+    mgr.enqueue_job(
+        job_id="eur-fast",
+        name="EUR Fast",
+        region="EUR",
+        universe="TOP1200",
+        stage_band="S12",
+        sim_mode="QUICK",
+        batch_prefix="ROLL-EUR-",
+        planned_items=1,
+        priority=10,
+        spec_paths=[_make_spec(specs, "ROLL-EUR-", "EUR", "TOP1200", 1)],
+    )
+    mgr.enqueue_job(
+        job_id="usa-fast",
+        name="USA Fast",
+        region="USA",
+        universe="TOP3000",
+        stage_band="S12",
+        sim_mode="QUICK",
+        batch_prefix="ROLL-USA-",
+        planned_items=1,
+        priority=20,
+        spec_paths=[_make_spec(specs, "ROLL-USA-", "USA", "TOP3000", 1)],
+    )
+    mgr.enqueue_job(
+        job_id="gbr-fast",
+        name="GBR Fast",
+        region="GBR",
+        universe="TOP700",
+        stage_band="S12",
+        sim_mode="QUICK",
+        batch_prefix="ROLL-GBR-",
+        planned_items=1,
+        priority=30,
+        spec_paths=[_make_spec(specs, "ROLL-GBR-", "GBR", "TOP700", 1)],
+    )
+
+    budget = DailyStageBudget(daily_hard_cap=4800)
+    picked = mgr.pick_runnable_jobs_for_mix(
+        {"stage12": 0, "stage34": 0, "total": 0},
+        budget,
+        region_order=("GLB", "EUR", "USA", "GBR", "IND", "ASI"),
+        max_slots=4,
+    )
+    # GLB (weight=2) + EUR (weight=1) + USA (weight=1) = 4 slots; GBR excluded because 4 slots filled.
+    assert [j.region for j in picked] == ["GLB", "EUR", "USA"]
+
+
+def test_wq_os_ctl_set_mix_cli(tmp_path: Path, capsys) -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(repo_root / "scripts" / "ops"))
+    import wq_os_ctl  # type: ignore
+
+    ctrl_path = tmp_path / "control.json"
+    db_path = tmp_path / "ledger.db"
+    rc = wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-mix", "on"])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["multi_region_mix"] is True
+
+
+def test_agy_autopilot_rolls_over_at_30pct_runs_learn_and_continues_gen2(tmp_path: Path) -> None:
+    cli_brain = tmp_path / "cli_brain"
+    runs_root = tmp_path / "runs"
+    handoffs_root = tmp_path / "handoffs"
+    calls: list[dict] = []
+
+    def fake_runner(prompt: str, *, conversation_id=None, **kwargs):
+        calls.append({"prompt": prompt, "cid": conversation_id})
+        if conversation_id is None:
+            gen_idx = 1 if len(calls) == 1 else 2
+            cid = f"cid-gen-{gen_idx:02d}"
+            # Create synthetic transcript crossing 31% in gen1, 8% in gen2
+            tp = cli_brain / cid / ".system_generated" / "logs" / "transcript.jsonl"
+            tp.parent.mkdir(parents=True, exist_ok=True)
+            tokens = 315_000 if gen_idx == 1 else 80_000
+            tp.write_text(
+                json.dumps(
+                    {
+                        "type": "PLANNER_RESPONSE",
+                        "model": "gemini-4-neon-high",
+                        "input_tokens": 5_000,
+                        "cache_read_tokens": tokens - 5_000,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            resp = "Gen 1 work complete" if gen_idx == 1 else "Gen 2 resumed from handoff\nAUTOPILOT_GOAL_REACHED"
+            return {
+                "returncode": 0,
+                "conversation_id": cid,
+                "status": "SUCCESS",
+                "response": resp,
+                "duration_seconds": 1.2,
+                "usage": {"input_tokens": 5_000, "cache_read_tokens": tokens - 5_000},
+            }
+
+        if prompt.startswith("/learn"):
+            prop = cli_brain / conversation_id / "learning_proposal.md"
+            prop.parent.mkdir(parents=True, exist_ok=True)
+            prop.write_text("# Learning Proposal\nMix GLB + EUR concurrently.\n", encoding="utf-8")
+            return {
+                "returncode": 0,
+                "conversation_id": conversation_id,
+                "status": "SUCCESS",
+                "response": "Created learning_proposal.md",
+                "duration_seconds": 0.8,
+                "usage": {"input_tokens": 2000, "cache_read_tokens": 315_000},
+            }
+
+        # Handoff turn
+        return {
+            "returncode": 0,
+            "conversation_id": conversation_id,
+            "status": "SUCCESS",
+            "response": "HANDOFF_WRITTEN_OK",
+            "duration_seconds": 0.9,
+            "usage": {"input_tokens": 2000, "cache_read_tokens": 315_000},
+        }
+
+    cfg = AutopilotConfig(
+        direction="测试 GLB+EUR 混跑与双2优化闭环",
+        mode="continuous",
+        max_generations=3,
+        max_turns_per_session=4,
+        context_threshold_ratio=0.30,
+        enable_learn=True,
+        agy_bin="agy.exe",
+        run_id="unit_test_run",
+        runs_root=runs_root,
+        handoffs_root=handoffs_root,
+        cli_brain_root=cli_brain,
+    )
+    state = run_autopilot(cfg, turn_runner=fake_runner, sleep_fn=lambda _: None)
+
+    assert state.status == "COMPLETED_GOAL_REACHED"
+    assert len(state.generations) == 2
+    assert state.generations[0].rollover_reason.startswith("CONTEXT_THRESHOLD_31.5")
+    assert Path(state.generations[0].handoff_path).is_file()
+    assert Path(state.generations[0].learn_proposal_path).is_file()
+    # Verify Generation 2 prompt explicitly referenced Generation 1's handoff file with @
+    gen2_work_call = [c for c in calls if c["cid"] is None][1]
+    assert "@handoffs/HANDOFF_unit_test_run_gen01.md" in gen2_work_call["prompt"] or "HANDOFF_unit_test_run_gen01.md" in gen2_work_call["prompt"]
+    assert (runs_root / "unit_test_run" / "TIMELINE.md").is_file()
+    assert (runs_root / "unit_test_run" / "state.json").is_file()
+
+
+def test_agy_autopilot_retries_transient_429(tmp_path: Path) -> None:
+    attempts = {"n": 0}
+    sleeps: list[float] = []
+
+    def flaky_runner(prompt: str, *, conversation_id=None, **kwargs):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            return {"returncode": 1, "status": "ERROR", "error": "HTTP 429 rate limit", "response": "", "usage": {}}
+        return {
+            "returncode": 0,
+            "conversation_id": conversation_id or "cid-retry-ok",
+            "status": "SUCCESS",
+            "response": "Recovered\nAUTOPILOT_GOAL_REACHED",
+            "duration_seconds": 0.5,
+            "usage": {"input_tokens": 10_000, "cache_read_tokens": 0},
+        }
+
+    cfg = AutopilotConfig(
+        direction="retry check",
+        mode="once",
+        enable_learn=False,
+        agy_bin="agy.exe",
+        run_id="retry_test",
+        runs_root=tmp_path / "runs",
+        handoffs_root=tmp_path / "handoffs",
+        cli_brain_root=tmp_path / "cli_brain",
+    )
+    state = run_autopilot(cfg, turn_runner=flaky_runner, sleep_fn=sleeps.append)
+    assert state.status == "COMPLETED_GOAL_REACHED"
+    assert sleeps == [10.0]
+    assert attempts["n"] >= 2
+
+
+def test_inspect_cli_transcript_handles_checkpoint_reset(tmp_path: Path) -> None:
+    tp = tmp_path / "cid-1" / ".system_generated" / "logs" / "transcript.jsonl"
+    tp.parent.mkdir(parents=True)
+    tp.write_text(
+        "\n".join(
+            [
+                json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high", "input_tokens": 400_000, "cache_read_tokens": 0}),
+                json.dumps({"type": "CHECKPOINT"}),
+                json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high", "input_tokens": 30_000, "cache_read_tokens": 5_000}),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    info = inspect_cli_transcript("cid-1", tmp_path)
+    assert info["exists"] is True
+    assert info["compaction_count"] == 1
+    assert info["active_tokens"] == 35_000
+
+
+def test_desktop_env_blocks_route7_launch() -> None:
+    desktop_env = {
+        "ANTIGRAVITY_AGENT": "1",
+        "ANTIGRAVITY_APP_DATA_DIR": "C:/Users/31186/.gemini/antigravity",
+    }
+    cli_env = {
+        "ANTIGRAVITY_AGENT": "1",
+        "ANTIGRAVITY_APP_DATA_DIR": "C:/Users/31186/.gemini/antigravity-cli",
+    }
+    clean_env: dict[str, str] = {}
+
+    assert is_antigravity_desktop_env(desktop_env) is True
+    assert is_antigravity_desktop_env(cli_env) is False
+    assert is_antigravity_desktop_env(clean_env) is False
+
+    import pytest
+    with pytest.raises(DesktopLaunchBlockedError, match="无法在 Antigravity 桌面版启动"):
+        enforce_agy_cli_only(env=desktop_env)
+
+    # CLI & scheduled-task clean env pass without raising
+    enforce_agy_cli_only(env=cli_env)
+    enforce_agy_cli_only(env=clean_env)
+
+
+def test_template_tower_sprint_cadence_due_and_reset(tmp_path: Path) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    cadence = tmp_path / "cadence_state.json"
+    now = datetime(2026, 12, 8, 5, 30, 0, tzinfo=timezone.utc)
+    record_template_tower_sprint_completed("run-old", cadence, now_utc=now - timedelta(hours=40))
+
+    due = evaluate_template_tower_sprint_due(cadence, interval_hours=36.0, now_utc=now)
+    assert due["due"] is True
+    assert due["priority_mode"] == "TOP_PRIORITY_TEMPLATE_SUMMARY_AND_TOWER_SPRINT"
+
+    cfg = AutopilotConfig(direction="auto sprint test", cadence_path=cadence, sprint_interval_hours=36.0)
+    prompt = build_generation_prompt(cfg, generation=1)
+    assert "最高优先级强制任务" in prompt
+    assert "模板总结与强制轮动" in prompt
+    assert "点塔因子专项优化" in prompt
+
+    record_template_tower_sprint_completed("run-new", cadence, now_utc=now)
+    fresh = evaluate_template_tower_sprint_due(cadence, interval_hours=36.0, now_utc=now + timedelta(hours=2))
+    assert fresh["due"] is False
+    assert fresh["priority_mode"] == "STANDARD_AUTONOMOUS_OPTIMIZATION"
+

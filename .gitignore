@@ -103,6 +103,7 @@ Thumbs.db
 WebDataScope-*/
 
 # local scratch / staging (not for GitHub)
+.scratch/handoffs/
 .scratch/acl-recovery/
 .scratch/dsh-bundles/
 .scratch/mcp_setup/
