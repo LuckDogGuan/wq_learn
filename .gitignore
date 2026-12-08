@@ -103,6 +103,10 @@ Thumbs.db
 WebDataScope-*/
 
 # local scratch / staging (not for GitHub)
+/docs/agy_os_autopilot/LATEST_STATUS.md
+/docs/official_guides/ARC_GLB_10个高效模板与新数据集清单_43499065604247.md
+/docs/official_guides/BRAIN_Tips_007_Combine_与点塔策略_45534975879191.md
+/docs/official_guides/WL13229_多做ATOM稳住VF拿高Base_44770798147735.md
 .scratch/handoffs/
 .scratch/acl-recovery/
 .scratch/dsh-bundles/
