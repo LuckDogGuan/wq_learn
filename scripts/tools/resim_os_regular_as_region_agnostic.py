@@ -1,95 +1,62 @@
-import argparse, json, time, sys
-from datetime import datetime
+"""Preview or serially re-simulate OS Regular Alphas as Region-Agnostic."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from contextlib import closing
 from pathlib import Path
-import yaml, requests
 
-SCRIPT_DIR = Path(__file__).parent
-PROJECT_ROOT = SCRIPT_DIR.parent
-CONFIG_FILE = PROJECT_ROOT / "Password" / "config.yaml"
-CHECKPOINT_FILE = PROJECT_ROOT / "result" / "ra_checkpoint.json"
-LOG_FILE = PROJECT_ROOT / "result" / "ra_resim.log"
-API = "https://api.worldquantbrain.com"
-TERMINAL_STATES = {"COMPLETE", "ERROR", "FAIL", "CANCELLED"}
-UNRECOVERABLE_ERRORS = {"Region agnostic simulations must have more than one regions"}
+from requests import RequestException
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "wq_research_v2" / "src"))
 
-def log(msg, level="INFO"):
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    line = f"[{ts}] [{level}] {msg}"
-    print(line)
-    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(LOG_FILE, "a", encoding="utf-8") as f:
-        f.write(line + "\n")
+from wq_research_v2.alpha_screen_rules import ATOM_CLASS, classes
+from wq_research_v2.auth_session import BrainAuthSession
+from wq_research_v2.expr_validator import ExprValidator
+from wq_research_v2.multiday_queue import field_categories, validated_categories
+from wq_research_v2.runtime_control import (
+    DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker,
+)
 
-
-def load_config():
-    with open(CONFIG_FILE, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+CHECKPOINT_FILE = ROOT / "scripts" / "result" / "ra_checkpoint.json"
+TERMINAL_STATES = {"COMPLETE", "WARNING", "ERROR", "FAIL", "FAILED", "CANCELLED"}
+SETTLED_STATES = TERMINAL_STATES | {"POST_ERROR_UNRECOVERABLE"}
+IN_FLIGHT = {"SUBMITTED", "SUBMITTING", "TIMEOUT", "RESULTS_UNOBSERVED"}
 
 
-def authenticate(username, password):
-    import base64
-    session = requests.Session()
-    session.headers.update({
-        "Accept": "application/json",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-    })
-    log(f"Logging in: {username}")
-    # BRAIN uses Basic Auth (base64-encoded email:password)
-    credentials = f"{username}:{password}"
-    encoded = base64.b64encode(credentials.encode()).decode()
-    r = session.post(
-        f"{API}/authentication",
-        headers={"Authorization": f"Basic {encoded}"},
-    )
-    r.raise_for_status()
-    log(f"Login OK (status={r.status_code})")
-    return session
-
-
-def get_os_regular_alphas(session):
+def get_os_regular_alphas(client):
     alphas, offset = [], 0
-    log("Fetching OS Regular Alpha list...")
     while True:
-        r = session.get(
-            f"{API}/users/self/alphas",
+        response = client.get(
+            "/users/self/alphas",
             params={"stage": "OS", "limit": 100, "offset": offset, "order": "dateSubmitted"},
         )
-        r.raise_for_status()
-        page = r.json().get("results", [])
-        regular_page = [a for a in page if a.get("type") == "REGULAR"]
-        alphas.extend(regular_page)
-        log(f"  offset={offset}: page={len(page)}, REGULAR={len(regular_page)}, total={len(alphas)}")
+        response.raise_for_status()
+        page = response.json()["results"]
+        alphas.extend(alpha for alpha in page if alpha.get("type") == "REGULAR")
         if len(page) < 100:
-            break
+            return alphas
         offset += len(page)
-    log(f"Total OS REGULAR Alpha: {len(alphas)}")
-    return alphas
 
 
 def load_checkpoint():
-    if CHECKPOINT_FILE.exists():
-        with open(CHECKPOINT_FILE, encoding="utf-8") as f:
-            return json.load(f)
+    if CHECKPOINT_FILE.is_file():
+        return json.loads(CHECKPOINT_FILE.read_text(encoding="utf-8"))
     return {}
 
 
 def save_checkpoint(checkpoint):
     CHECKPOINT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(CHECKPOINT_FILE, "w", encoding="utf-8") as f:
-        json.dump(checkpoint, f, ensure_ascii=False, indent=2)
+    staged = CHECKPOINT_FILE.with_suffix(".tmp")
+    staged.write_text(json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    staged.replace(CHECKPOINT_FILE)
 
 
-def checkpoint_key(alpha_id, universe):
-    return f"{alpha_id}::{universe}"
-
-
-def is_terminal(entry):
-    status = entry.get("status", "")
-    return status in TERMINAL_STATES or status == "POST_ERROR_UNRECOVERABLE"
-
-
-def build_payload(expression, universe, decay=10, neutralization="STATISTICAL"):
+def build_payload(expression, universe):
     return {
         "type": "REGION_AGNOSTIC",
         "settings": {
@@ -97,8 +64,8 @@ def build_payload(expression, universe, decay=10, neutralization="STATISTICAL"):
             "region": "ALL",
             "universe": universe,
             "delay": 1,
-            "decay": decay,
-            "neutralization": neutralization,
+            "decay": 10,
+            "neutralization": "STATISTICAL",
             "truncation": 0.08,
             "pasteurization": "ON",
             "unitHandling": "VERIFY",
@@ -110,202 +77,206 @@ def build_payload(expression, universe, decay=10, neutralization="STATISTICAL"):
     }
 
 
-def create_ra_simulation(session, expression, universe):
-    payload = build_payload(expression, universe)
-    for attempt in range(20):
-        try:
-            r = session.post(f"{API}/simulations", json=payload, timeout=60)
-            if r.status_code == 429 or "CONCURRENT_SIMULATION_LIMIT_EXCEEDED" in r.text:
-                retry_after = float(r.headers.get("Retry-After", "30"))
-                log(f"    Rate limited, wait {retry_after}s (attempt {attempt+1}/20)...", "WARN")
-                time.sleep(retry_after)
+def select_tasks(alphas, universe, checkpoint):
+    validator = ExprValidator()
+    category_by_scope = {}
+    tasks = []
+    for alpha in alphas:
+        alpha_id = alpha["id"]
+        key = f"{alpha_id}::{universe}"
+        if checkpoint.get(key, {}).get("status") in SETTLED_STATES:
+            continue
+        expression = (alpha.get("regular") or {}).get("code")
+        if not expression:
+            continue
+        payload = build_payload(expression, universe)
+        report = validator.validate(expression, payload["settings"])
+        if not report.valid:
+            print(f"{key} skipped: {', '.join(report.errors)}")
+            continue
+        if ATOM_CLASS not in classes(alpha):
+            settings = alpha["settings"]
+            scope = (settings["region"], settings["universe"])
+            if scope not in category_by_scope:
+                category_by_scope[scope] = field_categories(DEFAULT_CONTROL_PATH.parent, *scope)
+            try:
+                validated_categories(expression, category_by_scope[scope], report=report)
+            except ValueError as exc:
+                print(f"{key} skipped: {exc}")
                 continue
-            if r.status_code == 201:
-                return r.headers.get("Location", ""), None
-            resp_text = r.text
-            is_unrecoverable = any(kw in resp_text for kw in UNRECOVERABLE_ERRORS)
-            error_entry = {
-                "status": "POST_ERROR_UNRECOVERABLE" if is_unrecoverable else "POST_ERROR_TEMP",
-                "http_status": r.status_code,
-                "response": resp_text[:500],
-                "timestamp": datetime.now().isoformat(),
-            }
-            if is_unrecoverable:
-                log(f"    Unrecoverable error: {resp_text[:200]}", "WARN")
-                return None, error_entry
-            log(f"    Temp error HTTP {r.status_code}, wait 30s...", "WARN")
-            time.sleep(30)
-        except Exception as e:
-            log(f"    Network error: {e}, wait 10s...", "WARN")
-            time.sleep(10)
-    return None, {
-        "status": "POST_ERROR_UNRECOVERABLE",
-        "response": "Max retries exceeded",
-        "timestamp": datetime.now().isoformat(),
-    }
+        tasks.append((key, payload))
+    return tasks
 
 
-def fetch_alpha_metrics(session, alpha_id):
-    """Fetch sharpe/fitness/turnover for a completed RA alpha."""
-    try:
-        r = session.get(f"{API}/alphas/{alpha_id}", timeout=30)
-        if r.status_code == 200:
-            data = r.json()
-            is_data = data.get("is") or {}
-            return {
-                "sharpe": is_data.get("sharpe"),
-                "fitness": is_data.get("fitness"),
-                "turnover": is_data.get("turnover"),
-                "ra_alpha_id": alpha_id,
-            }
-    except Exception as e:
-        log(f"    fetch_alpha_metrics error: {e}", "WARN")
-    return {"sharpe": None, "fitness": None, "turnover": None, "ra_alpha_id": alpha_id}
-
-
-def poll_simulation(session, location, poll_interval=10, timeout=600):
-    start = time.time()
-    while True:
-        elapsed = time.time() - start
-        if elapsed > timeout:
-            return {"status": "TIMEOUT", "location": location}
+def poll_terminal(client, location, deadline, *, is_batch=False):
+    while time.monotonic() < deadline:
         try:
-            r = session.get(location, timeout=30)
-            if r.status_code == 200:
-                data = r.json()
-                status = data.get("status") or "QUEUED"
-                if status in TERMINAL_STATES:
-                    # RA COMPLETE: also fetch alpha metrics
-                    if status == "COMPLETE" and data.get("alpha"):
-                        metrics = fetch_alpha_metrics(session, data["alpha"])
-                        data.update(metrics)
+            response = client.get(location, timeout=30)
+            if response.status_code == 200 and not response.headers.get("Retry-After") and response.text.strip():
+                data = response.json()
+                if not isinstance(data, dict):
+                    break
+                if data.get("status") in TERMINAL_STATES:
                     return data
-                log(f"      Polling status={status} ({int(elapsed)}s)")
-        except Exception as e:
-            log(f"      Poll error: {e}", "WARN")
-        time.sleep(poll_interval)
+                if not data.get("status") and data.get("children" if is_batch else "alpha"):
+                    return data
+        except (RequestException, ValueError) as exc:
+            print(f"Read failed for {location}: {type(exc).__name__}")
+            break
+        if response.status_code not in (200, 429):
+            break
+        pause = float(response.headers.get("Retry-After") or 10)
+        time.sleep(max(0, min(pause, deadline - time.monotonic())))
+    return {}
+
+
+def finish_batch(client, location, keys, checkpoint, timeout, *, is_batch):
+    deadline = time.monotonic() + timeout
+    if is_batch and not checkpoint[keys[0]].get("simulation_location"):
+        batch = poll_terminal(client, location, deadline, is_batch=True)
+        children = batch.get("children", [])
+        if (not isinstance(children, list) or len(children) != len(keys)
+                or not all(isinstance(child, str) and child for child in children)
+                or len(set(children)) != len(keys)):
+            for key in keys:
+                checkpoint[key].update(status="RESULTS_UNOBSERVED", returned_children=children)
+            save_checkpoint(checkpoint)
+            return False
+        for key, simulation_id in zip(keys, children):
+            checkpoint[key]["simulation_location"] = f"/simulations/{simulation_id}"
+        save_checkpoint(checkpoint)
+
+    complete = True
+    for key in keys:
+        row = checkpoint[key]
+        if row["status"] in SETTLED_STATES:
+            continue
+        result = poll_terminal(client, row.get("simulation_location", location), deadline)
+        alpha_id = result.get("alpha")
+        status = result.get("status") or ("COMPLETE" if alpha_id else "RESULTS_UNOBSERVED")
+        if status == "COMPLETE" and not alpha_id:
+            status = "RESULTS_UNOBSERVED"
+        row.update(status=status, ra_alpha_id=alpha_id, message=result.get("message"))
+        print(f"{key}: {status} {alpha_id or ''}")
+        complete &= status in TERMINAL_STATES
+    for key in keys:
+        row = checkpoint[key]
+        if not row.get("ra_alpha_id") or row.get("ra_alpha_type"):
+            continue
+        try:
+            response = client.get(f"/alphas/{row['ra_alpha_id']}", timeout=30)
+            response.raise_for_status()
+            alpha = response.json()
+        except (RequestException, ValueError):
+            continue
+        row["ra_alpha_type"] = alpha.get("type")
+        metrics = alpha.get("is") or {}
+        row.update({name: metrics.get(name) for name in ("sharpe", "fitness", "turnover")})
+    save_checkpoint(checkpoint)
+    if complete and is_batch and any(
+        checkpoint[key].get("ra_alpha_id") and checkpoint[key].get("ra_alpha_type") != "RA_PARENT" for key in keys
+    ):
+        raise ValueError(f"ARC batch {location} is terminal but returned Alpha type is unconfirmed. Review {CHECKPOINT_FILE}.")
+    return complete
+
+
+def resume_in_flight(client, checkpoint, timeout):
+    pending = {}
+    for key, row in checkpoint.items():
+        if row["status"] not in IN_FLIGHT:
+            continue
+        location = row.get("location")
+        if not location or row["status"] == "RESULTS_UNOBSERVED":
+            raise ValueError(f"ARC completion unconfirmed for {key}. Reconcile {CHECKPOINT_FILE} before any new dispatch.")
+        pending.setdefault(location, row.get("batch_keys", [key]))
+    for location, keys in pending.items():
+        if not finish_batch(client, location, keys, checkpoint, timeout, is_batch=len(keys) > 1):
+            raise ValueError(f"ARC completion unconfirmed at {location}. Review {CHECKPOINT_FILE}.")
+
+
+def dispatch_batch(client, batch, checkpoint, timeout):
+    keys = [key for key, _ in batch]
+    for key in keys:
+        alpha_id, universe = key.split("::")
+        checkpoint[key] = {"alpha_id": alpha_id, "universe": universe, "status": "SUBMITTING", "batch_keys": keys}
+    save_checkpoint(checkpoint)
+    # Without Location, an ambiguous POST must block the next batch and survive restart.
+    response = client.post("/simulations", json=[payload for _, payload in batch], timeout=60, allow_reauth=False)
+    location = response.headers.get("Location")
+    if not location:
+        rejected = 400 <= response.status_code < 500 and response.status_code != 408
+        for key in keys:
+            status = "POST_REJECTED" if rejected else "RESULTS_UNOBSERVED"
+            checkpoint[key].update(status=status, http_status=response.status_code, message=response.text[:500])
+        save_checkpoint(checkpoint)
+        raise ValueError(f"ARC POST HTTP {response.status_code} returned no Location. Review {CHECKPOINT_FILE}.")
+    for key in keys:
+        checkpoint[key].update(status="SUBMITTED", location=location)
+    save_checkpoint(checkpoint)
+    if not finish_batch(client, location, keys, checkpoint, timeout, is_batch=True):
+        raise ValueError(f"ARC completion unconfirmed at {location}. Review {CHECKPOINT_FILE}.")
+
+
+def execute(client, args):
+    control = RuntimeControl()
+    with exclusive_platform_worker(control.path.parent / PLATFORM_LOCK_FILENAME):
+        if not control.load().paused:
+            raise ValueError("Pause and drain JobOS before running ARC.")
+        checkpoint = load_checkpoint()
+        resume_in_flight(client, checkpoint, args.poll_timeout)
+        alphas = get_os_regular_alphas(client)
+        if args.alpha_id:
+            alphas = [alpha for alpha in alphas if alpha["id"] in args.alpha_id]
+        remaining = args.max_items or args.batch_size
+        for universe in args.universe:
+            tasks = select_tasks(alphas, universe, checkpoint)[:remaining]
+            count = len(tasks) - len(tasks) % args.batch_size
+            if not count:
+                print(f"{universe}: {len(tasks)} eligible candidates, {args.batch_size} required for ARC dispatch.")
+                continue
+            for start in range(0, count, args.batch_size):
+                dispatch_batch(client, tasks[start:start + args.batch_size], checkpoint, args.poll_timeout)
+            remaining -= count
+            if len(tasks) > count:
+                print(f"{universe}: {len(tasks) - count} candidates held for a full ARC batch.")
+            if remaining < args.batch_size:
+                break
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Batch re-simulate OS Regular Alphas as Region-Agnostic"
-    )
-    parser.add_argument(
-        "--execute", action="store_true",
-        help="Actually run simulations (default: inventory only)"
-    )
-    parser.add_argument("--max-items", type=int, default=None)
-    parser.add_argument(
-        "--universe", nargs="+", default=["LARGE"],
-        choices=["LARGE", "MEDIUM", "SMALL"]
-    )
-    parser.add_argument("--poll-timeout", type=int, default=600)
-    parser.add_argument("--no-poll", action="store_true", help="Submit only, skip polling")
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--execute", action="store_true", help="run the ARC pilot (default: inventory only)")
+    parser.add_argument("--confirm-workers-stopped", action="store_true",
+                        help="confirm other simulation, screening, PC and submission workers are drained on all hosts")
+    parser.add_argument("--batch-size", type=int, choices=(6, 8),
+                        help="explicitly test ARC array dispatch with one outer slot")
+    parser.add_argument("--alpha-id", action="append", help="restrict to a reviewed OS Regular ID (repeatable)")
+    parser.add_argument("--max-items", type=int, help="max expressions across universes (default: one live batch)")
+    parser.add_argument("--universe", nargs="+", default=["LARGE"], choices=["LARGE", "MEDIUM", "SMALL"])
+    parser.add_argument("--poll-timeout", type=int, default=3600)
     args = parser.parse_args()
+    if args.execute and (args.batch_size is None or not args.confirm_workers_stopped):
+        parser.error("--execute requires --batch-size 6 or 8 and --confirm-workers-stopped")
+    if args.execute and args.max_items is not None and (args.max_items < args.batch_size or args.max_items % args.batch_size):
+        parser.error("--max-items must be a positive multiple of --batch-size")
+    if args.poll_timeout <= 0:
+        parser.error("--poll-timeout must be positive")
 
-    mode = "EXECUTE" if args.execute else "INVENTORY"
-    log("=" * 60)
-    log(f"RA Batch Resim | mode={mode} | universe={args.universe} | max={args.max_items}")
-    log("=" * 60)
-
-    cfg = load_config()
-    session = authenticate(cfg["username"], cfg["password"])
-    alphas = get_os_regular_alphas(session)
-
-    if not args.execute:
-        log(f"\n=== INVENTORY: {len(alphas)} OS Regular Alpha found ===")
-        for i, a in enumerate(alphas[:30], 1):
-            expr = (a.get("regular") or {}).get("code", "") or ""
-            log(f"  [{i:03d}] id={a.get(chr(39) + 'id' + chr(39))} | {expr[:80]}")
-        if len(alphas) > 30:
-            log(f"  ... {len(alphas)-30} more (add --execute to start resim)")
-        return
-
-    checkpoint = load_checkpoint()
-    log(f"Checkpoint loaded: {len(checkpoint)} records")
-
-    tasks = []
-    for alpha in alphas:
-        alpha_id = alpha.get("id", "")
-        expression = (alpha.get("regular") or {}).get("code", "")
-        if not expression:
-            continue
-        for universe in args.universe:
-            key = checkpoint_key(alpha_id, universe)
-            if is_terminal(checkpoint.get(key, {})):
-                continue
-            tasks.append({
-                "alpha_id": alpha_id,
-                "expression": expression,
-                "universe": universe,
-                "key": key,
-            })
-
-    log(f"Tasks to run: {len(tasks)}")
-    if args.max_items:
-        tasks = tasks[: args.max_items]
-        log(f"(Limited to {args.max_items} items)")
-
-    success, fail = 0, 0
-    for i, task in enumerate(tasks, 1):
-        alpha_id = task["alpha_id"]
-        expression = task["expression"]
-        universe = task["universe"]
-        key = task["key"]
-        log(f"\n[{i}/{len(tasks)}] {key}")
-        log(f"  expr: {expression[:80]}")
-
-        location, error_entry = create_ra_simulation(session, expression, universe)
-        if error_entry:
-            checkpoint[key] = {
-                "alpha_id": alpha_id,
-                "universe": universe,
-                "expression": expression[:200],
-                **error_entry,
-            }
-            save_checkpoint(checkpoint)
-            if error_entry["status"] == "POST_ERROR_UNRECOVERABLE":
-                fail += 1
-            continue
-
-        log(f"  Submitted OK: {location}")
-        checkpoint[key] = {
-            "alpha_id": alpha_id,
-            "universe": universe,
-            "expression": expression[:200],
-            "status": "SUBMITTED",
-            "location": location,
-            "submitted_at": datetime.now().isoformat(),
-        }
-        save_checkpoint(checkpoint)
-
-        if args.no_poll:
-            continue
-
-        log(f"  Polling (timeout={args.poll_timeout}s)...")
-        result = poll_simulation(session, location, timeout=args.poll_timeout)
-        final_status = result.get("status", "UNKNOWN")
-        sharpe = (result.get("is") or {}).get("sharpe")
-        fitness = (result.get("is") or {}).get("fitness")
-        turnover = (result.get("is") or {}).get("turnover")
-        log(f"  Done: {final_status} | sharpe={sharpe} | fitness={fitness} | turnover={turnover}")
-        checkpoint[key].update({
-            "status": final_status,
-            "completed_at": datetime.now().isoformat(),
-            "sharpe": sharpe,
-            "fitness": fitness,
-            "turnover": turnover,
-        })
-        save_checkpoint(checkpoint)
-        if final_status == "COMPLETE":
-            success += 1
+    with closing(BrainAuthSession()) as client:
+        if args.execute:
+            execute(client, args)
         else:
-            fail += 1
-
-    log("\n" + "=" * 60)
-    log(f"Done! COMPLETE={success} FAIL/ERROR={fail} | checkpoint: {CHECKPOINT_FILE}")
-    log("=" * 60)
+            alphas = get_os_regular_alphas(client)
+            if args.alpha_id:
+                alphas = [alpha for alpha in alphas if alpha["id"] in args.alpha_id]
+            print(f"{len(alphas)} OS Regular Alphas")
+            for alpha in alphas[: args.max_items or 30]:
+                expr = (alpha.get("regular") or {}).get("code") or ""
+                print(f"{alpha['id']} | {expr[:80]}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, RequestException) as exc:
+        sys.exit(str(exc))
