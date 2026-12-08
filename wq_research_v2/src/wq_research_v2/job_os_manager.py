@@ -442,3 +442,44 @@ class JobOSManager:
         jobs = self._runnable_jobs(region_order, active_region, excluded)
         bands = frozenset(job.stage_band for job in jobs)
         return next((job for job in jobs if budget_cfg.dispatch_allowance(job.stage_band, daily_usage, bands)), None)
+
+    def pick_runnable_jobs_for_mix(
+        self, daily_usage: dict, budget_cfg: DailyStageBudget,
+        region_order=DEFAULT_REGION_ORDER, *, max_slots: int = 4, excluded=(),
+    ) -> list[ManagedJob]:
+        """Select up to `max_slots` weighted distinct-region runnable jobs for concurrent mixing.
+
+        Allows slow GLB (weight=2) to co-run alongside fast companion regions (weight=1 each)
+        so daily 4,800 quota completes without starving behind slow GLB waves.
+        """
+        all_jobs = [
+            job for job in self.list_jobs()
+            if job.state in RUNNABLE and job.stage_band in SIM_BANDS
+            and job.region in region_order and job.job_id not in excluded
+        ]
+        if not all_jobs:
+            return []
+        ordered = sorted(all_jobs, key=job_schedule_key(all_jobs, region_order))
+        bands = frozenset(job.stage_band for job in ordered)
+        eligible = [
+            job for job in ordered
+            if budget_cfg.dispatch_allowance(job.stage_band, daily_usage, bands) > 0
+        ]
+        if not eligible:
+            return []
+
+        selected: list[ManagedJob] = []
+        used_regions: set[str] = set()
+        used_weight = 0
+        for job in eligible:
+            weight = 2 if job.region == "GLB" else 1
+            if job.region in used_regions:
+                continue
+            if used_weight + weight > max_slots:
+                continue
+            selected.append(job)
+            used_regions.add(job.region)
+            used_weight += weight
+            if used_weight >= max_slots:
+                break
+        return selected

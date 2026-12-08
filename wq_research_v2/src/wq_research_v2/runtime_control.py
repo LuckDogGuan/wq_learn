@@ -103,10 +103,12 @@ class RuntimeSnapshot:
     daily_final_enabled: bool = True
     comparison_enabled: bool = False
     rollout_phase: int = 3
+    multi_region_mix: bool = False
 
     def __post_init__(self) -> None:
         if (type(self.paused) is not bool or type(self.daily_final_enabled) is not bool
-                or type(self.comparison_enabled) is not bool or type(self.rollout_phase) is not int
+                or type(self.comparison_enabled) is not bool or type(self.multi_region_mix) is not bool
+                or type(self.rollout_phase) is not int
                 or self.rollout_phase not in (1, 2, 3)
                 or type(self.max_slots) is not int or not 1 <= self.max_slots <= 4):
             raise ValueError("runtime pause must be boolean and max_slots must be an integer from 1 to 4")

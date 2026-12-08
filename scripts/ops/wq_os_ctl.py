@@ -64,6 +64,8 @@ def _parser() -> argparse.ArgumentParser:
     rollout.add_argument("phase", choices=("quota", "rotation", "full"))
     comparison = commands.add_parser("set-comparison", help="Enable or suspend the matched refinement cohorts")
     comparison.add_argument("state", choices=("on", "off"))
+    mix = commands.add_parser("set-mix", help="Enable or disable multi-region concurrent mixing in JobOS")
+    mix.add_argument("state", choices=("on", "off"))
     drained = commands.add_parser("confirm-drained", help="Record external terminal evidence for one paused JobOS batch")
     drained.add_argument("batch_id")
     drained.add_argument("--evidence", required=True)
@@ -150,6 +152,8 @@ def _set_runtime(control, args) -> dict:
         updated = replace(current, rollout_phase={"quota": 1, "rotation": 2, "full": 3}[args.phase])
     elif action == "set-comparison":
         updated = replace(current, comparison_enabled=args.state == "on")
+    elif action == "set-mix":
+        updated = replace(current, multi_region_mix=args.state == "on")
     elif action == "set-slots":
         updated = replace(
             current,
@@ -354,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.ssh:
             return subprocess.run(_ssh_command(args.ssh, arguments), check=False).returncode
         control = RuntimeControl(args.control)
-        if args.action in ("pause-all", "resume-all", "set-slots", "set-budget", "set-final", "set-rollout", "set-comparison"):
+        if args.action in ("pause-all", "resume-all", "set-slots", "set-budget", "set-final", "set-rollout", "set-comparison", "set-mix"):
             result = _set_runtime(control, args)
         elif args.action == "rotation":
             result = _rotation_command(control, args)
