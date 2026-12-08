@@ -12,3 +12,6 @@ Domain terms for this WorldQuant BRAIN D1 research repo (`AGENTS.md` is authorit
 - **`PENDING_RECONCILE` / `RESULTS_UNOBSERVED`**: Unconfirmed platform answer after transient error / 1 read-only check.
 - **`PC_STUCK_DORMANT` / `STALLED_DORMANT_AFTER_3_ROUNDS`**: Shelved after 3 rounds without progress.
 - **Evidence tags**: `[V]` verified, `[R]` reported, `[C]` coordinate-bound, `[U]` unverified.
+- **两层并发统一口径（永久铁律：`总在途 = 外层并发槽 × 内层每批条数`）**:
+  - **外层 = 并发槽 (`max_slots` + `region_caps`)**：**严格锁定 `3~4` 槽（硬上限 `<= 4` 槽，绝不允许超 4 槽）**；单区硬上限 `GLB <= 3` 槽、其余地区各 `<= 4` 槽。开启多地区混跑 (`multi_region_mix=on`) 后，在 `max_slots=4` 内自动按 `GLB (1 槽, weight=2) + 快区 EUR/USA/GBR/IND/ASI (2 槽, weight=1×2)` 或 `2 槽 EUR + 2 槽 GBR` 满载运转。
+  - **内层 = 每批条数 (`batch_size` / `job_os_batch_size`)**：单路 Multi-Sim 内打包的 Alpha 数量，支持 **`4 / 6 / 8`** 档位调配；默认 **`GLB = 4` 条/批**（防 `too much resource`）、非 GLB 快区 **`= 8` 条/批**。

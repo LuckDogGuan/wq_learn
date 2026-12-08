@@ -97,6 +97,8 @@ def test_d1_only_and_decision3_enforced_in_validator() -> None:
 
 
 def test_region_concurrency_caps_glb_3_others_4() -> None:
+    from wq_research_v2.runtime_control import RuntimeSnapshot
+
     assert max_threads_for_region("GLB") == 3
     for reg in ("EUR", "USA", "GBR", "IND", "ASI", "CHN"):
         assert max_threads_for_region(reg) == 4
@@ -104,6 +106,10 @@ def test_region_concurrency_caps_glb_3_others_4() -> None:
     sem = WeightedSlotSemaphore(max_slots=8, region_caps={"GLB": 8, "EUR": 8})
     assert sem.region_caps["GLB"] == 3
     assert sem.region_caps["EUR"] == 4
+
+    # Permanent Scheme B iron rule: JobOS outer concurrent slots strictly <= 4
+    with pytest.raises(ValueError, match="1 to 4"):
+        RuntimeSnapshot(max_slots=5)
 
 
 def test_ledger_completed_full_is_immutable(tmp_path: Path) -> None:

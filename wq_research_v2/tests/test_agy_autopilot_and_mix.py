@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 from wq_research_v2.agy_autopilot import (
     AutopilotConfig,
     DesktopLaunchBlockedError,
@@ -43,9 +45,40 @@ def _make_spec(specs_dir: Path, batch_prefix: str, region: str, universe: str, i
 def test_runtime_control_persists_multi_region_mix(tmp_path: Path) -> None:
     ctrl = RuntimeControl(tmp_path / "control.json")
     assert ctrl.load().multi_region_mix is False
-    ctrl.save(RuntimeSnapshot(multi_region_mix=True))
+    ctrl.save(RuntimeSnapshot(max_slots=4, multi_region_mix=True, region_caps={"GLB": 5, "EUR": 6}))
     loaded = ctrl.load()
     assert loaded.multi_region_mix is True
+    assert loaded.max_slots == 4
+    assert loaded.region_caps == {"GLB": 3, "EUR": 4}
+    with pytest.raises(ValueError, match="1 to 4"):
+        RuntimeSnapshot(max_slots=5)
+
+
+def test_urgent_two_region_sprint_shares_four_outer_slots(tmp_path: Path) -> None:
+    mgr = JobOSManager(tmp_path / "ledger.db")
+    specs = tmp_path / "specs"
+    mgr.enqueue_job(
+        job_id="TOWER-EUR", name="EUR Tower", region="EUR", universe="TOP1200",
+        stage_band="S34", sim_mode="FULL", batch_prefix="TOWER-EUR-", planned_items=1, priority=1,
+        spec_paths=[_make_spec(specs, "TOWER-EUR-", "EUR", "TOP1200", 1, mode="FULL")],
+    )
+    mgr.enqueue_job(
+        job_id="TOWER-GBR", name="GBR Tower", region="GBR", universe="TOP700",
+        stage_band="S34", sim_mode="FULL", batch_prefix="TOWER-GBR-", planned_items=1, priority=1,
+        spec_paths=[_make_spec(specs, "TOWER-GBR-", "GBR", "TOP700", 1, mode="FULL")],
+    )
+    mgr.enqueue_job(
+        job_id="THEME-GLB", name="GLB Theme", region="GLB", universe="TOPDIV3000",
+        stage_band="S12", sim_mode="QUICK", batch_prefix="THEME-GLB-", planned_items=1, priority=10,
+        spec_paths=[_make_spec(specs, "THEME-GLB-", "GLB", "TOPDIV3000", 1, mode="QUICK")],
+    )
+    picked = mgr.pick_runnable_jobs_for_mix(
+        {"stage12": 0, "stage34": 0, "total": 0},
+        DailyStageBudget(daily_hard_cap=4800),
+        region_order=("EUR", "USA", "GLB", "GBR", "IND", "ASI"),
+        max_slots=4,
+    )
+    assert [j.job_id for j in picked] == ["TOWER-EUR", "TOWER-GBR"]
 
 
 def test_job_os_manager_picks_glb_plus_fast_companion_regions(tmp_path: Path) -> None:

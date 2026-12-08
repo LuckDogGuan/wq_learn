@@ -342,7 +342,7 @@ def build_generation_prompt(
     ).render_compact_markdown(max_bytes=2000)
 
     mix_note = (
-        "启用 JobOS 多地区混跑（`wq_os_ctl.py set-mix on`）：当 `GLB` 较慢（占 weight=2）时与快区（`EUR/USA/GBR/IND/ASI`）并发混跑，守住 `max_slots<=4 / GLB<=3 / 他区<=4` 并打满 4,800/天额度。"
+        "启用 JobOS 多地区混跑（`wq_os_ctl.py set-mix on`）：严守外层并发槽 `3~4`（硬顶 `max_slots<=4 / GLB<=3 / 他区<=4`）× 内层每批条数 `4/6/8`（`GLB=4`、快区=`8`），慢区 `GLB`（weight=2, 1 槽）与快区（`EUR/USA/GBR/IND/ASI`, 2 槽）并发混跑打满 4,800/天额度。"
         if cfg.multi_region_mix
         else "按单地区顺序推进 JobOS 队列。"
     )

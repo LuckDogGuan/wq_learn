@@ -303,7 +303,7 @@
     "daily_hard_cap": 4800,
     "daily_reserve": 200,
     "multi_region_mix_enabled": true,
-    "multi_region_mix_note": "开启 wq_os_ctl.py set-mix on 后，慢区 GLB (weight=2, 1 路) 可与快区 EUR/USA/GBR/IND/ASI (weight=1, 2 路) 在 max_slots=4 内同窗混跑，确保每天打满 4,800 额度。",
+    "multi_region_mix_note": "永久铁律（总在途 = 外层并发槽 × 内层每批条数）：外层并发槽 max_slots 严格锁定 3~4 槽（硬顶 <= 4，单区 GLB<=3、他区各<=4），开启 set-mix on 后在 4 槽内按 GLB(1槽,weight=2)+快区(2槽,weight=1×2) 或 EUR(2槽)+GBR(2槽) 混跑；内层每批条数支持 4/6/8 档位（默认 GLB=4 条/批防资源超时、快区=8 条/批），兼顾稳定性并打满 4,800 日额。",
     "stage12_range": [2000, 2500],
     "stage34_range": [1500, 2000],
     "inspect_cron": "10 8,13,19 * * *",

@@ -5,7 +5,7 @@
 
 ## Hard Guardrails
 
-- **CI-enforced** (`test_repo_guardrails.py`): D1-Only (`delay == 1`), no `+`/`*`/`trade_when` (use `min(rank(A), rank(B))` / `reverse(min(...))`), `lambda_max <= 1`, `GLB <= 3` / others `<= 4` threads, `COMPLETED_FULL`/`RESULTS_UNOBSERVED` immutable, reconcile `<= 1`, empty-200 PC -> `PENDING_PC_COMPUTING`, zero `/submit` or credential leaks.
+- **CI-enforced** (`test_repo_guardrails.py`): D1-Only (`delay == 1`), no `+`/`*`/`trade_when` (`min(rank(A), rank(B))` / `reverse(min(...))`), `lambda_max <= 1`, slots `<= 4` (`GLB<=3`, others `<=4`; batch `4/6/8`), `COMPLETED_FULL`/`RESULTS_UNOBSERVED` immutable, reconcile `<= 1`, empty-200 PC -> `PENDING_PC_COMPUTING`, zero `/submit` or credential leaks.
 - **Read-only / forbidden**: Never call `POST /alphas/{id}/submit`, build a local Web GUI, edit `reference/` or `legacy_core/Core/runtime_data/`, or read/print `Password/config.yaml`.
 - **Scope**: Max 2 data categories/signal; `GLB` opt-in only (active high-multiplier theme or user request); reconcile transient errors max 1x read-only -> `RESULTS_UNOBSERVED` (no blind resend).
 

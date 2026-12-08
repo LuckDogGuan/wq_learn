@@ -471,6 +471,20 @@ class JobOSManager:
         selected: list[ManagedJob] = []
         used_regions: set[str] = set()
         used_weight = 0
+        urgent_jobs = [job for job in eligible if job.priority == 1]
+        if urgent_jobs:
+            for job in urgent_jobs:
+                weight = 2 if job.region == "GLB" else 1
+                if job.region in used_regions or used_weight + weight > max_slots:
+                    continue
+                selected.append(job)
+                used_regions.add(job.region)
+                used_weight += weight
+                if used_weight >= max_slots:
+                    return selected
+            # If >=2 distinct urgent non-GLB regions exist (e.g. EUR+GBR S3 sprints), let them share all 4 slots first
+            if len(selected) >= 2 and all(j.region != "GLB" for j in selected):
+                return selected
         for job in eligible:
             weight = 2 if job.region == "GLB" else 1
             if job.region in used_regions:
