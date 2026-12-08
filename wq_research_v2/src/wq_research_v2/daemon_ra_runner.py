@@ -2536,6 +2536,7 @@ def run_job_os_loop(
         progress = estimate_progress(jobs, manager.remaining_by_job(), rates, control.max_slots, cap - allowance, cap)
         progress.update(state=state, usage=usage, refill=refill_status, daily_final=daily_final,
                         rollout_phase=control.rollout_phase, comparison_enabled=control.comparison_enabled,
+                        batch_size=control.batch_size, region_batch_sizes=control.region_batch_sizes,
                         rotation_waiting=sorted(rotation_waiting),
                         rotation=asdict(control.rotation),
                         startup_reconciliation_pending=recovery_pending and bool(_job_os_inflight(ledger, jobs)),
@@ -2714,7 +2715,9 @@ def run_job_os_loop(
                 try:
                     refill_status = refill_queue(
                         manager, root, region_order, ledger, daily_hard_cap=budget.daily_hard_cap,
-                        rotation=control.rotation, dataset_stopped=lambda region, universe, dataset: should_early_stop_dataset(
+                        rotation=control.rotation,
+                        batch_size_fn=lambda region, _universe: control.effective_batch_size(region),
+                        dataset_stopped=lambda region, universe, dataset: should_early_stop_dataset(
                             ledger, region=region, universe=universe, dataset_id=dataset,
                             min_completed=early_stop_min_sims, min_pos_sharpe=early_stop_min_pos_sharpe,
                         )[0],
@@ -2804,6 +2807,8 @@ def run_job_os_loop(
                                 latest.paused
                                 or current_est_platform_date() != day
                                 or latest.multi_region_mix != control.multi_region_mix
+                                or latest.batch_size != control.batch_size
+                                or latest.region_batch_sizes != control.region_batch_sizes
                                 or latest.rollout_phase != control.rollout_phase
                                 or latest.rotation != control.rotation
                             )
@@ -2845,7 +2850,11 @@ def run_job_os_loop(
                                 return True
 
                         summary = runner.run_continuous_rolling_batches(
-                            interleaved, batch_size=batch_size, should_stop=stop_dispatch_mix, pre_post_guard=guard_mix,
+                            interleaved,
+                            batch_size=control.batch_size,
+                            region_batch_sizes=control.region_batch_sizes,
+                            should_stop=stop_dispatch_mix,
+                            pre_post_guard=guard_mix,
                         )
                         totals["batches_executed"] += summary["batches_done"]
                         totals["total_completed"] += summary["completed"]
@@ -2928,6 +2937,9 @@ def run_job_os_loop(
                 chosen = manager.pick_next_runnable_job(usage, latest.budget, region_order, active_region=active_region,
                                                          excluded=rotation_waiting)
                 return (latest.rollout_phase != control.rollout_phase or latest.rotation != control.rotation
+                        or latest.multi_region_mix != control.multi_region_mix
+                        or latest.batch_size != control.batch_size
+                        or latest.region_batch_sizes != control.region_batch_sizes
                         or chosen is None or chosen.job_id != job.job_id
                         or chosen.state != "RUNNING")
 
@@ -2966,7 +2978,11 @@ def run_job_os_loop(
                     return True
 
             summary = runner.run_continuous_rolling_batches(
-                window, batch_size=batch_size, should_stop=stop_dispatch, pre_post_guard=guard,
+                window,
+                batch_size=control.batch_size,
+                region_batch_sizes=control.region_batch_sizes,
+                should_stop=stop_dispatch,
+                pre_post_guard=guard,
             )
             totals["batches_executed"] += summary["batches_done"]
             totals["total_completed"] += summary["completed"]

@@ -343,3 +343,163 @@ def test_template_tower_sprint_cadence_due_and_reset(tmp_path: Path) -> None:
     assert fresh["due"] is False
     assert fresh["priority_mode"] == "STANDARD_AUTONOMOUS_OPTIMIZATION"
 
+
+def test_runtime_control_dynamic_inner_batch_sizes_and_legacy_load(tmp_path: Path) -> None:
+    ctrl_path = tmp_path / "control.json"
+    ctrl = RuntimeControl(ctrl_path)
+    default = ctrl.load()
+    assert default.batch_size == 8
+    assert default.region_batch_sizes == {"GLB": 4}
+    assert default.effective_batch_size("GLB") == 4
+    assert default.effective_batch_size("eur") == 8
+
+    # Legacy control JSON without batch_size/region_batch_sizes must load seamlessly
+    ctrl_path.write_text(json.dumps({"paused": False, "max_slots": 4, "multi_region_mix": True}), encoding="utf-8")
+    legacy = ctrl.load()
+    assert legacy.batch_size == 8
+    assert legacy.region_batch_sizes == {"GLB": 4}
+
+    ctrl.save(RuntimeSnapshot(max_slots=4, batch_size=6, region_batch_sizes={"glb": 4, "eur": 8}))
+    loaded = ctrl.load()
+    assert loaded.batch_size == 6
+    assert loaded.region_batch_sizes == {"GLB": 4, "EUR": 8}
+    assert loaded.effective_batch_size("USA") == 6
+    assert loaded.effective_batch_size("EUR") == 8
+    assert loaded.effective_batch_size("GLB") == 4
+
+    for bad in (2, 3, 5, 7, 10):
+        with pytest.raises(ValueError, match="batch_size"):
+            RuntimeSnapshot(batch_size=bad)
+        with pytest.raises(ValueError, match="region_batch_sizes"):
+            RuntimeSnapshot(region_batch_sizes={"GLB": bad})
+
+
+def test_wq_os_ctl_set_batch_cli_roundtrip(tmp_path: Path, capsys) -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(repo_root / "scripts" / "ops"))
+    import wq_os_ctl  # type: ignore
+
+    ctrl_path = tmp_path / "control.json"
+    db_path = tmp_path / "ledger.db"
+    rc = wq_os_ctl.main([
+        "--db", str(db_path), "--control", str(ctrl_path),
+        "set-batch", "--size", "6", "--region", "GLB:4", "--region", "USA:8",
+    ])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["batch_size"] == 6
+    assert payload["region_batch_sizes"] == {"GLB": 4, "USA": 8}
+
+    rc2 = wq_os_ctl.main([
+        "--db", str(db_path), "--control", str(ctrl_path),
+        "set-batch", "--clear-region", "USA",
+    ])
+    assert rc2 == 0
+    payload2 = json.loads(capsys.readouterr().out)
+    assert payload2["batch_size"] == 6
+    assert payload2["region_batch_sizes"] == {"GLB": 4}
+
+    with pytest.raises(SystemExit) as exc:
+        wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch"])
+    assert exc.value.code == 2
+
+    with pytest.raises(SystemExit) as exc2:
+        wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch", "--region", "GLB:5"])
+    assert exc2.value.code == 2
+
+
+def test_sim_runner_repacks_existing_8_item_spec_and_serializes_same_batch_id(tmp_path: Path) -> None:
+    import threading
+    import time
+    from wq_research_v2.ledger_store import LedgerStore
+    from wq_research_v2.quota_tracker import QuotaTracker
+    from wq_research_v2.sim_runner import SimRunner
+
+    ledger = LedgerStore(tmp_path / "ledger.db")
+    quota = QuotaTracker(ledger)
+    runner = SimRunner(None, ledger, quota, max_slots=4, max_per_region=4, post_stagger_sec=0)
+
+    chunk_sizes: list[tuple[str, int]] = []
+    in_flight_bids: set[str] = set()
+    overlap_detected = False
+    lock = threading.Lock()
+
+    def fake_run_chunk(bid, chunk, weight, **kwargs):
+        nonlocal overlap_detected
+        try:
+            with lock:
+                if bid in in_flight_bids:
+                    overlap_detected = True
+                in_flight_bids.add(bid)
+                chunk_sizes.append((bid, len(chunk)))
+            time.sleep(0.05)
+            return {"completed": len(chunk), "unobserved": 0, "errors": 0}
+        finally:
+            with lock:
+                in_flight_bids.discard(bid)
+            runner.semaphore.release(weight=weight, region=chunk[0]["region"])
+
+    runner._run_chunk = fake_run_chunk  # type: ignore[method-assign]
+    eur_tasks = [{"task_id": f"EUR-B1-{i:03d}", "region": "EUR"} for i in range(8)]
+    glb_tasks = [{"task_id": f"GLB-B1-{i:03d}", "region": "GLB"} for i in range(6)]
+    summary = runner.run_continuous_rolling_batches(
+        [
+            {"batch_id": "EUR-B1", "region": "EUR", "tasks": eur_tasks},
+            {"batch_id": "GLB-B1", "region": "GLB", "tasks": glb_tasks},
+        ],
+        batch_size=8,
+        region_batch_sizes={"EUR": 4, "GLB": 6},
+    )
+    assert summary["completed"] == 14
+    assert summary["batches_done"] == 3
+    assert overlap_detected is False
+    assert sorted(chunk_sizes) == [("EUR-B1", 4), ("EUR-B1", 4), ("GLB-B1", 6)]
+    ledger.close()
+
+
+def test_refill_queue_honors_custom_batch_size_fn(tmp_path: Path) -> None:
+    from wq_research_v2.ledger_store import LedgerStore
+    from wq_research_v2.multiday_queue import refill_queue
+
+    root = tmp_path / "job_os"
+    meta_dir = root / "metadata"
+    meta_dir.mkdir(parents=True)
+    fields = [
+        {
+            "id": f"fnd_test_{i}",
+            "dataset": {"id": "fundamental44"},
+            "category": {"id": "fundamental"},
+            "type": "MATRIX",
+            "coverage": 0.95,
+            "dateCoverage": 0.95,
+            "description": f"Test field {i}",
+        }
+        for i in range(12)
+    ]
+    (meta_dir / "EUR.json").write_text(
+        json.dumps({"region": "EUR", "universe": "TOP1200", "delay": 1, "source": "unit_test", "fields": fields}),
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "ledger.db"
+    ledger = LedgerStore(db_path)
+    mgr = JobOSManager(db_path)
+    res = refill_queue(
+        mgr,
+        root,
+        ("EUR", "USA", "GBR", "IND", "ASI"),
+        ledger,
+        daily_hard_cap=64,
+        target_days=1.0,
+        low_waterline_days=0.5,
+        max_runway_days=2.0,
+        theme_first=False,
+        batch_size_fn=lambda reg, _uni: 6 if reg == "EUR" else 4,
+    )
+    assert res["queued"] > 0
+    jobs = mgr.list_jobs()
+    assert jobs
+    first_spec = json.loads(Path(jobs[0].spec_paths[0]).read_text(encoding="utf-8"))
+    assert len(first_spec["items"]) == 6
+    ledger.close()
+
+

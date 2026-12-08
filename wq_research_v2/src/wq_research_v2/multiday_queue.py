@@ -193,6 +193,7 @@ def _refill_theme_tranche(
     seen: set[str],
     dataset_stopped,
     jobs,
+    batch_size_fn=None,
 ) -> tuple[int, list[str]]:
     region, universe = theme["region"], theme["universe"]
     meta_file = root / "metadata" / (f"{region}.json" if REGION_UNIVERSES.get(region) == universe else f"{region}-{universe}.json")
@@ -285,7 +286,7 @@ def _refill_theme_tranche(
     fields = [field_map[fid] for wave in itertools.zip_longest(*ordered_ds_iters) for fid in wave if fid is not None]
     settings = stage12_settings(region, universe)
     cats = {f.field_id: f.category_id for f in field_map.values()}
-    batch_size = job_os_batch_size(region, universe)
+    batch_size = int((batch_size_fn or job_os_batch_size)(region, universe))
     wave_size = 128  # 32 x 4-item batches -> ~20m feedback & S34 promotion loop
 
     selected_items = []
@@ -366,7 +367,7 @@ def load_job_policy() -> dict:
 def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None, *,
                  target_days=None, low_waterline_days=None, max_runway_days=None, registry=None,
                  rotation=None, dataset_stopped=None, today_est: str | None = None,
-                 theme_first: bool | None = None) -> dict:
+                 theme_first: bool | None = None, batch_size_fn=None) -> dict:
     policy = load_job_policy()
     rotation = rotation or RotationControl()
     daily_hard_cap = policy["daily_hard_cap"] if daily_hard_cap is None else daily_hard_cap
@@ -471,6 +472,7 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
                 max_runway_days=max_runway_days, ledger=ledger, registry=registry, validator=validator,
                 screener=screener, ring=ring, rotation=rotation, state=state, rotation_path=rotation_path,
                 seen=seen, dataset_stopped=dataset_stopped, jobs=jobs,
+                batch_size_fn=batch_size_fn,
             )
             status["jobs"].extend(q_jobs)
             status["queued"] += q_cnt
@@ -487,7 +489,7 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
         if capacity <= 0:
             break
         universe = REGION_UNIVERSES[region]
-        batch_size = job_os_batch_size(region, universe)
+        batch_size = int((batch_size_fn or job_os_batch_size)(region, universe))
         rules = rotation.for_scope(region, universe)
         scope = f"{region}/{universe}"
         scope_state = state.setdefault(scope, {})

@@ -15,6 +15,7 @@ from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED, max_threads
 
 DEFAULT_CONTROL_PATH = DATA_DIR / "job_os" / "runtime_control.json"
 PLATFORM_LOCK_FILENAME = "platform_worker.lock.db"
+ALLOWED_BATCH_SIZES = (4, 6, 8)
 
 
 class WorkerPoolBusyError(ValueError):
@@ -104,6 +105,8 @@ class RuntimeSnapshot:
     comparison_enabled: bool = False
     rollout_phase: int = 3
     multi_region_mix: bool = False
+    batch_size: int = 8
+    region_batch_sizes: dict[str, int] = field(default_factory=lambda: {"GLB": 4})
 
     def __post_init__(self) -> None:
         if (type(self.paused) is not bool or type(self.daily_final_enabled) is not bool
@@ -112,6 +115,8 @@ class RuntimeSnapshot:
                 or self.rollout_phase not in (1, 2, 3)
                 or type(self.max_slots) is not int or not 1 <= self.max_slots <= 4):
             raise ValueError("runtime pause must be boolean and max_slots must be an integer from 1 to 4")
+        if type(self.batch_size) is not int or self.batch_size not in ALLOWED_BATCH_SIZES:
+            raise ValueError(f"batch_size must be one of {ALLOWED_BATCH_SIZES}")
         if not isinstance(self.region_caps, dict):
             raise ValueError("region_caps must be an object")
         caps = {}
@@ -121,6 +126,17 @@ class RuntimeSnapshot:
             region = region.strip().upper()
             caps[region] = min(cap, max_threads_for_region(region))
         object.__setattr__(self, "region_caps", caps)
+        if not isinstance(self.region_batch_sizes, dict):
+            raise ValueError("region_batch_sizes must be an object")
+        rbs = {}
+        for region, size in self.region_batch_sizes.items():
+            if not isinstance(region, str) or not region.strip() or type(size) is not int or size not in ALLOWED_BATCH_SIZES:
+                raise ValueError(f"region_batch_sizes require a region and size in {ALLOWED_BATCH_SIZES}")
+            rbs[region.strip().upper()] = size
+        object.__setattr__(self, "region_batch_sizes", rbs)
+
+    def effective_batch_size(self, region: str) -> int:
+        return self.region_batch_sizes.get(str(region or "").strip().upper(), self.batch_size)
 
 
 class RuntimeControl:

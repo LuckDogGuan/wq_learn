@@ -22,7 +22,7 @@ from wq_research_v2.config_loader import DATA_DIR, LEDGER_DB_PATH
 from wq_research_v2.job_os_manager import JobOSManager
 from wq_research_v2.quota_tracker import current_est_platform_date
 from wq_research_v2.runtime_control import (
-    DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker,
+    ALLOWED_BATCH_SIZES, DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker,
     platform_drain_blockers, platform_worker_lock,
 )
 from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
@@ -102,6 +102,10 @@ def _parser() -> argparse.ArgumentParser:
     slots = commands.add_parser("set-slots")
     slots.add_argument("--slots", type=int, required=True)
     slots.add_argument("--cap", type=_cap, action="append", default=[])
+    batch = commands.add_parser("set-batch", help="Hot-adjust inner Multi-Sim batch size (4/6/8) globally or per region")
+    batch.add_argument("--size", type=int, choices=ALLOWED_BATCH_SIZES, help="Default inner batch size (4, 6, or 8)")
+    batch.add_argument("--region", type=_cap, action="append", default=[], help="Per-region override REGION:4|6|8")
+    batch.add_argument("--clear-region", action="append", default=[], help="Remove a per-region override")
     budget = commands.add_parser("set-budget")
     budget.add_argument("--s12", type=_pair)
     budget.add_argument("--s34", type=_pair)
@@ -159,6 +163,19 @@ def _set_runtime(control, args) -> dict:
             current,
             max_slots=args.slots,
             region_caps={**current.region_caps, **dict(args.cap)},
+        )
+    elif action == "set-batch":
+        if args.size is None and not args.region and not args.clear_region:
+            raise ValueError("set-batch requires at least one of --size, --region, or --clear-region")
+        reg_batches = dict(current.region_batch_sizes)
+        for reg in args.clear_region:
+            reg_batches.pop(str(reg).strip().upper(), None)
+        for reg, sz in args.region:
+            reg_batches[str(reg).strip().upper()] = sz
+        updated = replace(
+            current,
+            batch_size=current.batch_size if args.size is None else args.size,
+            region_batch_sizes=reg_batches,
         )
     else:
         old = current.budget
@@ -358,7 +375,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.ssh:
             return subprocess.run(_ssh_command(args.ssh, arguments), check=False).returncode
         control = RuntimeControl(args.control)
-        if args.action in ("pause-all", "resume-all", "set-slots", "set-budget", "set-final", "set-rollout", "set-comparison", "set-mix"):
+        if args.action in (
+            "pause-all", "resume-all", "set-slots", "set-batch", "set-budget",
+            "set-final", "set-rollout", "set-comparison", "set-mix",
+        ):
             result = _set_runtime(control, args)
         elif args.action == "rotation":
             result = _rotation_command(control, args)

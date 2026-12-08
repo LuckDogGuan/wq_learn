@@ -722,6 +722,7 @@ class SimRunner:
         prepared_batches: list[dict[str, Any]],
         *,
         batch_size: int = 8,
+        region_batch_sizes: Optional[dict[str, int]] = None,
         should_stop: Optional[Any] = None,
         on_batch_complete: Optional[Any] = None,
         pre_post_guard: Callable[[str, list[dict[str, Any]]], bool] | None = None,
@@ -732,12 +733,16 @@ class SimRunner:
         keeps all `max_slots` (up to `max_per_region` per region) continuously saturated across
         mixed regions (e.g. 2 EUR + 2 USA = 4 concurrent 8-alpha Multi-Sims).
         """
+        norm_region_bs = {str(k).upper(): int(v) for k, v in (region_batch_sizes or {}).items()}
         pending_queue: list[tuple[str, str, int, list[dict[str, Any]]]] = []
         for pb in prepared_batches:
             bid = str(pb["batch_id"])
             reg = str(pb["region"]).upper()
             w = self.slot_weight_for_region(reg)
-            for chunk in pack_multisim_batches(pb["tasks"], batch_size=batch_size):
+            eff_bs = pb.get("batch_size")
+            if eff_bs is None:
+                eff_bs = norm_region_bs.get(reg, batch_size)
+            for chunk in pack_multisim_batches(pb["tasks"], batch_size=int(eff_bs)):
                 pending_queue.append((bid, reg, w, chunk))
 
         summary = {"batches_done": 0, "completed": 0, "unobserved": 0, "errors": 0}
@@ -748,11 +753,15 @@ class SimRunner:
         with ThreadPoolExecutor(max_workers=self.max_slots) as pool:
             while pending_queue or active_futs:
                 # 1. Fill every available global + per-region slot without waiting for slow stragglers!
+                # Never run two sub-chunks of the same batch_id concurrently so experiment_batches.progress_url stays 1:1.
                 if pending_queue:
                     dispatched = True
                     while dispatched and pending_queue and not (should_stop and should_stop()):
                         dispatched = False
+                        active_batch_ids = {meta[0] for meta in active_futs.values()}
                         for i, (bid, reg, w, chunk) in enumerate(pending_queue):
+                            if bid in active_batch_ids:
+                                continue
                             if self.semaphore.try_acquire(weight=w, region=reg):
                                 pending_queue.pop(i)
                                 kwargs = {"already_acquired": True}
