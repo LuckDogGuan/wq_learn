@@ -120,7 +120,18 @@
 
 ---
 
-## 五、实盘刷新与验证记录
+## 五、实盘刷新与验证记录（2026-12-07 16:48 CST 已验真）
 
-- 本地真源：[route1_dual_ring_state.json](../../../../wq_research_v2/config/route1_dual_ring_state.json)（`good=22`、`unv=46`［5 保留 + 26 物理适配 + 8 SPC 改造 + 7 SPC 新开发］、`blacklisted=26`）、[route1_dual_ring.py](../../../../wq_research_v2/src/wq_research_v2/route1_dual_ring.py)、[region_template_adapter.py](../../../../wq_research_v2/src/wq_research_v2/region_template_adapter.py)、[multiday_queue.py](../../../../wq_research_v2/src/wq_research_v2/multiday_queue.py)。
-- 广州生产刷新与验真记录待部署回读后补齐。
+- **本地真源**：
+  - [route1_dual_ring_state.json](../../../../wq_research_v2/config/route1_dual_ring_state.json)（`good=22`、`unv=46`［5 保留 + 26 物理适配 + 8 SPC 改造 + 7 SPC 新开发］、`blacklisted=26`）
+  - [region_template_adapter.py](../../../../wq_research_v2/src/wq_research_v2/region_template_adapter.py)、[route1_dual_ring.py](../../../../wq_research_v2/src/wq_research_v2/route1_dual_ring.py)、[multiday_queue.py](../../../../wq_research_v2/src/wq_research_v2/multiday_queue.py)
+  - 回归单测：[test_region_template_adapter.py](../../../../wq_research_v2/tests/test_region_template_adapter.py) + 全量 `wq_research_v2/tests` **`267 passed in 48.08s`**、`git diff --check` 零告警。
+- **广州生产无损切换与实盘验真**：
+  - **新发布目录**：`/root/worldquont/releases/jobos_tpl_refresh_20261207`（旧版 `jobos_theme10d_20261207` 与 `previous_50_jobos_theme10d.conf` 完整保留供秒级回滚）。
+  - **零丢单切换**：`pause-all` 排空当日最后 `8 → 0` 条在途后，逻辑删除 `926` 个未启动的旧模板 `PENDING S12` 作业（保留全部在跑/已完成历史与 `EXCLUSIVE_PC`），原子替换 `/root/worldquont/data/job_os/route1_dual_ring_state.json` 并归零六地模板游标，重启生效。
+  - **服务健康**：`ActiveState=active`、`MainPID=1449514`、`NRestarts=0`、`MemoryCurrent=136.8 MB`（`<512M`）、`/authentication 201`、`/simulations 201`、`api_remaining=4,320/5,000`（`0×401`、`0×429`）。
+  - **队列重排验真**：`remaining_items=43,200`（`runway_days=9.0`、`blocked=None`），其中 **`THEME-2-GLB-*` 共 `115` 作业 / `14,597` 条**：
+    - 黑榜命中 **`0`**、`GCP(country, industry/subindustry)` 重网格 **`0`**；
+    - `REG-GLB-01..06` 物理适配骨架 **`1,992` 条**（每骨架 `332` 条，兼顾 `sector` 与 `country`）；
+    - `SPC-NEW-GLB-01/02` + `SPC-IMP-01/02/03/05/06/08` 短周期骨架 **`2,656` 条**（每骨架 `332` 条）；
+    - `USA/GBR/IND` 抽检 `country=0`、`ASI` 抽检 `hump=0`、`EUR` 已覆盖 `REG-EUR-01..04` + `SPC-NEW-EUR-01` + `SPC-IMP-02/03/08`。
