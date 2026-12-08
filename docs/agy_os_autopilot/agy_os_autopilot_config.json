@@ -33,7 +33,7 @@
       "trigger": "当 dsh-opencode-go 额度不足/限流或需要大批量并发核验时，先探测 127.0.0.1:7863/v1 存活后动态切换至该本地端点，绝不将密钥写入仓库。"
     }
   },
-  "updated_at": "2026-12-08T11:15:00+08:00",
+  "updated_at": "2026-12-08T16:25:00+08:00",
   "controller": {
     "runtime": "agy_exe_cli_only",
     "desktop_app_allowed": false,
@@ -55,23 +55,32 @@
   "template_and_tower_sprint_cadence": {
     "enabled": true,
     "priority": 1,
+    "sprint_mode": "ATOM_BIG4_THEME_FIRST",
+    "tower_only_sprint": "PAUSED_UNTIL_COMBINE_REPAIRED",
     "interval_hours": 36,
     "cadence_state_file": "data/agy_os_autopilot/cadence_state.json",
     "mandatory_deliverables": [
-      "1) 每 1–2 天执行一次模板红黑榜总结与双环游标推进，确保模板池持续轮动不卡死；",
-      "2) 提升为最高优先级（priority=1）执行点塔因子专项优化（Stage 3–4 FULL 单轴精修），稳定产出可提交的 RA/ATOM 点塔 Useful 因子（不到 4 个也可，绝不动 PPA，绝不自动 /submit）。"
+      "1) 每 36 小时执行一次模板红黑榜总结、新字段补池与双环游标推进。",
+      "2) 最高优先级（priority=1）精修 EUR/TOP1200、USA/TOP3000 和活跃 GLB/TOPDIV3000 主题的单数据集 ATOM。按正式闸门核对并滚存 3 条不同信号簇候选，每个有效纽约日由用户手动交 1 条。"
     ]
   },
   "job_os_integration": {
     "control_cli": "scripts/ops/wq_os_ctl.py",
     "multi_region_mix": true,
-    "region_pool": ["GLB", "EUR", "USA", "GBR", "IND", "ASI"],
+    "region_pool": ["EUR", "USA", "GLB", "ASI"],
+    "suspended_small_regions_until_combine_positive": ["IND", "GBR"],
     "daily_hard_cap": 4800,
     "max_slots": 4,
     "glb_mix_thread_cap": 1,
     "hard_caps": {"GLB": 3, "OTHER": 4},
+    "theme_share": {
+      "active_theme_id": "GLB_TOPDIV3000_20261207",
+      "daily_ratio": 0.55,
+      "min_runway_days": 2.0,
+      "refill_trigger_days": 2.5
+    },
     "daily_inspect_cron_cst": "10 8,13,19 * * *",
-    "rationale": "GLB 慢区占 weight=2 时，同步混跑 2 路快区（EUR/USA/GBR/IND/ASI，各 weight=1）以打满 4,800 日额，避免单区串行拖慢全天产能。"
+    "rationale": "遵循 BRAIN Tips 007（Combine 未达标前先打牢 USA/GLB/EUR/ASI 四大主地区底盘，暂停小地区 IND/GBR 的 S12 扩容）：在 4 槽内按 GLB/TOPDIV3000（3x 主题）+ EUR/TOP1200 + USA/TOP3000 混跑打满 4,800 日额，兼顾当期主题与大区底盘厚度。"
   },
   "closed_loop_sources": {
     "huazige_wds": "WebDataScope-1.0.6/data",
@@ -86,8 +95,25 @@
     "run_history_dir": "data/alphaforge_v4_runs/",
     "handoffs_dir": ".scratch/handoffs/",
     "submission_screening_scope": ["RA", "ATOM"],
+    "atom_purity_guard": {
+      "prefer_single_dataset_atom": true,
+      "forbid_pv1_mix_on_non_pv1": true,
+      "max_dataset_categories": 2,
+      "banned_implicit_pv1_tokens": ["cap", "close", "returns", "vwap", "convert(", "inst_pnl("],
+      "submit_tvr_soft_cap": 0.18,
+      "submit_margin_floor_bp": 10.0,
+      "rationale": "日常优选先查平台单数据集标记；换手、Margin 和 PC 按本轮 Q4 优选口径。"
+    },
+    "q4_2026_sprint_tracker": {
+      "required_submission_days": 20,
+      "completed_as_of_2026_12_08": 12,
+      "remaining_needed": 8,
+      "deadline_ny": "2026-12-31",
+      "daily_submit_target": 1,
+      "plan_doc": "docs/整理与研究/workflow/Q4_2026_COMBINE_ATOM_RAA_EXECUTION_PLAN.md"
+    },
     "ppa_opt_in_only": true,
-    "ppa_rule": "提交筛选仅限 RA 或 ATOM；用户未显式说明开启 PPA 时严禁触碰或改动 PPA。",
+    "ppa_rule": "提交筛选仅限 RA / ATOM；用户未显式说明开启 PPA 时严禁触碰或改动 PPA。",
     "never_auto_submit": true,
     "double2_priority_target": {"sharpe_gt": 2.0, "fitness_gt": 2.0}
   }

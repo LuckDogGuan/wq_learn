@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -35,9 +35,12 @@ AUTOPILOT_TRACK_ID = "agy_os_autopilot_v1"
 AUTOPILOT_LOG_PREFIX = "[TRACK:agy_os_autopilot_v1]"
 DEFAULT_MODEL = "gemini-4-neon-high"
 DEFAULT_VERIFY_MODEL = "gemini-4-neon-low"
-DEFAULT_REGIONS = ("GLB", "EUR", "USA", "GBR", "IND", "ASI")
+DEFAULT_REGIONS = ("EUR", "USA", "GLB", "ASI")
+DEFAULT_DIRECTION = "先补齐每日可交的单数据集 ATOM 库存，优先 EUR/USA 的近过线候选，再补活跃 GLB 主题产出。"
 DEFAULT_CADENCE_PATH = DATA_DIR / "agy_os_autopilot" / "cadence_state.json"
+DEFAULT_LATEST_STATUS_PATH = REPO_ROOT / "docs" / "agy_os_autopilot" / "LATEST_STATUS.md"
 DEFAULT_SPRINT_INTERVAL_HOURS = 36.0
+CST_TZ = timezone(timedelta(hours=8))
 
 
 class DesktopLaunchBlockedError(RuntimeError):
@@ -216,7 +219,7 @@ class AutopilotConfig:
     max_turns_per_session: int = 4
     max_generations: int = 4
     max_hours: float = 4.0
-    turn_timeout_sec: int = 600
+    turn_timeout_sec: int = 1200
     enable_learn: bool = True
     multi_region_mix: bool = True
     read_only_verify: bool = False
@@ -228,7 +231,15 @@ class AutopilotConfig:
     run_id: str = ""
     runs_root: Path = field(default_factory=lambda: DATA_DIR / "alphaforge_v4_runs")
     handoffs_root: Path = field(default_factory=lambda: REPO_ROOT / ".scratch" / "handoffs")
+    latest_status_path: Optional[Path] = None
     cli_brain_root: Optional[Path] = None
+
+    def resolved_latest_status_path(self) -> Path:
+        if self.latest_status_path is not None:
+            return self.latest_status_path
+        if self.runs_root.resolve() == (DATA_DIR / "alphaforge_v4_runs").resolve():
+            return DEFAULT_LATEST_STATUS_PATH
+        return self.runs_root / "LATEST_STATUS.md"
 
     def resolved_run_id(self) -> str:
         if self.run_id:
@@ -334,7 +345,7 @@ def build_generation_prompt(
     primary_region = cfg.regions[0] if cfg.regions else "EUR"
     exp_card = exp_reuser.retrieve(
         region=primary_region,
-        universe="TOP1200" if primary_region == "EUR" else "TOP3000",
+        universe={"EUR": "TOP1200", "GLB": "TOPDIV3000", "ASI": "MINVOL1M"}.get(primary_region, "TOP3000"),
         top_eff=3,
         top_ineff=3,
         top_imp=2,
@@ -342,7 +353,7 @@ def build_generation_prompt(
     ).render_compact_markdown(max_bytes=2000)
 
     mix_note = (
-        "启用 JobOS 多地区混跑（`wq_os_ctl.py set-mix on`）：严守外层并发槽 `3~4`（硬顶 `max_slots<=4 / GLB<=3 / 他区<=4`）× 内层每批条数 `4/6/8`（`GLB=4`、快区=`8`），慢区 `GLB`（weight=2, 1 槽）与快区（`EUR/USA/GBR/IND/ASI`, 2 槽）并发混跑打满 4,800/天额度。"
+        "常规 JobOS 可按运行状态混跑（外层总计最多 4 槽、GLB 最多 3 槽，内批 4/6/8）。GLB 只在活跃高倍率主题期或用户明确指定时加入。"
         if cfg.multi_region_mix
         else "按单地区顺序推进 JobOS 队列。"
     )
@@ -353,14 +364,14 @@ def build_generation_prompt(
         force=cfg.force_template_tower_sprint,
     )
     sprint_block = (
-        "\n### ★ 最高优先级强制任务（1–2 天定期触发：模板总结轮动 + 点塔因子专项冲刺）\n"
+        "\n### ★ 最高优先级强制任务（模板轮动与每日可交候选精修）\n"
         f"- 触发状态：`{sprint_info['priority_mode']}`（距上次总结：`{sprint_info['hours_since_last']}h` / 周期 `{sprint_info['interval_hours']}h`）\n"
         "1. **模板总结与强制轮动**：读取广州最新盲筛 SQLite 统计，复盘 `GOOD_RING` / `UNVERIFIED_RING` 实盘命中率，拉黑低产模板、晋升优胜模板，推进双环游标并核对 `region_template_adapter.py` 六区物理适配，**必须确保模板池持续轮动，严禁反复死跑同一批旧模板**。\n"
-        "2. **点塔因子专项优化（`priority=1` 最高优先级热插队）**：直接拉取当前「过线概率 × 最终倍率」最高（如 `GLB 5.1×` 主题、未点亮金字塔空位及快区高转化母版）的近过线种子，走 Stage 3–4 `FULL` 控制变量精修（降换手/修 2Y/降 PC/冲双2），**确保稳定产出可提交点塔 `Useful` 因子（每天不到 4 个也没关系，但必须持续有干净的 RA/ATOM 点塔因子可交）**。\n"
+        "2. **每日可交候选精修（`priority=1`）**：先复核 EUR/USA 近过线单数据集 ATOM，再接活跃 GLB 主题。走 Stage 3–4 `FULL` 单轴精修（降换手/修 2Y/降 PC/冲双2）。以正式终检结果滚存 3 条来自不同信号簇的候选，由用户按纽约日手动提交。\n"
         if sprint_info["due"]
         else (
-            f"\n### 周期状态：`{sprint_info['priority_mode']}`（距上次模板总结+点塔冲刺 `{sprint_info['hours_since_last']}h`，满 `{sprint_info['interval_hours']}h` 自动升为最高优先级）\n"
-            "- 常规自主轮仍须**自主决定方向、按「过线概率 × 倍率」优先优化并保持模板轮动，不要询问用户**。\n"
+            f"\n### 周期状态：`{sprint_info['priority_mode']}`（距上次模板轮动与精修 `{sprint_info['hours_since_last']}h`，满 `{sprint_info['interval_hours']}h` 自动升为最高优先级）\n"
+            "- 常规轮先核对当日可交库存，再按过线概率与已核实倍率安排精修。\n"
         )
     )
 
@@ -371,12 +382,14 @@ def build_generation_prompt(
         f"{sprint_block}\n"
         f"### 参考资料与闭环数据源\n{materials_block}\n"
         f"- **候选地区池**：`{regions_str}`（{mix_note}）\n"
+        "- **Q4 每日优选**：先用正式 RA/ATOM 闸门，排除超过 2 类数据的历史候选。每日优选单数据集、TVR ≤ 18%、Margin ≥ 10bp、PC < 0.65，双2优先。同簇比较优先用相同日期日 PnL、换手与 Margin。暂缓 IND/GBR S12 扩容。\n"
+        "- **ARC 单独人工试点**：ARC 跑 GLB/USA/EUR/ASI 四区，最多 1 个外槽、每批 6 或 8 条父表达式。需先暂停并排空两端常规回测、PC 和提交前检查，等整批终态才放下一批。路线⑦常规轮只筛 RA/ATOM。\n"
         "- **数据来源闭环**：① 华子哥 WDS (`WebDataScope-1.0.6/data` / `FieldScreener`)；② 官方 BRAIN API / `cnhkmcp`（字段/数据集/金字塔/进度/相关性）；③ 论坛与官方知识库（`scripts/forum_kb/server.py` + `cnhkmcp` 论坛搜索 + 王哥/Top100 80/20）；④ 历史归因台账（`docs/agents/OPTIMIZATION_LEDGER.json` + `wq_research_v2/config/route1_dual_ring_state.json`）。\n\n"
         "### 执行闭环（严守 AGENTS.md 红线：D1-Only、禁 `+`/`*`/`trade_when`、零自动 `/submit`、仅筛选 RA/ATOM 且未显式开启时绝不动 PPA、全过线自动 PATCH 并置顶高亮双2 `Sh>2 & Fit>2`）\n"
         "1. **查状态与缺口**：先看 Job-OS 后台状态（`python scripts/ops/wq_os_ctl.py status --summary` 或广州只读快照）与当日已跑额度，核对 `GLB` 与快区混跑队列深度（保持 8–10 天冗余，<3 天补队）。\n"
         "2. **查论坛与历史经验**：针对当前卡点（如 `LOW_2Y_SHARPE` / `HIGH_PC` / `LOW_FITNESS` / 双2冲刺），先检索本地 `forum_kb` / `cnhkmcp` 论坛与历史台账，严禁重复已知 `[无效]` 路径。\n"
         "3. **动态分级子代理 + 控制变量优化与补队**：配合路线 ① 双环副本（`docs/agy_os_autopilot/cloned_sources/`）与 Job-OS（`multiday_queue.py` / `wq_os_ctl.py`）生成并校验新候选。按任务难度动态派发子代理省主模型额度：简单只读盘点/计数/模板统计派 **`dsh-flash`**（并发 2–3 路，≤4 轮），复杂归因/双2与降 PC 设计/多文件改动派 **`dsh-pro`**；若 `dsh-opencode-go` 额度不足，可探测本地 **`http://127.0.0.1:7863/v1`**（凭据读取仓库外 `~/.gemini/config/workbuddy_local.env`，严禁打印或写入仓库）动态接力。\n"
-        "4. **落账与汇报**：将本轮实证 `[有效]/[无效]` 写入 `docs/agents/OPTIMIZATION_LEDGER.json` 并追加简明战报至 `docs/agy_os_autopilot/agy_os_autopilot_log.md`（前缀 `[TRACK:agy_os_autopilot_v1]`）。\n"
+        "4. **落账与汇报**：控制上下文与步数（勿盲读千行源码，优先定向查询），将本轮实证 `[有效]/[无效]` 写入 `docs/agents/OPTIMIZATION_LEDGER.json` 并追加简明战报（≤35 行）至 `docs/agy_os_autopilot/agy_os_autopilot_log.md`（前缀 `[TRACK:agy_os_autopilot_v1]`）。\n"
         "- 若本阶段全部目标已完成无需续跑，末行输出 `AUTOPILOT_GOAL_REACHED`；若当前队列充足等待下次窗口，末行输出 `AUTOPILOT_WAIT_NEXT_WINDOW`。\n\n"
         f"启动摘要：{startup_compact}\n\n{exp_card}\n"
     )
@@ -416,7 +429,7 @@ def invoke_agy_turn(
     model: str,
     agent_mode: str = "auto",
     conversation_id: Optional[str] = None,
-    timeout_sec: int = 600,
+    timeout_sec: int = 1200,
     cwd: Path = REPO_ROOT,
 ) -> dict[str, Any]:
     """Execute one headless `agy.exe --output-format json` turn and parse envelope."""
@@ -513,6 +526,69 @@ def _harvest_learn_proposal(
     return dst.as_posix()
 
 
+def _to_cst_str(iso_utc: str) -> str:
+    if not iso_utc:
+        return "—"
+    try:
+        dt = datetime.fromisoformat(iso_utc.replace("Z", "+00:00"))
+        return dt.astimezone(CST_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
+    except ValueError:
+        return iso_utc
+
+
+def render_latest_status_markdown(
+    state: AutopilotState,
+    cfg: AutopilotConfig,
+    run_dir: Path,
+) -> str:
+    """Render an ultra-compact (<=30 lines) local status card for low-context reading."""
+    dir_oneline = " ".join((state.direction or "").split())
+    if len(dir_oneline) > 120:
+        dir_oneline = dir_oneline[:117] + "..."
+    last_cid = next((g.conversation_id for g in reversed(state.generations) if g.conversation_id), "")
+    peak_pct = max((g.peak_usage_pct for g in state.generations), default=0.0)
+    total_sec = sum(t.duration_sec for t in state.turns)
+    work_turns = [t for t in state.turns if t.kind == "work"]
+    last_turn = work_turns[-1] if work_turns else (state.turns[-1] if state.turns else None)
+
+    if last_turn is None:
+        summary_body = "（第 1 轮 `agy.exe` CLI 执行中，完成后自动刷新本卡）"
+    else:
+        raw = (last_turn.response_excerpt or last_turn.error or "（无文本输出）").strip()
+        compact_lines = [ln.strip() for ln in raw.splitlines() if ln.strip()][:6]
+        summary_body = "\n".join(compact_lines)
+        if len(summary_body) > 420:
+            summary_body = summary_body[:417] + "..."
+
+    timeline_p = (run_dir / "TIMELINE.md").as_posix()
+    state_p = (run_dir / "state.json").as_posix()
+    log_p = (REPO_ROOT / "docs" / "agy_os_autopilot" / "agy_os_autopilot_log.md").as_posix()
+    handoff_line = (
+        f"- **交接文档**: [{Path(state.last_handoff_path).name}](file:///{state.last_handoff_path})"
+        if state.last_handoff_path
+        else "- **交接文档**: —"
+    )
+    lines = [
+        f"# Route ⑦ 定时运行最新速报 (`{state.status}`)",
+        "",
+        f"- **Run ID**: `{state.run_id}` | **模型**: `{state.model}` | **CLI 会话**: `{last_cid[:8] or '启动中'}`",
+        f"- **开始**: `{_to_cst_str(state.started_at_utc)}` | **更新**: `{_to_cst_str(state.updated_at_utc)}`",
+        f"- **进度**: `{len(state.generations)}` 代 / `{len(state.turns)}` 轮 | 峰值上下文 `{peak_pct:.1f}%` | 累计耗时 `{total_sec:.1f}s`",
+        f"- **方向**: {dir_oneline}",
+        "",
+        "## 最新结论摘录",
+        "",
+        summary_body,
+        "",
+        "## 本地直读入口",
+        f"- **过程总览**: [TIMELINE.md](file:///{timeline_p}) · [state.json](file:///{state_p})",
+        f"- **累计战报**: [agy_os_autopilot_log.md](file:///{log_p})",
+        handoff_line,
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def render_timeline_markdown(state: AutopilotState, cfg: AutopilotConfig) -> str:
     lines = [
         f"# AGY Autopilot 历史过程总览 (`{state.run_id}`)",
@@ -582,6 +658,7 @@ def run_autopilot(
     run_dir.mkdir(parents=True, exist_ok=True)
     state_path = run_dir / "state.json"
     timeline_path = run_dir / "TIMELINE.md"
+    latest_status_path = cfg.resolved_latest_status_path()
     proposals_dir = run_dir / "learn_proposals"
 
     window = resolve_model_context_window(cfg.model)
@@ -600,6 +677,13 @@ def run_autopilot(
     def _persist() -> None:
         state.save(state_path)
         timeline_path.write_text(render_timeline_markdown(state, cfg), encoding="utf-8")
+        latest_status_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_latest = latest_status_path.with_suffix(".tmp")
+        tmp_latest.write_text(render_latest_status_markdown(state, cfg, run_dir), encoding="utf-8")
+        tmp_latest.replace(latest_status_path)
+
+    # Persist RUNNING card immediately so local files exist before Turn 1 finishes
+    _persist()
 
     prev_handoff: Optional[Path] = None
     backoff_schedule = (10.0, 30.0, 60.0)
@@ -617,8 +701,9 @@ def run_autopilot(
                 cwd=REPO_ROOT,
             )
             err_txt = f"{last_res.get('error', '')} {last_res.get('response', '')}".lower()
-            is_transient = last_res.get("status") in ("ERROR", "TIMEOUT") and any(
-                tok in err_txt for tok in ("429", "rate limit", "temporarily", "connection", "timeout")
+            # Never blind-retry TIMEOUT (avoids discarding 10-20m of work and spawning duplicate fresh sessions)
+            is_transient = last_res.get("status") == "ERROR" and any(
+                tok in err_txt for tok in ("429", "rate limit", "temporarily", "connection", "502", "503")
             )
             if not is_transient or attempt >= len(backoff_schedule):
                 return last_res

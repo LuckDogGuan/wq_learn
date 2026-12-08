@@ -8,11 +8,11 @@
 > [!CAUTION]
 > **仅限 `agy.exe` CLI 运行（严禁在 Antigravity 桌面版直接启动）**：由于 Antigravity 桌面版不支持全自动压缩与无头自动换代，在桌面版中直接启动路线 ⑦ 时必须立即提示「无法在桌面版启动」并拒绝执行，统一改由 Windows 计划任务或本机终端调用 `scripts/ops/launch_agy_autopilot.py`（底层仅使用 `agy.exe`）。
 
-## 一、闭环架构（数据 → 动态子代理 → 每 1–2 天最高优模板轮动+点塔冲刺 → 后台多地区混跑 → 自动学习 → 30% 自动换代）
+## 一、闭环架构
 
-- **每 1–2 天最高优先级强制节拍（36 小时自动触发，`priority=1`）**：
-  1. **模板总结与强制轮动**：复盘最新盲筛红黑榜，拉黑低产模板、晋升冠军模板并推进双环游标，确保模板池持续轮动；
-  2. **点塔因子专项优化**：围绕高 `过线概率 × 倍率` 与未点亮金字塔，做 Stage 3–4 `FULL` 单轴精修，稳定产出可提交的 RA/ATOM 点塔 `Useful` 因子（每天不到 4 个也可，全自主推进不询问用户）。
+- **每 36 小时更新模板并精修候选**（`ATOM_BIG4_THEME_FIRST`，`priority=1`）
+  1. **模板总结、新字段抽样与强制轮动**：复盘最新盲筛红黑榜，拉黑低产模板与映射表伪集（含 `analyst11` 等），按 `dateCreated` 降序 + `coverage>=0.80` 补入新字段并推进双环游标；
+  2. **每日可交候选**优先精修 `EUR/TOP1200`、`USA/TOP3000` 和活跃的 `GLB/TOPDIV3000` 主题。正式过线后，用单数据集、TVR ≤ 18%、Margin ≥ 10bp、PC < 0.65 优选，目标滚存 3 条不同信号簇的候选，由用户按纽约日期每天交 1 条。常规轮暂缓 IND/GBR S12 扩容。实际 JobOS 服务队列按运行时状态核对。[Q4 2026 执行计划](../整理与研究/workflow/Q4_2026_COMBINE_ATOM_RAA_EXECUTION_PLAN.md)
 
 1. **数据源闭环**
    - **华子哥 WDS**：`WebDataScope-1.0.6/data`（蓝海字段、覆盖率与四差距初筛）
@@ -25,13 +25,15 @@
    - **本地溢出兜底 `workbuddy-local`（`http://127.0.0.1:7863/v1`）**：凭据仅存仓库外 `~/.gemini/config/workbuddy_local.env`（严禁入库）；当 DSH 额度吃紧或 429 时，探测 `127.0.0.1:7863/v1` 可用后动态切入 `workbuddy/deepseek-v4-pro` / `flash` 接力。
 2. **后台 Job-OS 多地区混跑（解决 GLB 慢、打满 4,800 日额）**
    - 开启混跑：`python scripts/ops/wq_os_ctl.py [--ssh guangzhou] set-mix on`
-   - 死守 `max_slots <= 4`、`GLB <= 3`、他区 `<= 4` 红线：`GLB`（`weight=2`）与快区（`EUR/USA/GBR/IND/ASI`，`weight=1`）同窗交错并发，避免慢区阻塞日额完成。
+   - 常规回测外层总计最多 4 槽，GLB 最多 3 槽，内批 4/6/8。仅在 GLB 高倍率主题活跃或用户点名时调度 GLB。
+   - ARC 是人工独占试点。四个子区共用该账号回测资源，每次最多 1 个外槽，内批为 6 或 8。先暂停并排空本机和广州的常规回测、PC 与提交前检查，整批确认终态后再放下批。
 3. **AGY CLI 全自动执行与自动学习**
    - **单轮定时模式**（对接每天 3 次巡检 `08:10 / 13:10 / 19:10 CST`）：`--mode once --execute`
    - **连续无人值守模式**：`--mode continuous --max-generations 4 --max-hours 4 --execute`
    - **上下文与学习治理**：每轮实时读取 `antigravity-cli/brain/<cid>/.../transcript.jsonl`，达到 **30%**（或单代轮次上限）自动：① 写回 `[有效]/[无效]` 至 `OPTIMIZATION_LEDGER.json` 并生成 `.scratch/handoffs/HANDOFF_*.md`；② 自动调用无头 **`/learn`** 并将 `learning_proposal.md` 归档至 `data/alphaforge_v4_runs/<run_id>/learn_proposals/`；③ 自动重启全新 0% `agy.exe` 会话并 `@HANDOFF_*.md` 续跑。
 4. **随时查看历史全过程**
    - 每次运行在 `data/alphaforge_v4_runs/<run_id>/` 自动生成 **`TIMELINE.md`**（含每代会话 ID、峰值上下文、交接文档、`/learn` 提案、逐轮摘要）与 `state.json`。
+   - 本机速报为 `docs/agy_os_autopilot/LATEST_STATUS.md`，启动与每轮结束后自动刷新。
 
 - **提交筛选边界**：仅筛选 **RA** 或 **ATOM**（单数据集）；**未明确说明开启 PPA 时严禁触碰或改动 PPA**；全过线自动 `PATCH` 标签与别名（**双2 `Sh>2 & Fit>2` 置顶高亮**），任何情况下严禁自动调用 `/submit`。
 

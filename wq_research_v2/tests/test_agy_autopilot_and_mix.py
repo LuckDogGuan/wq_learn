@@ -336,7 +336,8 @@ def test_template_tower_sprint_cadence_due_and_reset(tmp_path: Path) -> None:
     prompt = build_generation_prompt(cfg, generation=1)
     assert "最高优先级强制任务" in prompt
     assert "模板总结与强制轮动" in prompt
-    assert "点塔因子专项优化" in prompt
+    assert "每日可交候选精修" in prompt
+    assert "最多 1 个外槽、每批 6 或 8 条父表达式" in prompt
 
     record_template_tower_sprint_completed("run-new", cadence, now_utc=now)
     fresh = evaluate_template_tower_sprint_due(cadence, interval_hours=36.0, now_utc=now + timedelta(hours=2))
@@ -503,3 +504,93 @@ def test_refill_queue_honors_custom_batch_size_fn(tmp_path: Path) -> None:
     ledger.close()
 
 
+def test_agy_autopilot_persists_compact_latest_status_at_start_and_done(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    handoffs_root = tmp_path / "handoffs"
+    latest_md = tmp_path / "LATEST_STATUS.md"
+    seen_running_card: list[str] = []
+
+    def fake_runner(prompt: str, *, conversation_id=None, **kwargs):
+        if conversation_id is None:
+            # Must already exist BEFORE Turn 1 returns so users can inspect live status
+            assert latest_md.is_file()
+            seen_running_card.append(latest_md.read_text(encoding="utf-8"))
+            return {
+                "returncode": 0,
+                "conversation_id": "cid-live-1600",
+                "status": "SUCCESS",
+                "response": "巡检完成：4 槽混跑正常。\nAUTOPILOT_GOAL_REACHED",
+                "duration_seconds": 3.5,
+                "usage": {"input_tokens": 2000, "cache_read_tokens": 10000},
+            }
+        return {
+            "returncode": 0,
+            "conversation_id": conversation_id,
+            "status": "SUCCESS",
+            "response": "HANDOFF_WRITTEN_OK",
+            "duration_seconds": 0.5,
+            "usage": {"input_tokens": 1000, "cache_read_tokens": 10000},
+        }
+
+    cfg = AutopilotConfig(
+        direction="16:00 定时巡检验证",
+        mode="once",
+        max_generations=1,
+        max_turns_per_session=2,
+        enable_learn=False,
+        agy_bin="agy.exe",
+        run_id="unit_latest_status",
+        runs_root=runs_root,
+        handoffs_root=handoffs_root,
+        latest_status_path=latest_md,
+    )
+    state = run_autopilot(cfg, turn_runner=fake_runner, sleep_fn=lambda _: None)
+    assert state.status == "COMPLETED_GOAL_REACHED"
+    assert len(seen_running_card) == 1
+    assert "RUNNING" in seen_running_card[0]
+    assert "执行中" in seen_running_card[0]
+
+    final_card = latest_md.read_text(encoding="utf-8")
+    assert "COMPLETED_GOAL_REACHED" in final_card
+    assert "巡检完成" in final_card
+    assert len(final_card.splitlines()) <= 30
+    assert len(final_card.encode("utf-8")) <= 2500
+
+
+def test_agy_autopilot_does_not_blind_retry_timeout(tmp_path: Path) -> None:
+    calls: list[dict] = []
+    sleeps: list[float] = []
+
+    def timeout_runner(prompt: str, *, conversation_id=None, **kwargs):
+        calls.append({"cid": conversation_id})
+        return {
+            "returncode": 124,
+            "conversation_id": "cid-timed-out-01",
+            "status": "TIMEOUT",
+            "response": "",
+            "error": "agy turn exceeded 1230s wall timeout",
+            "duration_seconds": 1200.0,
+            "usage": {},
+        }
+
+    latest_md = tmp_path / "LATEST_STATUS.md"
+    cfg = AutopilotConfig(
+        direction="防超时重复起新会话测试",
+        mode="once",
+        max_generations=1,
+        max_turns_per_session=2,
+        enable_learn=False,
+        agy_bin="agy.exe",
+        run_id="unit_no_timeout_retry",
+        runs_root=tmp_path / "runs",
+        handoffs_root=tmp_path / "handoffs",
+        latest_status_path=latest_md,
+    )
+    state = run_autopilot(cfg, turn_runner=timeout_runner, sleep_fn=sleeps.append)
+    assert len(calls) == 1
+    assert sleeps == []
+    assert state.status == "FAILED_TIMEOUT"
+    assert state.generations[0].conversation_id == "cid-timed-out-01"
+    card = latest_md.read_text(encoding="utf-8")
+    assert "FAILED_TIMEOUT" in card
+    assert "cid-time" in card

@@ -57,7 +57,7 @@
     "delay": 1,
     "policy_reference": "docs/整理与研究/workflow/D1_RA_ROUTE6_YIELD_V1.md"
   },
-  "updated_at": "2026-12-07T16:37:00+08:00",
+  "updated_at": "2026-12-08T16:25:00+08:00",
   "tracks_and_logs_guide": "docs/TRACKS_AND_LOGS_GUIDE.md",
   "concurrency_limits": {
     "glb_max_threads": 3,
@@ -117,8 +117,8 @@
     "below_threshold_mode": "NORMAL_ONLY（0→4,200 常规探索/精修；4,200→5,000 全力专攻 Stage 3–4 FULL 冲刺可提交 RA 因子直至跑满 5,000）",
     "at_or_above_threshold_mode": "ALPHA0_EXEMPT_ONLY（跑满 5,000 或 API 剩余 <= 16 / 连 2 批 429 后，自动切入运行免费 Alphas=0 豁免字段 1–2 阶段；无未早停免费字段则休眠至 13:00 CST 换日）",
     "alpha0_free_until": "2026-12-06",
-    "sa_daily_sim_budget": 400,
-    "sa_budget_note": "SuperAlpha（路线⑤ super_alpha_own_v1）每日回测预算 400，与 RA/Python 共享平台 5,000/天；SA 提交配额 1条/天独立于 4条 RA。RA 4,200 + SA 400 = 4,600，留 400 安全垫。",
+    "sa_daily_sim_budget": 0,
+    "sa_budget_note": "Q4 研究配置暂将 SuperAlpha 预算设为 0。2027-01-15 复核 OS 分散度、候选池相关性与 COP 趋势。",
     "inspection": {
       "mcp_server": "guangzhou-ssh",
       "mcp_tool": "mcp__guangzhou_ssh__run_command",
@@ -143,6 +143,8 @@
     "fitness_kink_note": "Fitness = Sharpe * sqrt(|Returns| / max(Turnover, 0.125))：TO 降至 12.5% 以下分母锁死不再抬高 Fitness（但可继续抬 Margin），降换手须同步监控 Sharpe/Fitness/Margin 与最大日换手。",
     "low_turnover_skip_lt": 0.08,
     "high_turnover_reduce_gt": 0.18,
+    "combine_repair_submit_tvr_max": 0.18,
+    "combine_repair_submit_margin_min_bp": 10.0,
     "low_turnover_rule": "换手率 < 8% 跳过降换手步骤，严禁强行套 hump/tvr_decay/大 decay 以免稀释 Sharpe 或触发 LOW_TURNOVER",
     "high_turnover_ladder": [
       "1) 设置层 maxTrade='ON'（Stage 2-4 默认开启）：限制单日交易尖峰并与 TVR 算子协同做容量压测",
@@ -162,16 +164,16 @@
       "missing_at_gold_level: ts_target_tvr_delta_limit / hump_decay / ts_decay_exp_window / ts_median"
     ]
   },
-  "description": "WorldQuant BRAIN D1-Only RA 统一启动与方向配置文件（多地区精选种子 × 多模板族配对、额度 >=4200 自动切免额字段、SuperAlpha 路线⑤ 独立 400/天、全指标过线自动 PATCH 打标并提示、Stage 1-2 QUICK 快筛、3-4 小时定时复查）。",
+  "description": "WorldQuant BRAIN D1-Only RA 统一启动与方向配置文件。全指标过线自动 PATCH 打标，Stage 1–2 QUICK，Stage 3–4 FULL。Q4 暂停 SuperAlpha 预算。",
   "direction": {
     "regions": [
+      "GLB",
       "EUR",
       "USA",
-      "ASI",
-      "KOR"
+      "ASI"
     ],
     "max_active_regions": 1,
-    "region_execution_rule": "所有路线在已授权范围内默认按可验证的最终合并倍率降序排候选，有效 Theme 计入加成，无主题继续比较 Pyramid。用户指定运行顺序时遵从指定顺序，按用户要求排除候选。筛后没有可验证的高倍率方向时按地区难易兜底。一次跑一个地区，区内可并行多个 category；当前在途收口后再切区，继续逐区记账。",
+    "region_execution_rule": "Q4 按可交库存优先精修 EUR/USA 与活跃 GLB/TOPDIV3000 主题，暂缓 IND/GBR 新增 S12 扩容。常规 JobOS 混跑遵守 max_slots<=4，ARC 在独立窗口运行。",
     "region_selection_rule": "地区兜底顺序按 Region × Universe × category 的经济机制、股票池结构、流动性及借券、实时覆盖、同口径过线率与产出确定。按路线授权选平台支持的组合。低产结论仅适用有证据的坐标，换 Universe 用同字段、同表达式、同设置做单轴对照。",
     "exploration_candidates": {
       "USA": [
@@ -213,7 +215,7 @@
       ]
     },
     "research_policy_reference": "docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md",
-    "glb_policy": "默认不跑 GLB。只有用户明确指定本轮跑 GLB 才加入回测队列。",
+    "glb_policy": "GLB 仅在活跃高倍率主题有效期内（如 2026-12-07 至 2027-01-03 的 GLB/TOPDIV3000 2x-3x Theme）或用户明确指定时运行；主题期外仍默认不跑。",
     "region_caps": {
       "ASI": 2,
       "EUR": 1,
@@ -228,7 +230,7 @@
     "universes": {
       "USA": "TOP3000",
       "EUR": "TOP2500",
-      "GLB": "TOP3000",
+      "GLB": "TOPDIV3000",
       "ASI": "MINVOL1M",
       "DEU": "TOP500",
       "CHN": "TOP2000U",
@@ -256,9 +258,11 @@
     ]
   },
   "job_os_policy": {
-    "priority_policy": "THEME_MULTIPLIER_FIRST_THEN_REGION_FALLBACK（所有路线默认优先排做有活动加成的当期高最终倍率主题；仅当无有效主题、主题候选已排满或用户明确排除/指定顺序时，才按地区难易与无加成 Pyramid 倍率顺位兜底）",
+    "priority_policy": "ATOM_BIG4_THEME_FIRST（Q4 先补 EUR/USA 每日可交库存及当期 GLB/TOPDIV3000 合格主题；实际队列以运行时回读为准）",
     "region_order": ["EUR", "USA", "GBR", "IND", "ASI"],
     "region_order_with_explicit_glb": ["EUR", "USA", "GLB", "GBR", "IND", "ASI"],
+    "q4_research_priority_regions": ["EUR", "USA", "GLB", "ASI"],
+    "suspended_small_regions": ["IND", "GBR"],
     "stage12_days_by_region": {"EUR": 2, "USA": 1, "GLB": 1, "GBR": 1, "IND": 1, "ASI": 1},
     "refill_days": 9.0,
     "low_waterline_days": 3.0,

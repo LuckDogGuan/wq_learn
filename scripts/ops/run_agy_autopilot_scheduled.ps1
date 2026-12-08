@@ -7,6 +7,7 @@ param(
     [int]$MaxGenerations = 3,
     [int]$MaxTurns = 4,
     [double]$MaxHours = 2.5,
+    [int]$TurnTimeout = 1200,
     [string]$DirectionFile = ""
 )
 
@@ -41,29 +42,34 @@ try {
     Remove-Item Env:ANTIGRAVITY_AGENT -ErrorAction SilentlyContinue
     Remove-Item Env:ANTIGRAVITY_APP_DATA_DIR -ErrorAction SilentlyContinue
 
-    $Direction = "全自主按「过线概率 × 最终倍率」决定方向（不询问用户）：核查广州 Job-OS 多地区混跑（GLB 慢区配 EUR/USA/GBR/IND/ASI 快区打满 4800 日额），仅筛选 RA/ATOM（绝不动 PPA）；按需自主查 forum_kb/cnhkmcp 论坛与华子哥 WDS；动态派发 dsh-flash/dsh-pro（必要时切本地 127.0.0.1:7863）；每 1-2 天最高优先级完成模板总结轮动与点塔因子专项优化，全过线自动 PATCH 并置顶高亮双2，严禁自动 /submit。"
-    if ($DirectionFile -and (Test-Path $DirectionFile)) {
-        $Direction = (Get-Content -Path $DirectionFile -Raw -Encoding UTF8).Trim()
-    }
     $ArgsList = @(
         "scripts/ops/launch_agy_autopilot.py",
         "--mode", $Mode,
         "--max-generations", "$MaxGenerations",
         "--max-turns", "$MaxTurns",
         "--max-hours", "$MaxHours",
-        "--execute",
-        "--direction", $Direction
+        "--turn-timeout", "$TurnTimeout",
+        "--execute"
     )
+    $DirShort = "launcher default"
+    if ($DirectionFile -and (Test-Path $DirectionFile)) {
+        $Direction = (Get-Content -LiteralPath $DirectionFile -Raw -Encoding UTF8).Trim()
+        $ArgsList += @("--direction", $Direction)
+        $DirShort = (($Direction -replace '\s+', ' ').Trim())
+        if ($DirShort.Length -gt 120) { $DirShort = $DirShort.Substring(0, 117) + "..." }
+    }
     if ($ForceSprint) {
         $ArgsList += "--force-sprint"
     }
 
-    Write-SchedLog "START: python $($ArgsList -join ' ')"
+    $LastLog = Join-Path $LogDir "last_scheduled_${SlotLabel}.log"
+    Write-SchedLog "START: mode=$Mode gens=$MaxGenerations turns=$MaxTurns hours=$MaxHours dir=$DirShort"
+    Set-Content -Path $LastLog -Value "STATUS=RUNNING`nSTARTED_CST=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`nSLOT=$SlotLabel`nPID=$PID`nDIR=$DirShort" -Encoding UTF8
     $Output = & python @ArgsList 2>&1
     $ExitCode = $LASTEXITCODE
     $RawOut = ($Output | Out-String).Trim()
-    Set-Content -Path (Join-Path $LogDir "last_scheduled_${SlotLabel}.log") -Value $RawOut -Encoding UTF8
-    $Tail = ($Output | Select-Object -Last 20) -join "`n"
+    Set-Content -Path $LastLog -Value $RawOut -Encoding UTF8
+    $Tail = ($Output | Select-Object -Last 10) -join "`n"
     Write-SchedLog "DONE (exit=$ExitCode): $Tail"
     exit $ExitCode
 } finally {
