@@ -904,6 +904,14 @@
       "verdict": "[无效/过阻尼定位] maxTrade='ON' 在 EUR/TOP1200 已将换手压至 6–8%，叠加 hump(0.01)+d10 使 avg_sh 从 1.08 暴跌至 0.37（avg_fit=0.13, min_fails=3），叠加 tvr02+d5 跌至 0.87（TO=3.6%），导致 248 条 0 新真 RA 0-FAIL（最高 LL8onXQM Sh=1.63, Fit=0.90, TO=6.5%, 11.73bp）；已即时搁置剩余 92 批 060_，替换为无过阻尼的 059_HYFIN（768 FULL，maxTrade='ON' + 单层 d=5 跨 5 中性化 + 轻度 tvr=0.08..0.10 + 3-way 正交增强）。",
       "metric_delta": "060_ 248 FULL 分模板均夏普：d5_t05 1.08 (max 1.63, TO 8.2%) / d10_t05 1.08 (TO 7.2%) / tvr08_d5 1.06 (TO 6.2%) / tvr04_d5 1.05 (TO 4.6%) / tvr02_d5 0.87 (TO 3.6%) / hump01_d10 0.37 (TO 3.1%, min_fails=3)。",
       "reusable_rule": "Stage 3-4 开启 maxTrade='ON' 时严禁对已处于 TO<8% 的信号再叠加 hump(0.01) 或 target_tvr=0.02+decay>=10 的多层强降换手；优先单层轻衰减（d=5）配多中性化、轻度 target_tvr=0.08..0.10 及 3-way 正交底座抬升 10Y FULL Sharpe/Fitness。"
+    },
+    {
+      "case_id": "INEFF-56",
+      "region_dataset": "[V][C] GLB/TOPDIV3000/global_seasonal_model · THEME-S3-GSM-OPT-R1 (16/32 COMPLETED_FULL, 单集 EMEA 天花板实证)",
+      "controlled_change": "固定 5.1x 单数据集 global_seasonal_model（6XZ19OqY 基线 Sh=1.53/Fit=1.24/EMEA=0.24），单轴测试 SECTOR/MARKET/INDUSTRY/COUNTRY 中性化、ts_decay(5/20)、winsorize(3)、signed_power(0.5) 及同集双视野 min/reverse-min 融合。",
+      "verdict": "[无效/EMEA单集瓶颈] 16 条 COMPLETED_FULL 最高仅 Sh=1.54（npmz96Mq SECTOR d=5 / gJXP6rpm MARKET d=5）与 Margin=24.59bp（JjoXEbEm d20），16/16 全部卡死在 LOW_GLB_EMEA_SHARPE（0.06–0.24 / 1.00），单集内任何中性化/平滑/同集融合均无法将 EMEA 抬过 0.24。",
+      "metric_delta": "基线 6XZ19OqY (Sh=1.53, EMEA=0.24) -> 最佳 npmz96Mq (Sh=1.54, Fit=1.24, EMEA=0.22) / JjoXEbEm (Sh=1.53, Fit=1.26, 24.59bp, EMEA=0.24)；同集融合反降至 Sh=1.11–1.27, EMEA=0.06–0.24。",
+      "reusable_rule": "global_seasonal_model 单数据集在 GLB/TOPDIV3000 上存在硬性 EMEA 短板（<=0.24），停止单集精修；必须依赖 Mode B/C 跨集欧洲强信号（如 model307 欧洲营收敞口 / fundamental44）补足 EMEA，当下优先把算力切至已接近过线的 EUR + GBR 未点亮新塔专项冲刺（TOWER-S3-EUR-UNLIT-R1 / TOWER-S3-GBR-UNLIT-R1）。"
     }
   ]
 }
