@@ -196,9 +196,24 @@ def adapt_rings_for_region(
     adapted_good = [row for row in adapted_good if row["id"] not in dedicated_ids]
     adapted_unv = [row for row in adapted_unv if row["id"] not in dedicated_ids]
     if regional_all or spc_for_region:
-        if reg in {"GLB", "IND", "ASI", "GBR"}:
-            # Put sector + country/industry top physical skeletons at the front of GOOD for immediate coverage
-            front_good = [r for r in regional_all if r["id"] in {"REG-GLB-01", "REG-GLB-05"}] or regional_all[:2]
+        if reg == "GLB":
+            # 2026-12-09 live SQLite proof: promote REG-GLB-03 (21.5% >=1.25), SPC-IMP-06 (19.0%), SPC-IMP-08 (9.8%) + REG-GLB-05 (country)
+            glb_pool = regional_all + spc_for_region
+            priority_ids = ("REG-GLB-03", "SPC-IMP-06", "SPC-IMP-08", "REG-GLB-05")
+            by_id = {r["id"]: r for r in glb_pool}
+            front_good = [by_id[i] for i in priority_ids if i in by_id] or regional_all[:2]
+            front_ids = {r["id"] for r in front_good}
+            adapted_good = front_good + adapted_good
+            adapted_unv = [r for r in regional_all if r["id"] not in front_ids] + [r for r in spc_for_region if r["id"] not in front_ids] + adapted_unv
+        elif reg == "ASI":
+            # 2026-12-09 live SQLite proof: promote REG-ASI-03 (14.3%) & REG-ASI-02 (11.8%) to ASI GOOD front
+            by_id = {r["id"]: r for r in regional_all}
+            front_good = [by_id[i] for i in ("REG-ASI-03", "REG-ASI-02") if i in by_id] or regional_all[:2]
+            front_ids = {r["id"] for r in front_good}
+            adapted_good = front_good + adapted_good
+            adapted_unv = [r for r in regional_all if r["id"] not in front_ids] + spc_for_region + adapted_unv
+        elif reg in {"IND", "GBR"}:
+            front_good = regional_all[:2]
             front_ids = {r["id"] for r in front_good}
             adapted_good = front_good + adapted_good
             adapted_unv = [r for r in regional_all if r["id"] not in front_ids] + spc_for_region + adapted_unv

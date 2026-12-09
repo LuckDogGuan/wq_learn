@@ -74,7 +74,8 @@ def test_adapt_rings_for_region_injects_regional_templates_and_excludes_blacklis
     g_glb, u_glb = adapt_rings_for_region("GLB", "TOPDIV3000", good, unv, blacklisted_ids={"G_BAD"})
     assert "G_CI" not in {r["id"] for r in g_glb}
     assert "G_BAD" not in {r["id"] for r in g_glb}
-    assert any(r["id"] == "REG-GLB-01" for r in g_glb)
+    assert any(r["id"] == "REG-GLB-03" for r in g_glb)
+    assert any(r["id"] == "SPC-IMP-06" for r in g_glb)
     assert any(r["id"] == "REG-GLB-05" for r in g_glb)
     assert any(r["id"] == "REG-GLB-06" for r in u_glb)
 

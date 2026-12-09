@@ -301,38 +301,45 @@ STAGE12_DECAY: int = 0
 STAGE3PLUS_DECAY_VALUES: tuple[int, ...] = (5, 10, 20)
 DEFAULT_DECAY_OPERATOR_WINDOWS: tuple[int, ...] = (5, 10, 20)
 
-# Verified Stage-1/2 GOOD skeletons (refreshed 2026-12-07 from 50,000+ multi-region blind sims)
+# Verified Stage-1/2 GOOD skeletons (refreshed 2026-12-09 from Guangzhou SQLite blind Stage-1/2 stats:
+# 22 retained + 3 promoted >=100-sample UNV winners = 25, re-ranked with post-refresh top hit-rates first)
 # Zero Stage-3 secondary-refinement templates included!
 GOOD_STAGE12_RING: list[dict[str, str]] = [
-    {"id": "R1-unv-gscale-z66-sub", "side": "TOP100_2026Q4", "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"},
-    {"id": "R1-unv-winz126-sub", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"},
-    {"id": "R1-unv-gneut-z66-ind", "side": "ADMIN_ORIGINAL", "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"},
-    {"id": "R1-unv-winz66-ci", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"},
-    {"id": "R1-0254eecbb6c2", "side": "ADMIN_ORIGINAL", "fmt": "rank(ts_zscore({x}, 66))"},
-    {"id": "R1-87deda3f768e", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore({x}, industry), 1.5)"},
-    {"id": "R1-unv-tsr66-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 66), subindustry)"},
-    {"id": "R1-30d0f2820363", "side": "TOP100_2026Q4", "fmt": "group_zscore({x}, industry)"},
-    {"id": "R1-7b66bd1fc394", "side": "ADMIN_ORIGINAL", "fmt": "group_neutralize(ts_decay_linear({x}, 10), subindustry)"},
-    {"id": "R1-unv-dec5-gneut-ci", "side": "TOP100_2026Q4", "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-sp05-gz-ci", "side": "ADMIN_ORIGINAL", "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"},
-    {"id": "R6-PB-ADM-01", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_decay_linear({x}, 20), group_cartesian_product(country, industry))"},
-    {"id": "R1-6f14bfbb61ee", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore({x}, 120), industry)"},
-    {"id": "R1-unv-tsm5-gz-sub", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"},
-    {"id": "R1-unv-tail25-z66-sub", "side": "ADMIN_ORIGINAL", "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"},
-    {"id": "R1-unv-sp05-dec10-sub", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)"},
-    {"id": "R1-7de0cbb25b20", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)"},
-    {"id": "R1-0211769e031b", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 252), subindustry)"},
-    {"id": "R1-cf85c9c0a40e", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"},
     {"id": "R1-671ffc575acd", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_mean({x}, 22), subindustry)"},
-    {"id": "R1-4ac476ab662b", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"},
-    {"id": "R1-43dff8d9cd31", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"},
-]
-
-# Unverified Stage-1/2 skeletons (5 retained + 26 physically region-adapted + 15 SPC Rank #6 rehabilitated/new = 46)
-UNVERIFIED_STAGE12_RING: list[dict[str, Any]] = [
+    {"id": "R1-7b66bd1fc394", "side": "ADMIN_ORIGINAL", "fmt": "group_neutralize(ts_decay_linear({x}, 10), subindustry)"},
+    {"id": "R1-unv-tsm5-gz-sub", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"},
+    {"id": "R1-30d0f2820363", "side": "TOP100_2026Q4", "fmt": "group_zscore({x}, industry)"},
+    {"id": "R1-87deda3f768e", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore({x}, industry), 1.5)"},
+    {"id": "R1-unv-sp05-dec10-sub", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)"},
+    {"id": "R1-unv-winz66-ci", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"},
+    {"id": "R1-unv-gscale-z66-sub", "side": "TOP100_2026Q4", "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"},
+    {"id": "R1-0254eecbb6c2", "side": "ADMIN_ORIGINAL", "fmt": "rank(ts_zscore({x}, 66))"},
     {"id": "R1-unv-tsr66-m5-ci", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_rank(ts_mean({x}, 5), 66), group_cartesian_product(country, industry))"},
     {"id": "R1-unv-gscale-dec10-ci", "side": "ADMIN_ORIGINAL", "fmt": "group_scale(ts_decay_linear({x}, 10), group_cartesian_product(country, industry))"},
     {"id": "R1-unv-avdiff252-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"},
+    {"id": "R1-unv-gneut-z66-ind", "side": "ADMIN_ORIGINAL", "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"},
+    {"id": "R1-unv-sp05-gz-ci", "side": "ADMIN_ORIGINAL", "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"},
+    {"id": "R1-unv-dec5-gneut-ci", "side": "TOP100_2026Q4", "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"},
+    {"id": "R1-unv-tail25-z66-sub", "side": "ADMIN_ORIGINAL", "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"},
+    {"id": "R1-unv-tsr66-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 66), subindustry)"},
+    {"id": "R1-unv-winz126-sub", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"},
+    {"id": "R6-PB-ADM-01", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_decay_linear({x}, 20), group_cartesian_product(country, industry))"},
+    {"id": "R1-6f14bfbb61ee", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore({x}, 120), industry)"},
+    {"id": "R1-43dff8d9cd31", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"},
+    {"id": "R1-4ac476ab662b", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"},
+    {"id": "R1-7de0cbb25b20", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)"},
+    {"id": "R1-0211769e031b", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 252), subindustry)"},
+    {"id": "R1-cf85c9c0a40e", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"},
+]
+
+# Unverified Stage-1/2 skeletons (2 retained + 6 new 2026-12-09 low-lag rotation + 26 regional + 15 SPC = 49)
+UNVERIFIED_STAGE12_RING: list[dict[str, Any]] = [
+    {"id": "R1-rot261209-glb-dec5-sec", "side": "ROTATION_20261209", "regions": ["GLB", "EUR", "GBR", "IND", "ASI"], "fmt": "group_zscore(ts_decay_linear({x}, 5), sector)"},
+    {"id": "R1-rot261209-glb-winz-dec10-sec", "side": "ROTATION_20261209", "regions": ["GLB", "GBR", "IND", "ASI"], "fmt": "group_zscore(winsorize(ts_decay_linear({x}, 10), std=3), sector)"},
+    {"id": "R1-rot261209-glb-gscale-dec10-sec", "side": "ROTATION_20261209", "regions": ["GLB", "GBR", "IND", "ASI"], "fmt": "group_scale(ts_decay_linear({x}, 10), sector)"},
+    {"id": "R1-rot261209-glb-winz-m5-cty", "side": "ROTATION_20261209", "regions": ["GLB", "EUR", "ASI"], "fmt": "group_neutralize(winsorize(ts_mean({x}, 5), std=3), country)"},
+    {"id": "R1-rot261209-usa-winz-dec10-sub", "side": "ROTATION_20261209", "regions": ["USA"], "fmt": "group_scale(winsorize(ts_decay_linear({x}, 10), std=3), subindustry)"},
+    {"id": "R1-rot261209-eur-winz-dec10-ci", "side": "ROTATION_20261209", "regions": ["EUR", "ASI"], "fmt": "group_neutralize(winsorize(ts_decay_linear({x}, 10), std=3), group_cartesian_product(country, industry))"},
     {"id": "R1-unv-qnorm-m10-sub", "side": "ADMIN_ORIGINAL", "fmt": "quantile(group_rank(ts_mean({x}, 10), subindustry), driver=gaussian)"},
     {"id": "R1-unv-qnorm-z66-ci", "side": "TOP100_2026Q4", "fmt": "quantile(group_rank(ts_zscore({x}, 66), group_cartesian_product(country, industry)), driver=gaussian)"},
     *[dict(row) for rows in REGION_ADAPTED_TEMPLATES.values() for row in rows],
