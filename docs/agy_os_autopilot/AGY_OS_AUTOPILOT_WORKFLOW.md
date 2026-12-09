@@ -39,6 +39,7 @@
    - 每次运行在 `data/alphaforge_v4_runs/<run_id>/` 自动生成 **`TIMELINE.md`**（含每代会话 ID、峰值上下文、交接文档、`/learn` 提案、逐轮摘要）与 `state.json`。
    - 入队成功即时保存 **`JOBOS_RECEIPTS.jsonl`**。`COMPLETED_QUEUE_HANDOFF` 表示广州已回执，回测结果由后续巡检读回。AGY 首轮超时记录为 `FAILED_TIMEOUT`，已收到的回执仍可查询。
    - 今日保底计划和后续核对入口见 [2026-12-09 五节交接](HANDOFF_20261209_Q4_READY.md)。
+   - 跨区候选、点塔线索及高优先级切换参见 [JobOS 因子分类与优先交接](JOBOS_INVENTORY_AND_PRIORITY.md)。
    - 本机速报为 `docs/agy_os_autopilot/LATEST_STATUS.md`，启动与每轮结束后自动刷新。
 
 - **提交筛选边界**：仅筛选 **RA** 或 **ATOM**（单数据集）；**未明确说明开启 PPA 时严禁触碰或改动 PPA**；全过线自动 `PATCH` 标签与别名（**双2 `Sh>2 & Fit>2` 置顶高亮**），任何情况下严禁自动调用 `/submit`。

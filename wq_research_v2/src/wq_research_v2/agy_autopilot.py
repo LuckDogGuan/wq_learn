@@ -37,7 +37,7 @@ DEFAULT_MODEL = "gemini-4-neon-high"
 DEFAULT_VERIFY_MODEL = "gemini-4-neon-low"
 DEFAULT_TURN_TIMEOUT_SEC = 1500
 DEFAULT_REGIONS = ("EUR", "USA", "GLB", "ASI")
-DEFAULT_DIRECTION = "先筛 EUR 现有普通 Useful 和合规的两类混合候选，拿到一条可交保底，再补 ATOM 与活跃 GLB 主题库存。"
+DEFAULT_DIRECTION = "优先从 USA、EUR、GLB、ASI 找正式可交的普通 D1 点塔候选，接受其他地区已达标候选。先用 JobOS 分类结果，再安排合规的单类或两类精修。"
 DEFAULT_CADENCE_PATH = DATA_DIR / "agy_os_autopilot" / "cadence_state.json"
 DEFAULT_LATEST_STATUS_PATH = REPO_ROOT / "docs" / "agy_os_autopilot" / "LATEST_STATUS.md"
 DEFAULT_SPRINT_INTERVAL_HOURS = 36.0
@@ -368,7 +368,7 @@ def build_generation_prompt(
         "\n### ★ 最高优先级强制任务（模板轮动与每日可交候选精修）\n"
         f"- 触发状态：`{sprint_info['priority_mode']}`（距上次总结：`{sprint_info['hours_since_last']}h` / 周期 `{sprint_info['interval_hours']}h`）\n"
         "1. **模板总结与强制轮动**：读取广州最新盲筛 SQLite 统计，复盘 `GOOD_RING` / `UNVERIFIED_RING` 实盘命中率，拉黑低产模板、晋升优胜模板，推进双环游标并核对 `region_template_adapter.py` 六区物理适配，**必须确保模板池持续轮动，严禁反复死跑同一批旧模板**。\n"
-        "2. **每日可交候选精修（`priority=1`）**：先复核 EUR/USA 存量普通因子，优先做一个合规的单集或两类混合保底，再接活跃 GLB 主题。走 Stage 3–4 `FULL` 单轴精修。以正式终检结果滚存 3 条来自不同信号簇的候选，由用户按纽约日手动提交。\n"
+        "2. **每日可交候选精修（`priority=1`）**：优先 USA、EUR、GLB、ASI 的正式点塔候选，其他地区达标也可。可选单集或合规两类混合保底，走 Stage 3–4 `FULL` 单轴精修。以正式终检结果滚存 3 条来自不同信号簇的候选，由用户按纽约日手动提交。\n"
         if sprint_info["due"]
         else (
             f"\n### 周期状态：`{sprint_info['priority_mode']}`（距上次模板轮动与精修 `{sprint_info['hours_since_last']}h`，满 `{sprint_info['interval_hours']}h` 自动升为最高优先级）\n"
@@ -379,7 +379,7 @@ def build_generation_prompt(
     return (
         f"你是 WorldQuant BRAIN 路线 ⑦「AGY+JobOS 全自动锻造学习闭环」(`{AUTOPILOT_TRACK_ID}`) 第 {generation} 代主控 Agent（仅运行于 `agy.exe` CLI）。\n"
         "### 执行边界：AGY 准备与入队，广州 JobOS 接管\n"
-        "- 只用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary` 巡检，必要时通过同一入口 `enqueue` 一项已校验的 QUICK/FULL 作业。一个作业可绑定多个 spec。\n"
+        "- 用 `wq_os_ctl.py --ssh guangzhou inventory --category ready` 查可交证据、`--category improve` 查精修、`--category pc-review` 查 PC 缺口。用 `status --summary` 巡检队列。旧版服务器未提供 inventory 时，沿用现有巡检文件。必要时通过标准入口 `enqueue` 一项已校验的 QUICK/FULL 作业。\n"
         "- 禁止 `pause-all`、`resume-all`、`run-pc`、`EXCLUSIVE_PC` 与修改线上调度状态；也禁止用 SSH、MCP 或脚本绕过入口直接运行回测、PC、正式 Check。FULL 终检交给广州的日终流程。\n"
         "- 收到回执后立即汇报 job ID、地区和状态并结束本轮。不要轮询等待回测或终检。下次定时巡检再读结果。回执不明时按原 job ID 查证，禁止重发。\n\n"
         f"{handoff_line}"
