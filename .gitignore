@@ -103,21 +103,14 @@ Thumbs.db
 WebDataScope-*/
 
 # local scratch / staging (not for GitHub)
+# 归档策略（2026-12-09 起）：`.scratch/` 一律不进库，只作临时工作区。
+#   需要长期留存的产物先落到 `docs/agy_os_autopilot/{handoffs,specs}/` 或
+#   `docs/整理与研究/records/`，再随普通提交入库（handoffs / V2 specs /
+#   template-screening 工单 / context-optimization 研究均已按此迁移）。
+/.scratch/
+/scratch/
 /docs/agy_os_autopilot/LATEST_STATUS.md
 /docs/official_guides/ARC_GLB_10个高效模板与新数据集清单_43499065604247.md
 /docs/official_guides/BRAIN_Tips_007_Combine_与点塔策略_45534975879191.md
 /docs/official_guides/WL13229_多做ATOM稳住VF拿高Base_44770798147735.md
-.scratch/handoffs/
-.scratch/acl-recovery/
-.scratch/dsh-bundles/
-.scratch/mcp_setup/
-.scratch/context-optimization/runs/
-.scratch/context-optimization/runs_flash_pilot/
-.scratch/context-optimization/audit_and_blind.py
-.scratch/context-optimization/unblind_and_summarize.py
-.scratch/context-optimization/blind_bundle.md
-.scratch/context-optimization/blind_key.json
-.scratch/context-optimization/blind_scores.json
-.scratch/context-optimization/leakage_and_opened_audit.json
-.scratch/context-optimization/unblinded_results.json
 _route6_staging/
