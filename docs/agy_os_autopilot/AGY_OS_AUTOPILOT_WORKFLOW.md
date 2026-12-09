@@ -30,6 +30,7 @@
 3. **AGY CLI 全自动执行与自动学习**
    - 每轮先用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary` 读回现场，准备并校验作业后通过同一入口入队。每轮可交接一个 QUICK/FULL 作业，一个作业可绑定多个 spec。
    - 广州 JobOS 接管取队列、回测切换与日终终检。路线⑦的控制入口拒绝暂停、恢复、运行独占 PC 和修改线上调度；已收到入队回执时，本轮直接收尾。回执不明确时按原 job ID 核对，下一巡检再读进展。
+   - 常规 `agy.exe` 单轮上限 25 分钟。SSH 使用本机配置、非交互连接，单次请求上限 30 秒。换代交接固定五节、最多 40 行，保留作业 ID、回执、实证与下一步。
    - `EXCLUSIVE_PC` 是单独的人工排障入口。常规精选走 `S34/FULL`，广州日终流程在确认回测额度与在途收口后处理正式检查。ARC 也由人工单独安排。
    - **单轮定时模式**（对接每天 3 次巡检 `08:10 / 13:10 / 19:10 CST`）：`--mode once --execute`
    - **连续无人值守模式**：`--mode continuous --max-generations 4 --max-hours 4 --execute`
@@ -37,6 +38,7 @@
 4. **随时查看历史全过程**
    - 每次运行在 `data/alphaforge_v4_runs/<run_id>/` 自动生成 **`TIMELINE.md`**（含每代会话 ID、峰值上下文、交接文档、`/learn` 提案、逐轮摘要）与 `state.json`。
    - 入队成功即时保存 **`JOBOS_RECEIPTS.jsonl`**。`COMPLETED_QUEUE_HANDOFF` 表示广州已回执，回测结果由后续巡检读回。AGY 首轮超时记录为 `FAILED_TIMEOUT`，已收到的回执仍可查询。
+   - 今日保底计划和后续核对入口见 [2026-12-09 五节交接](HANDOFF_20261209_Q4_READY.md)。
    - 本机速报为 `docs/agy_os_autopilot/LATEST_STATUS.md`，启动与每轮结束后自动刷新。
 
 - **提交筛选边界**：仅筛选 **RA** 或 **ATOM**（单数据集）；**未明确说明开启 PPA 时严禁触碰或改动 PPA**；全过线自动 `PATCH` 标签与别名（**双2 `Sh>2 & Fit>2` 置顶高亮**），任何情况下严禁自动调用 `/submit`。
