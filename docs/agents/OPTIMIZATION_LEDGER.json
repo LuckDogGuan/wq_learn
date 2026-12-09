@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-12-02T21:00:00+08:00",
+  "updated_at": "2026-12-09T13:20:00+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -451,6 +451,30 @@
       "verdict": "[有效] 341 FULL（Pack A+B 280 + GRANDSLAM 61）中 31 条 0-FAIL。用含 LL8zo9o1 的 105 条 OS 计算本地 SC，21 条低于 0.65，再经池内两两相关性 <0.68 剪枝选出 WjYxmdNP、O0629Nwd、zqAL6v3E、P0PAa93w、0mGaKVz1、RR5vNj8d、xAlE8gdq、QPWoMWAQ，候选覆盖 7/8 座空白塔。15:06 CST 平台 PC 返回 ERROR 或空体，待实数 PC 和终检确认后按规则打标。候选明细见路线①运行日志。",
       "metric_delta": "15:02 快照为 Pack A+B 280 FULL、16 条 0-FAIL，加上 GRANDSLAM 前 46 FULL 的 8 条 0-FAIL。15:10 更新到 341 FULL、31 条 0-FAIL（9.1%）、21 条 SC<0.65、8 条池内正交（Margin 3.48–9.31bp，SC 0.337–0.634）。TRIO_WIN 的 Sharpe 为 2.82、2Y 为 3.02。Wave-3 已追加 32 批 256 FULL，主攻 SOCIALMEDIA 与 Margin 升级。",
       "reusable_rule": "在本轮 EUR/TOP1200 样本里，SLOW_AND_FAST / SLOW / FAST / STATISTICAL 配 BASE_ME 或 BASE_ESN 得到低 SC、高 Margin 候选。后续按相同坐标复核。平台相关性返回 ERROR 或空体时保留待核状态。"
+    },
+    {
+      "case_id": "EFF-56",
+      "region_dataset": "[V][C] GBR/TOP700 & EUR/TOP1200/D1 未点亮塔 S3 冲刺（TOWER-S3-GBR/EUR-UNLIT-R1, 52 FULL）+ Job-OS 动态混跑验证，2026-12-08 16:45 CST",
+      "controlled_change": "1) GBR/TOP700 以 2rG8ZR8Z (imbalance5) 为锚测试双集 min(rank(...)) 融合（+earnings_sent_matrix/+insider_matrix/+analyst47）及 RAM/CROWDING/FAST/SUBINDUSTRY 中性化（d=4, tr=0.06, mt=ON）；2) EUR/TOP1200 对 KPVAr0Aj (risk70+earn)、WjYxmdWd (mdl39+earn)、P0PxAO0W (imb5+earn) 单轴测试 FAST/RAM/CROWDING、tail(0.25,0.75) 与 group_zscore(..., sector)；3) 广州 Job-OS 切换 jobos_dynbatch_20261208（multi_region_mix=true, max_slots=4, batch_size=8, GLB=4）。",
+      "verdict": "[有效 · 临门一脚与可控提效] 1) GBR/TOP700 双集融合 imbalance5×earnings_sent_matrix + RAM（leEzlaze）打出 Sh=1.67, Fit=1.07, TO=8.20%, Mgn=12.55bp, Sub=1.61/0.79 PASS，仅 IS_LADDER_SHARPE=1.57/1.58 差 0.01 过 RA 线（覆盖 GBR/D1/IMBALANCE+EARNINGS 两座未点亮塔）；2) EUR/TOP1200 在 mt=ON 下 FAST 中性化在全部 3 组母体一致领先 RAM/CROWDING（+0.22~+0.34 Sharpe），tail(0.25,0.75) 将 risk70+earn 的 Ladder 从 1.12 抬至 1.44（+0.32），group_zscore(..., sector) 将 mdl39+earn 的 Ladder 抬至 2.41 PASS 且 Margin 达 19.20bp；3) jobos_dynbatch_20261208 在 0x401/0x429 下稳定提速，16:40 档 10 分钟吞吐达 65 条（~390/hr）。",
+      "metric_delta": "GBR leEzlaze (imbalance5×earn, RAM): Sh=1.67, Fit=1.07, Lad=1.57/1.58（较单集 imb5 最佳 P0xl3jaE 2Y=0.80 提升 +0.77）；EUR KPVAr0Aj 族 FAST 58r6k0mk Sh=1.61 vs RAM 1.31 vs CROW 0.72，叠加 tail25 xAVzd8Zg Lad 1.12→1.44；EUR WjYxmdWd 族 group=sector rK9zlVla Lad 1.30→2.41 PASS、Mgn 14.13→19.20bp；广州吞吐 15:10–16:00 139 条（55 FULL+84 QUICK）→ 16:40 档 65 条/10min。",
+      "reusable_rule": "1) GBR/TOP700 上 imbalance5×earnings_sent_matrix + RAM 是高信噪比双塔母体，leEzlaze 仅差 0.01 Ladder 过线，优先单轴微调 decay∈{2,3,5,6}、trunc∈{0.05,0.08} 与轻微 tail/sector 冲过 1.58；2) EUR/TOP1200 开启 maxTrade='ON' 时优先配 FAST 中性化 + tail(0.25,0.75) 或 group=sector 稳住 Ladder；3) 慢区 GLB(batch=4) + 快区 USA/ASI/EUR(batch=8) 严守 max_slots=4 可在 0x401/429 下实现高吞吐。"
+    },
+    {
+      "case_id": "EFF-57",
+      "region_dataset": "[V][C] 多地区模板轮动刷新 + GLB/TOPDIV3000/dl_riskfree_returns 双2 ATOM 发现 + EUR WjYxmdNP 稀疏 PC 抢救定位，2026-12-09 08:25 CST",
+      "controlled_change": "1) 审计广州 SQLite 刷新后 39.4h 盲筛 Stage 1-2 QUICK 命中率，晋升 REG-GLB-03/SPC-IMP-06/SPC-IMP-08/REG-ASI-03/02 至六区物理 front_good，将满 100 样本的 R1-unv-tsr66-m5-ci/gscale-dec10-ci/avdiff252-sub 正式晋升 GOOD_RING（22->25），新增 6 个低滞后轮动模板 R1-rot261209-* 并推进游标至 (8,8)；2) 借广州 PAUSED 排空窗单槽串行（max_slots=1，零 /check）复核 WjYxmdNP 与 USA model31 实盘 PC；3) 针对 dl_riskfree_returns 负夏普双2 种子、WjYxmdNP 稀疏 PC 与 USA RR9k993b 高换手卡点入队 3 组 priority=1 Stage 3-4 FULL（20 条）并恢复广州运行。",
+      "verdict": "[有效 · 模板提效与双2 ATOM 破局] 1) 刷新后低滞后平滑+winsorize+sector/country 全面领跑：REG-GLB-03 达 14/65 (21.5%) >=1.25、SPC-IMP-06 达 13/84 (15.5%, GLB 19.0%)、SPC-IMP-08 达 7/88 (8.0%)；2) 发现 GLB/TOPDIV3000 活跃主题下单数据集 ATOM dl_riskfree_returns 盲筛 29/52 (55.8%) 达 |Sh|>=1.25，其中 MPd56P66 (-2.12/-2.07, TO 12.3%, 19.3bp)、MPd5d0vo (-2.13/-2.04, TO 12.4%, 18.5bp)、qMOm5aj2 (-2.03/-1.85, TO 9.4%, 22.2bp) 因 probability_label0 为负收益分位概率未被自动翻转晋级 FULL，已以 reverse(...) + 低拥挤双胎 q3(ac=86) 入队 S3-GLB-DLRFR-D2-20261209 (8 FULL)；3) 确认 EUR/TOP1200 两类混合 WjYxmdNP（Sh=1.61, Fit=1.04, Lad=2.23 PASS, SC=0.546）实盘 PC=0.7303 且 >=0.70 桶仅 2 条、>=0.80 桶 0 条，属标准 PC_RESCUE_NEAR_SPARSE，已入队 S3-EUR-PC-RESCUE-20261209 (8 FULL) 同步精修 N1L5v29p/O06dK7Np/88GMlPol。",
+      "metric_delta": "REG-GLB-03 21.5%(14/65) / SPC-IMP-06 15.5%(13/84) vs REG-GLB-01 1.8%(1/56)；dl_riskfree_returns QUICK 29/52 >=1.25 (max |Sh|=2.21, |Fit|=2.07, FULL=0->8)；WjYxmdNP PC=0.7303 (ge070=2, ge080=0) 进入单轴降 PC；广州由 PAUSED (daily_used=2,162/4,800) 恢复 RUNNING 释放剩余 2,638 额度。",
+      "reusable_rule": "1) GLB/TOPDIV3000 概率标签类字段（如 probability_label0_*）原生呈强负夏普，盲筛筛选与自动晋级必须兼顾 ABS(Sharpe) 并对明确底分位概率加 reverse(...) 进 FULL；2) GLB 物理模板优先低滞后 ts_decay_linear(5/10)/ts_mean(5/10) + winsorize(3) + sector/country，远胜长窗 ts_zscore(66/126)；3) 对 PC∈[0.70,0.78] 且 ge070<=10/ge080<=2 的 2 类合规母体（WjYxmdNP）做单轴 signed_power(0.5/1.5)/sector/SLOW_AND_FAST 降 PC 优先级远高于盲筛。"
+    },
+    {
+      "case_id": "EFF-58",
+      "region_dataset": "[V][C] ASI/MINVOL1M/imbalance5 正式 RA 0-FAIL 单集 ATOM 破冰 (0mxzkZeq) + GLB/TOPDIV3000/dl_riskfree_returns 冻结排障与全登记 V2 入队，2026-12-09 13:19 CST",
+      "controlled_change": "1) 巡检广州 13:09 CST 最新 FULL 回收，捕获自动派生单集 ATOM 0mxzkZeq（ASI/MINVOL1M, imbalance5, maxTrade=ON, SUBINDUSTRY, d=0）；2) 定位 S3-GLB-DLRFR-D2-20261209 于 10:09 CST 冻结根因（spec -002.json 使用未登记字段 probability_label0_3quantile_60day_ohlcv_img_2 触发 Missing category evidence），改用广州 GLB-TOPDIV3000.json 实证已登记 3 个 full-10Y 字段（dateCoverage=0.9507）重构 3×4=12 FULL 作业 S3-GLB-DLRFR-D2-V2-20261209，通过广州发布版 preflight 12/12 零错零重复后经标准入口入队。",
+      "verdict": "[有效 · ASI 0-FAIL 破冰与 GLB 活跃主题双2 解冻] 1) ASI/MINVOL1M 单集 ATOM 0mxzkZeq（winsorize(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 66), group_cartesian_product(country, industry)), std=3)）打出 Sh=2.86, Fit=1.23, 2Y=1.77, SubU=1.60/0.84, JPN=1.43/1.00, Robust=2.70/2.57, Pyr=PASS (ASI/D1/IMBALANCE 1.0x), RA 0-FAIL 0-WARNING（待广州日终流程核验 SC/PC）；2) GLB/TOPDIV3000 活跃 2x-3.4x 主题双2 ATOM 作业 S3-GLB-DLRFR-D2-V2-20261209（12 FULL，SUBINDUSTRY/COUNTRY/SECTOR 三档中性化 + 原生正向顶分位 probability_label2_3quantile_60day_ohlcv_img + 超低拥挤 ac=68 quantile_label_5bucket_60day_ohlcv_img_2）已通过广州原版校验并入队 PENDING。",
+      "metric_delta": "0mxzkZeq (ASI/MINVOL1M/imbalance5): Sh=2.86, Fit=1.23, 2Y=1.77, TO=25.77%, Mgn=3.68bp, RA_ISSUES=0（对比同日其他 16 条优先 FULL 过线 0 条）；S3-GLB-DLRFR-D2-V2-20261209 12/12 通过广州 preflight 并入队（priority=1）。",
+      "reusable_rule": "1) 任何自定义 S34 spec 入队前必须用广州对应坐标的 data/job_os/metadata/<SCOPE>.json 实跑 validated_categories + _validate_normal_spec，禁止写入未登记字段导致整组 FROZEN；2) GLB/TOPDIV3000 内批为 4，自定义 S34 spec 固定每批 4 条以对齐多模拟批尺寸；3) dl_riskfree_returns 在 GLB-TOPDIV3000.json 中已登记 12 个 full-10Y 字段（dateCoverage=0.9507），底分位 probability_label0_* 用 reverse(...)、顶分位 probability_label2_3quantile_60day_ohlcv_img 与低拥挤 quantile_label_5bucket_60day_ohlcv_img_2 (ac=68) 直接正向实测。"
     }
   ],
   "ineffective_cases": [
@@ -912,6 +936,30 @@
       "verdict": "[无效/EMEA单集瓶颈] 16 条 COMPLETED_FULL 最高仅 Sh=1.54（npmz96Mq SECTOR d=5 / gJXP6rpm MARKET d=5）与 Margin=24.59bp（JjoXEbEm d20），16/16 全部卡死在 LOW_GLB_EMEA_SHARPE（0.06–0.24 / 1.00），单集内任何中性化/平滑/同集融合均无法将 EMEA 抬过 0.24。",
       "metric_delta": "基线 6XZ19OqY (Sh=1.53, EMEA=0.24) -> 最佳 npmz96Mq (Sh=1.54, Fit=1.24, EMEA=0.22) / JjoXEbEm (Sh=1.53, Fit=1.26, 24.59bp, EMEA=0.24)；同集融合反降至 Sh=1.11–1.27, EMEA=0.06–0.24。",
       "reusable_rule": "global_seasonal_model 单数据集在 GLB/TOPDIV3000 上存在硬性 EMEA 短板（<=0.24），停止单集精修；必须依赖 Mode B/C 跨集欧洲强信号（如 model307 欧洲营收敞口 / fundamental44）补足 EMEA，当下优先把算力切至已接近过线的 EUR + GBR 未点亮新塔专项冲刺（TOWER-S3-EUR-UNLIT-R1 / TOWER-S3-GBR-UNLIT-R1）。"
+    },
+    {
+      "case_id": "INEFF-57",
+      "region_dataset": "[V][C] EUR/TOP1200 & GBR/TOP700 · TOWER-S3-EUR/GBR-UNLIT-R1 (52/52 COMPLETED_FULL, RA/ATOM 严格口径 0/52 过线)",
+      "controlled_change": "1) EUR 32 条 FULL 全量开启 maxTrade='ON' 并对 P0PxAO0W (imb5+earn, 16条) / WjYxmdWd (mdl39+earn, 12条) / KPVAr0Aj (risk70+earn, 4条) 叠加 post_d10/d15、tvr08/10、quantile 与 CROWDING/RAM 中性化；2) GBR 20 条 FULL 以 2rG8ZR8Z 单集 imb5 (12条) 与 +insider_matrix/+analyst47/+anl47×earn (6条) 冲刺 RA 线。",
+      "verdict": "[无效/RA 0-FAIL 归零与 PPA-WARNING 误判警示] 严格按 RA/ATOM 口径（Sh>=1.58, Fit>=1.0, 2Y/Lad>=1.58, 绝不碰 PPA）盘点，52/52 条 FULL 过线数为 0（双2=0）。核心归因：1) 短式触发平台 PPA 形态规则使 LOW_SHARPE/LOW_FITNESS/LADDER 仅标 WARNING 而非 FAIL（51/52 表观 0-FAIL 实为伪 0-FAIL），严禁仅按 result=='FAIL' 计数筛选 RA；2) EUR/TOP1200 全量 maxTrade='ON' 叠加 d10/d15 或 tvr08/10 再次把换手压死在 4.7%-7.7%，导致 P0PxAO0W 16 条最高仅 Sh=1.42/Fit=0.75/Lad=0.72，CROWDING 在 KPVAr0Aj 上跌至 Sh=0.72；3) GBR 单集 imb5 12 条全部卡死 LOW_2Y_SHARPE（0.06-1.44），且 imb5×insider_matrix、imb5×analyst47、anl47×earn 均仅 Sh=1.17-1.43。",
+      "metric_delta": "EUR 32 FULL: RA_PASS=0/32（最高 58r6k0mk Sh=1.61/Fit=0.91/Lad=1.12；P0PxAO0W 族 avg_Sh=1.20/Fit_max=0.75；post_d15 压低至 Sh=1.14/Fit=0.63/TO=4.72%）；GBR 20 FULL: RA_PASS=0/20（单集 imb5 最高 P0xl3jaE Sh=1.59/Fit=1.14 但 2Y=0.80；insider/analyst47 组合 Sh=1.17-1.43, Fit=0.63-0.86）。",
+      "reusable_rule": "1) 筛选 RA/ATOM 必须同时校验硬指标数值（Sh>=1.58, Fit>=1.0, 2Y/Lad>=1.58）与 FAIL+WARNING，绝不能仅凭 checks 中 FAIL==0 判定过线（防 PPA 形态伪 0-FAIL）；2) 放弃 EUR P0PxAO0W 在 maxTrade='ON' 下的低换手硬磨与 GBR imb5 单集/insider_matrix/analyst47 弱组合，改对已验证接近过线的 leEzlaze（GBR imb5×earn）与 EUR 58r6k0mk/YP8k0J0w 做小步单轴精修。"
+    },
+    {
+      "case_id": "INEFF-58",
+      "region_dataset": "[V][C] USA/TOP3000/model31 存量 SC_PASS 单集 ATOM 实盘 PC 拥挤止损 + SPC-IMP-03/SPC-NEW-GLB-01 低产观察，2026-12-09 08:20 CST",
+      "controlled_change": "利用广州 PAUSED 排空窗对 USA/TOP3000/model31 三条 FULL 0-FAIL 高 Margin 单集 ATOM（omP5EWYl 21.95bp, 2rGzjlNJ 20.19bp, MPgR3wQ6 20.09bp）执行单槽串行（max_slots=1，零 /check）实时 PC 复验，并审计 39.4h 模板低产尾部。",
+      "verdict": "[无效/PC 拥挤止损] 1) USA/TOP3000/model31 三条存量 SC_PASS 因子实盘 PC 全部飙升并命中 PC_ABANDON_CROWDED_OR_FAR（omP5EWYl PC 0.752->0.9318 含 0.9-1.0 碰撞；2rGzjlNJ PC 0.705->0.9875 含 0.9-1.0 碰撞；MPgR3wQ6 PC 0.806->0.8488 且 ge070=53），立即止损停止对 model31 USA 簇做降 PC 优化，转向独立簇 RR9k993b（earnings_chart_dl+shortinterest29, Lad=2.75 PASS）单轴降换手；2) SPC-IMP-03 (0/67 >=1.25, max 1.07) 与 SPC-NEW-GLB-01 (0/66 >=1.25, max 1.09) 合计 0/133 命中 >=1.25，记入低产观察尾榜（满 100 仍 0 命中即按规则拉黑）。",
+      "metric_delta": "omP5EWYl PC=0.9318 (ge070=7, ge080=1)；2rGzjlNJ PC=0.9875 (ge070=2, ge080=1)；MPgR3wQ6 PC=0.8488 (ge070=53, ge080=2)；SPC-IMP-03 0/67、SPC-NEW-GLB-01 0/66。",
+      "reusable_rule": "存量 SC_PASS 因子在投入 Stage 3 降 PC 算力前必须先核最新实时 PC 直方图；凡 PC > 0.78 或出现 [0.9,1.0] 碰撞桶或 ge070 > 10 直接止损归档，把算力转向低拥挤新簇（dl_riskfree_returns q3 ac=86 / WjYxmdNP ge070=2 / RR9k993b）。"
+    },
+    {
+      "case_id": "INEFF-59",
+      "region_dataset": "[V][C] EUR/USA 16 条优先 FULL 精修全未过线 + ASI/MINVOL1M model307 伪高夏普塌缩实证，2026-12-09 13:15 CST",
+      "controlled_change": "复盘已回收的 3 组 priority=1 FULL（S3-EUR-Q4-REGULAR-PAIR-20261209 4条、S3-EUR-PC-RESCUE-20261209 8条、S3-USA-TVR-20261209 4条，共 16 FULL）以及 ASI/MINVOL1M model307 (mdl307_country) 4 条 COMPLETED_FULL 对照 56 条 QUICK。",
+      "verdict": "[无效/多路径止损与 2Y 伪信号排雷] 1) S3-EUR-Q4-REGULAR-PAIR (4 FULL) 最高仅 e7NL7wWz (Sh=1.65/Fit=0.93/Lad=1.32) 与 3q1zqr26 (Sh=1.57/Fit=0.98/Lad=0.79)，ZYX9p7bn 拆分为 2 类在 maxTrade=ON 下全部跌破 RA 线；2) S3-EUR-PC-RESCUE (8 FULL) 中 WjYxmdNP 4 条降 PC 变体全跌至 Sh=0.98-1.36/Fit=0.39-0.82（N1L5v29p/O06dK7Np 变体最高 Sh=1.61/Fit=0.89）；3) S3-USA-TVR (4 FULL) 对 RR9k993b (TO=56%) 单轴加 decay=5/10/20 或 tvr=0.12，TO 虽降至 10.5%-27.1% 但 Sharpe 同步跌至 1.22-1.48、Fitness 最高仅 0.75，无法过线；4) ASI/MINVOL1M model307 (vec_avg(mdl307_country)) QUICK 高达 Sh=4.52/Fit=7.00，但同表达式 4 条 COMPLETED_FULL 全部塌缩至 Sh=-0.61..0.57（Fit=-0.38..0.37），属典型 2Y 窗口伪信号，严禁投入 S34。",
+      "metric_delta": "EUR 12 FULL 0/12 过 RA；USA RR9k993b 4 FULL 0/4 过 RA（Sh 1.72->1.22-1.48, Fit 0.54->0.63-0.75）；ASI model307 QUICK Sh=4.52 -> FULL Sh=-0.61..0.57。",
+      "reusable_rule": "1) 对原始 TO>50% 且 Fitness<0.6 的高频信号（如 RR9k993b），单纯靠大 decay/tvr 降换手会先压垮 Sharpe 导致 Fitness 无法触及 1.0，应止损而非继续扫 decay；2) EUR 3-4 类历史母本（ZYX9p7bn）强拆 2 类叠 maxTrade=ON 衰减严重，优先转向原生低换手单集 ATOM；3) QUICK 出现极端高夏普（>4）但数据覆盖或历史结构不明的字段（如 ASI model307）必须先看 FULL 验证，严禁凭 QUICK 盲目扩容 S34。"
     }
   ]
 }
