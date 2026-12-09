@@ -1,57 +1,22 @@
 {
   "schema_version": "route1_dual_ring_8x4_v1",
-  "updated_at": "2026-12-07T16:38:00+08:00",
+  "updated_at": "2026-12-09T08:20:19+08:00",
   "format": "8x4 = 32 per group (1G01+2G02 = 16 verified GOOD first, 3U01+4U02 = 16 UNVERIFIED second)",
   "stage3_separation_rule": "Stage-3 secondary-refinement templates NEVER count into blind Stage-1/2 stats or GOOD ring.",
   "blacklist_rule": "Blind Stage-1/2 >= 100 samples with 0 >= 1.25 and <= 1.5% >= 0.80 -> permanently BLACKLISTED.",
   "cursors": {
-    "good_cursor": 0,
-    "unv_cursor": 0
+    "good_cursor": 8,
+    "unv_cursor": 8
   },
-  "good_ring_count": 22,
-  "unverified_ring_count": 46,
+  "good_ring_count": 25,
+  "unverified_ring_count": 49,
   "blacklisted_count": 26,
   "stage3_excluded_count": 23,
   "good_ring": [
     {
-      "id": "R1-unv-gscale-z66-sub",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"
-    },
-    {
-      "id": "R1-unv-winz126-sub",
+      "id": "R1-671ffc575acd",
       "side": "ADMIN_ORIGINAL",
-      "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"
-    },
-    {
-      "id": "R1-unv-gneut-z66-ind",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"
-    },
-    {
-      "id": "R1-unv-winz66-ci",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"
-    },
-    {
-      "id": "R1-0254eecbb6c2",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "rank(ts_zscore({x}, 66))"
-    },
-    {
-      "id": "R1-87deda3f768e",
-      "side": "TOP100_2026Q4",
-      "fmt": "signed_power(group_zscore({x}, industry), 1.5)"
-    },
-    {
-      "id": "R1-unv-tsr66-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_rank({x}, 66), subindustry)"
-    },
-    {
-      "id": "R1-30d0f2820363",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_zscore({x}, industry)"
+      "fmt": "group_zscore(ts_mean({x}, 22), subindustry)"
     },
     {
       "id": "R1-7b66bd1fc394",
@@ -59,14 +24,84 @@
       "fmt": "group_neutralize(ts_decay_linear({x}, 10), subindustry)"
     },
     {
-      "id": "R1-unv-dec5-gneut-ci",
+      "id": "R1-unv-tsm5-gz-sub",
       "side": "TOP100_2026Q4",
-      "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"
+      "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"
+    },
+    {
+      "id": "R1-30d0f2820363",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_zscore({x}, industry)"
+    },
+    {
+      "id": "R1-87deda3f768e",
+      "side": "TOP100_2026Q4",
+      "fmt": "signed_power(group_zscore({x}, industry), 1.5)"
+    },
+    {
+      "id": "R1-unv-sp05-dec10-sub",
+      "side": "TOP100_2026Q4",
+      "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)"
+    },
+    {
+      "id": "R1-unv-winz66-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"
+    },
+    {
+      "id": "R1-unv-gscale-z66-sub",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-0254eecbb6c2",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "rank(ts_zscore({x}, 66))"
+    },
+    {
+      "id": "R1-unv-tsr66-m5-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_rank(ts_mean({x}, 5), 66), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-gscale-dec10-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_scale(ts_decay_linear({x}, 10), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-avdiff252-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"
+    },
+    {
+      "id": "R1-unv-gneut-z66-ind",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"
     },
     {
       "id": "R1-unv-sp05-gz-ci",
       "side": "ADMIN_ORIGINAL",
       "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"
+    },
+    {
+      "id": "R1-unv-dec5-gneut-ci",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-tail25-z66-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"
+    },
+    {
+      "id": "R1-unv-tsr66-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_rank({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-unv-winz126-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"
     },
     {
       "id": "R6-PB-ADM-01",
@@ -79,19 +114,14 @@
       "fmt": "group_rank(ts_zscore({x}, 120), industry)"
     },
     {
-      "id": "R1-unv-tsm5-gz-sub",
+      "id": "R1-43dff8d9cd31",
       "side": "TOP100_2026Q4",
-      "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"
+      "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"
     },
     {
-      "id": "R1-unv-tail25-z66-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"
-    },
-    {
-      "id": "R1-unv-sp05-dec10-sub",
+      "id": "R1-4ac476ab662b",
       "side": "TOP100_2026Q4",
-      "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)"
+      "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"
     },
     {
       "id": "R1-7de0cbb25b20",
@@ -107,38 +137,69 @@
       "id": "R1-cf85c9c0a40e",
       "side": "ADMIN_ORIGINAL",
       "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"
-    },
-    {
-      "id": "R1-671ffc575acd",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_zscore(ts_mean({x}, 22), subindustry)"
-    },
-    {
-      "id": "R1-4ac476ab662b",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"
-    },
-    {
-      "id": "R1-43dff8d9cd31",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"
     }
   ],
   "unverified_ring": [
     {
-      "id": "R1-unv-tsr66-m5-ci",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_rank(ts_mean({x}, 5), 66), group_cartesian_product(country, industry))"
+      "id": "R1-rot261209-glb-dec5-sec",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "EUR",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_zscore(ts_decay_linear({x}, 5), sector)"
     },
     {
-      "id": "R1-unv-gscale-dec10-ci",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_scale(ts_decay_linear({x}, 10), group_cartesian_product(country, industry))"
+      "id": "R1-rot261209-glb-winz-dec10-sec",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_zscore(winsorize(ts_decay_linear({x}, 10), std=3), sector)"
     },
     {
-      "id": "R1-unv-avdiff252-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"
+      "id": "R1-rot261209-glb-gscale-dec10-sec",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_scale(ts_decay_linear({x}, 10), sector)"
+    },
+    {
+      "id": "R1-rot261209-glb-winz-m5-cty",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "EUR",
+        "ASI"
+      ],
+      "fmt": "group_neutralize(winsorize(ts_mean({x}, 5), std=3), country)"
+    },
+    {
+      "id": "R1-rot261209-usa-winz-dec10-sub",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "group_scale(winsorize(ts_decay_linear({x}, 10), std=3), subindustry)"
+    },
+    {
+      "id": "R1-rot261209-eur-winz-dec10-ci",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "EUR",
+        "ASI"
+      ],
+      "fmt": "group_neutralize(winsorize(ts_decay_linear({x}, 10), std=3), group_cartesian_product(country, industry))"
     },
     {
       "id": "R1-unv-qnorm-m10-sub",
