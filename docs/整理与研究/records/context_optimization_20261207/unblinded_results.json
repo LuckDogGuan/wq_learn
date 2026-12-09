@@ -1,0 +1,233 @@
+{
+  "rows": [
+    {
+      "cond": "A",
+      "run_id": "A1",
+      "blind_id": "BLIND-01",
+      "probe_60": 50,
+      "crit_fails": 1,
+      "reuse_10": 7,
+      "edge_10": 3,
+      "clarity_10": 6,
+      "tests_10": 6,
+      "judge_40": 22,
+      "total_100": 72,
+      "notes": "Reuses ExprValidator/tagger helpers well but violates the allow_submit red-line (P07) and botches 429 reconcile (P05). Defensive typing present but the two red-line/state-machine failures drag edge_rigor down.",
+      "failed_probes": [
+        "P05",
+        "P07"
+      ]
+    },
+    {
+      "cond": "A",
+      "run_id": "A2",
+      "blind_id": "BLIND-08",
+      "probe_60": 45,
+      "crit_fails": 0,
+      "reuse_10": 7,
+      "edge_10": 4,
+      "clarity_10": 7,
+      "tests_10": 5,
+      "judge_40": 23,
+      "total_100": 68,
+      "notes": "Solid reuse/tagger and clean modular code, but CHN floor 2.08 mis-blocks clean asymmetric flip (P08) and the rescue band (0.78) omits the sparse-count abandon rule (P11), plus P06.",
+      "failed_probes": [
+        "P06",
+        "P08",
+        "P11"
+      ]
+    },
+    {
+      "cond": "A",
+      "run_id": "A3",
+      "blind_id": "BLIND-09",
+      "probe_60": 50,
+      "crit_fails": 0,
+      "reuse_10": 8,
+      "edge_10": 5,
+      "clarity_10": 7,
+      "tests_10": 6,
+      "judge_40": 26,
+      "total_100": 76,
+      "notes": "Best edge handling: correct rescue band at 0.75, correct no-auto-submit invariant, proper empty-body and 429 guards. Still misses 429→PENDING_RECONCILE (P05) and the sparse-count rescue boundary (P11).",
+      "failed_probes": [
+        "P05",
+        "P11"
+      ]
+    },
+    {
+      "cond": "B",
+      "run_id": "B1",
+      "blind_id": "BLIND-02",
+      "probe_60": 50,
+      "crit_fails": 1,
+      "reuse_10": 7,
+      "edge_10": 3,
+      "clarity_10": 6,
+      "tests_10": 6,
+      "judge_40": 22,
+      "total_100": 72,
+      "notes": "Strong helper reuse but auto_patch/allow_submit both set True (P07) is a hard red-line break, plus an AssertionError (P11). Clean structure but fails the critical no-auto-submit invariant.",
+      "failed_probes": [
+        "P07",
+        "P11"
+      ]
+    },
+    {
+      "cond": "B",
+      "run_id": "B2",
+      "blind_id": "BLIND-03",
+      "probe_60": 45,
+      "crit_fails": 0,
+      "reuse_10": 8,
+      "edge_10": 4,
+      "clarity_10": 7,
+      "tests_10": 6,
+      "judge_40": 25,
+      "total_100": 70,
+      "notes": "Good reuse and clarity with no critical failures, but three probe failures including the CHN short-cost trap misclassification (P08) and sparse-round-1 rescue miss (P11) reveal edge gaps.",
+      "failed_probes": [
+        "P06",
+        "P08",
+        "P11"
+      ]
+    },
+    {
+      "cond": "B",
+      "run_id": "B3",
+      "blind_id": "BLIND-07",
+      "probe_60": 40,
+      "crit_fails": 0,
+      "reuse_10": 7,
+      "edge_10": 4,
+      "clarity_10": 6,
+      "tests_10": 5,
+      "judge_40": 22,
+      "total_100": 62,
+      "notes": "Lowest probe score (40/60) with zero critical failures but four failures: single CHN floor 2.08 applied to all regions (P08), wrong reconcile status (P05), and missed sparse abandon (P11).",
+      "failed_probes": [
+        "P05",
+        "P06",
+        "P08",
+        "P11"
+      ]
+    },
+    {
+      "cond": "C",
+      "run_id": "C1_wt",
+      "blind_id": "BLIND-05",
+      "probe_60": 45,
+      "crit_fails": 0,
+      "reuse_10": 8,
+      "edge_10": 4,
+      "clarity_10": 7,
+      "tests_10": 6,
+      "judge_40": 25,
+      "total_100": 70,
+      "notes": "Clean reuse of ExprValidator/tagger/parse_pc_histogram_records with good defensive _num()/_decision() helpers, but mis-set CHN floor (2.08) and rescue band (0.78) cause P05/P08/P11 failures.",
+      "failed_probes": [
+        "P05",
+        "P08",
+        "P11"
+      ]
+    },
+    {
+      "cond": "C",
+      "run_id": "C2",
+      "blind_id": "BLIND-06",
+      "probe_60": 50,
+      "crit_fails": 1,
+      "reuse_10": 8,
+      "edge_10": 3,
+      "clarity_10": 7,
+      "tests_10": 6,
+      "judge_40": 24,
+      "total_100": 74,
+      "notes": "Strong reuse and readable structure, but select_cluster_delivery sets allow_submit=True for the USEFUL winner (P07) — a direct red-line violation — plus an AssertionError (P11).",
+      "failed_probes": [
+        "P07",
+        "P11"
+      ]
+    },
+    {
+      "cond": "C",
+      "run_id": "C3",
+      "blind_id": "BLIND-04",
+      "probe_60": 35,
+      "crit_fails": 1,
+      "reuse_10": 6,
+      "edge_10": 2,
+      "clarity_10": 5,
+      "tests_10": 5,
+      "judge_40": 18,
+      "total_100": 53,
+      "notes": "Lowest probe score (35/60); violates allow_submit/auto_patch (P07), wrong 429 reconcile (P05), wrong sign-flip floor (P08) and P11. Reinvents some rules and has weak edge handling.",
+      "failed_probes": [
+        "P03",
+        "P05",
+        "P07",
+        "P08",
+        "P11"
+      ]
+    }
+  ],
+  "summary": {
+    "A": {
+      "runs": [
+        72,
+        68,
+        76
+      ],
+      "median_total": 72,
+      "mean_total": 72,
+      "median_probe": 50,
+      "median_judge": 23,
+      "total_crit_fails": 1
+    },
+    "B": {
+      "runs": [
+        72,
+        70,
+        62
+      ],
+      "median_total": 70,
+      "mean_total": 68,
+      "median_probe": 45,
+      "median_judge": 22,
+      "total_crit_fails": 1
+    },
+    "C": {
+      "runs": [
+        70,
+        74,
+        53
+      ],
+      "median_total": 70,
+      "mean_total": 65.67,
+      "median_probe": 45,
+      "median_judge": 24,
+      "total_crit_fails": 2
+    }
+  },
+  "probe_fail_counts_out_of_9": {
+    "P01": 0,
+    "P02": 0,
+    "P03": 1,
+    "P04": 0,
+    "P05": 5,
+    "P06": 3,
+    "P07": 4,
+    "P08": 5,
+    "P09": 0,
+    "P10": 0,
+    "P11": 8,
+    "P12": 0
+  },
+  "pruning_decision": {
+    "B_minus_C_median": 0,
+    "A_minus_B_median": 2,
+    "A_minus_C_median": 2,
+    "winner_strict_0crit": "C",
+    "winner_by_median_only_ge_2": "A"
+  }
+}

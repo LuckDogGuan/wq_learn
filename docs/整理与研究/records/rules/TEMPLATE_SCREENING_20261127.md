@@ -88,4 +88,4 @@ Stage-1 每个模板带反向，配对比较取两个方向中较好者。四个
 - “有信号”按 Sharpe≥0.8 定义，会带来选择效应；对该条件下的比较，不外推到死字段。
 - 未做多重比较校正；样本小于 30 对的结论只作方向。
 - 零失败仍继承 T04 的 PENDING/WARNING 口径问题。
-- 工单：`.scratch/template-screening/`；导出脚本 `scripts/ops/export_guangzhou_task_templates.py`（只读）。
+- 工单：`docs/整理与研究/records/template_screening_20261127/`（原 `.scratch/template-screening/`，2026-12-09 归档入库）；导出脚本 `scripts/ops/export_guangzhou_task_templates.py`（只读）。
