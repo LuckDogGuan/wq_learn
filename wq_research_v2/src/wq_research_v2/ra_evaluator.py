@@ -164,6 +164,7 @@ class D1RAEvaluator:
         pc_status: Optional[str] = None,
         check_status: Optional[str] = None,
         is_ppa: bool = False,
+        reverse_sharpe: Optional[float] = None,
     ) -> GateEvaluation:
         if delay != 1:
             raise ValueError(f"D1-Only violation: delay={delay}")
@@ -188,9 +189,38 @@ class D1RAEvaluator:
         tvr = float(turnover) if turnover is not None and math.isfinite(float(turnover)) else None
         ret = float(returns) if returns is not None and math.isfinite(float(returns)) else None
 
-        needs_flip = (sh is not None) and (sh < float(self.gates["gate1_auto_flip_sharpe_lt"]))
-        if sh is None or sh <= float(self.gates["gate1_sharpe_gt"]):
-            if needs_flip:
+        rev_sh = (
+            float(reverse_sharpe)
+            if reverse_sharpe is not None and math.isfinite(float(reverse_sharpe))
+            else None
+        )
+        flip_lt = float(self.gates["gate1_auto_flip_sharpe_lt"])
+        gate1_gt = float(self.gates["gate1_sharpe_gt"])
+        if reg == "CHN":
+            # CHN/TOP2000U high short-borrow cost (~4-6%/yr) produces dual-negative (-1.5..-2.5)
+            # on zero-signal alphas; never auto-flip on negative Sharpe alone.
+            if sh is not None and sh < flip_lt:
+                if rev_sh is None:
+                    needs_flip = False
+                    notes.append(
+                        f"CHN short-cost mirage guard: Sharpe {sh:.2f} < {flip_lt:.2f} without paired reverse(x) check; skip blind auto-flip"
+                    )
+                elif rev_sh <= gate1_gt:
+                    needs_flip = False
+                    notes.append(
+                        f"CHN_DUAL_NEGATIVE_MIRAGE: +x={sh:.2f}, reverse(x)={rev_sh:.2f}; reject flip"
+                    )
+                else:
+                    needs_flip = True
+                    notes.append(
+                        f"CHN verified asymmetric flip: +x={sh:.2f}, reverse(x)={rev_sh:.2f} > {gate1_gt:.2f}"
+                    )
+            else:
+                needs_flip = False
+        else:
+            needs_flip = (sh is not None) and (sh < flip_lt) and (rev_sh is None or rev_sh > gate1_gt)
+        if sh is None or sh <= gate1_gt:
+            if needs_flip and reg != "CHN":
                 notes.append(f"Auto sign-flip trigger: Sharpe {sh:.2f} < -1.20 -> test reverse(expr)")
             return GateEvaluation(alpha_id, reg, 1, "BELOW_GATE1", m_bp, meets_margin, needs_flip, False, False, ["SHARPE_LE_0.8"], notes)
 
@@ -244,3 +274,69 @@ class D1RAEvaluator:
         tier2_pass = sc_ok and pc_ok and chk_ok
         final_gate = "GATE4_CANDIDATE_FOR_MANUAL_REVIEW" if tier2_pass else "GATE3_TIER1_PASS"
         return GateEvaluation(alpha_id, reg, 1, final_gate, m_bp, meets_margin, False, True, tier2_pass, [], notes)
+
+
+def diagnose_double2_fitness_levers(
+    sharpe: Optional[float],
+    fitness: Optional[float],
+    returns: Optional[float],
+    turnover: Optional[float],
+    *,
+    sharpe_target: float = 2.0,
+    fitness_target: float = 2.0,
+    tvr_kink: float = 0.125,
+) -> dict[str, Any]:
+    """Decompose Fitness = Sharpe * sqrt(|Returns| / max(Turnover, 0.125)) to pick the highest-leverage Double-2 axis."""
+    sh = float(sharpe) if sharpe is not None and math.isfinite(float(sharpe)) else None
+    fit = float(fitness) if fitness is not None and math.isfinite(float(fitness)) else None
+    ret = abs(float(returns)) if returns is not None and math.isfinite(float(returns)) else None
+    tvr = float(turnover) if turnover is not None and math.isfinite(float(turnover)) else None
+
+    if sh is not None and fit is not None and sh > sharpe_target and fit > fitness_target:
+        return {
+            "is_double2": True,
+            "primary_lever": "DOUBLE2_ACHIEVED",
+            "implied_fitness_at_kink": fit,
+            "required_returns_at_current_tvr": None,
+            "note": f"DOUBLE2_EXCELLENT: Sharpe={sh:.2f} > {sharpe_target}, Fitness={fit:.2f} > {fitness_target}",
+        }
+
+    eff_tvr = max(tvr, tvr_kink) if tvr is not None else tvr_kink
+    implied_fit_kink = (sh * math.sqrt(ret / tvr_kink)) if (sh is not None and sh > 0 and ret is not None) else None
+    req_ret_now = (
+        eff_tvr * ((fitness_target / sh) ** 2)
+        if (sh is not None and sh > 0)
+        else None
+    )
+
+    if sh is None or sh <= sharpe_target:
+        primary = "RAISE_SHARPE_FIRST"
+        note = "Sharpe <= 2.0: lift Sharpe via backfill/window alignment/dual-branch min(rank(A),rank(B)) before or alongside Fitness tuning"
+    elif tvr is not None and tvr > tvr_kink and implied_fit_kink is not None and implied_fit_kink > fitness_target:
+        primary = "LOWER_TURNOVER_TO_KINK"
+        note = (
+            f"TVR={tvr:.3f} > {tvr_kink}: cutting TVR toward {tvr_kink} alone projects Fitness~{implied_fit_kink:.2f} > {fitness_target} "
+            f"(use maxTrade='ON' + ts_target_tvr_decay/decay/wider neut)"
+        )
+    elif tvr is not None and tvr > tvr_kink:
+        primary = "LOWER_TURNOVER_AND_LIFT_RETURNS"
+        note = (
+            f"TVR={tvr:.3f} > {tvr_kink} and |Returns|={ret if ret is not None else 'NA'}: "
+            f"first lower TVR toward {tvr_kink}, then lift |Returns| (wider truncation/neut/signed_power)"
+        )
+    else:
+        primary = "LIFT_RETURNS_AT_KINK"
+        note = (
+            f"TVR={tvr if tvr is not None else 'NA'} already <= {tvr_kink} (denominator locked): "
+            f"lift |Returns| above {req_ret_now:.3f} via truncation 0.06-0.08 / wider neut / signed_power / zscore without losing Sharpe > 2"
+            if req_ret_now is not None
+            else "TVR already <= 0.125: lift |Returns| or Sharpe to push Fitness > 2.0"
+        )
+
+    return {
+        "is_double2": False,
+        "primary_lever": primary,
+        "implied_fitness_at_kink": round(implied_fit_kink, 4) if implied_fit_kink is not None else None,
+        "required_returns_at_current_tvr": round(req_ret_now, 4) if req_ret_now is not None else None,
+        "note": note,
+    }

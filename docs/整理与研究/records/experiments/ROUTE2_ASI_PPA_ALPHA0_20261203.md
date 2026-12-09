@@ -88,3 +88,25 @@ SCP 部署 `resume_v2.py` 与 `resume_v2.json`。广州核验 92 条待发候选
 核对依据为广州 `asi_isolated_ledger.db`、`resume_1250.log`、systemd journal、首批 `pilot.json` 及上述 Alpha 的实时详情。
 
 另派两项 DSH 只读交叉核验，模型为 `dsh-opencode-go/deepseek-v4.1-flash`。截至 13:20，派发与停机核对 `hub-45-mx73ow7w` 仍在运行，已观测 90,389 输入与 14,194 输出 token。筛选漏斗核对 `hub-44-mx73ow40` 仍在运行，已观测 45,873 输入与 12,580 输出 token。以上正文依据主线程直接核验的原始记录。
+
+## 2026-12-04 上午复跑突破与华子哥插件（WebDataScope）多数据集轮动升级
+
+- **11:11–12:51 CST 上午免额成果**：独立台账 `/root/worldquont/data/asi_isolated_ledger.db` 新增 `59` 条 `COMPLETED_FULL`（零常规日额消耗），并在 `multifactor_return_pred` 上获得**首条 ASI `0-FAIL` 突破因子 `9qGe075d`**（`SLOW_AND_FAST`, `decay=5`, `maxTrade=ON`, `Sh=2.09`, `Fit=1.08`, `TO=11.84%`, `Margin=5.61bp`, `ROBUST_UNIVERSE_RETURNS 3.08%/2.99% PASS`, `ROBUST_UNIVERSE_SHARPE 1.90/1.88 PASS`, `LOW_ASI_JPN_SHARPE 1.05/1.00 PASS`, 本地 `105-OS ASI RA SC = 0.4429 < 0.65 PASS`），待下一次无回测错峰窗口单线程（`max_slots=1`）补拉 PC 并自动 `PATCH`。
+- **弱集淘汰**：`predictive_starmine` 实测 `16 COMPLETED_FULL` 最高 `Sh=0.61` 且伴随 `48` 条超时未观测，永久移出路线②轮动池。
+- **华子哥插件（`WebDataScope-1.0.6`）+ 实时 API `alphaCount==0` 多数据集轮动升级**（脚本：[asi_route2_resume_20261204.py](../../../../wq_research_v2/scripts/asi_route2_resume_20261204.py)，单测：[test_asi_route2_resume_20261204.py](../../../../wq_research_v2/tests/test_asi_route2_resume_20261204.py) `6/6 PASS`，全量扫描：[asi_route2_wds_alpha0_fullscan_20261204.json](../../../../data/asi_route2_wds_alpha0_fullscan_20261204.json)）：
+  - 基于 `wds_adapter.compute_region_d1_gaps("ASI")` 四差距（Blue Ocean / Sweet Spot / Sharpe Gap / 非垄断中性化）+ `FieldScreener` 黑名单（拦截 `JX79797` 全局黑名单及 `JX14975` ASI 近 2 年缺失黑名单如 `other36`）+ 实时 `/data-fields?alphaCount=0` 核验，将原 5 个数据集扩充并升级为 **14 个高质量 `ASI / MINVOL1M / D1` `alphaCount==0` 数据集轮动池**（12 个 `cov>=0.75` 主力 + 2 个 `cov>=0.50` 备选）：
+    1. `multifactor_return_pred`（`model`, `cov=0.95`, 已出 `9qGe075d` `0-FAIL`）
+    2. `other496`（`other`, **WDS Blue Ocean `BO=1, pr=0.000`**, `15 MATRIX a0`, WDS 推荐中性化 `FAST / REVERSION_AND_MOMENTUM / STATISTICAL`）
+    3. `analyst_revision_horizons`（`model`, `valueScore=5`, `48 MATRIX a0`）
+    4. `multi_source_model`（`model`, `valueScore=4`, `cov=0.95`, 低拥挤 `7 MATRIX a0`）
+    5. `mmp_nlp_sentiment`（`other`, **ASI Theme 推荐**, `valueScore=4`, `14 MATRIX a0`）
+    6. `global_seasonal_model`（`model`, 管理员新集, `cov=1.00`, `50 MATRIX a0`）
+    7. `other455`（`other`, `valueScore=4`, `cov=0.81`, `3 MATRIX a0`）
+    8. `pattern_scores`（`pv`, `cov=1.00`, `50 MATRIX a0`）
+    9. `continuation_score`（`pv`, `cov=1.00`, `50 MATRIX a0`）
+    10. `chart_cnn_alpha`（`model`, `cov=0.95`, `43 MATRIX a0`）
+    11. `ai_equity_alpha`（`model`, `valueScore=4`, `cov=0.98`, `50 VECTOR a0`，严格 `vec_avg` 防伪 VECTOR）
+    12. `intraday_pv_feats`（`pv`, `cov=0.97`, `49 MATRIX a0`）
+    13. 备选：`fundamental89`（`fundamental`, **WDS Sweet-Spot `sh=0.53 (+0.05)`**, WDS 中性化 `SUBINDUSTRY / FAST / COUNTRY`）与 `ai_news_scores`（`other`, **ASI Theme**, 优先纯 ASI D1 `*_2` 字段）
+  - **严格 Round-Robin 轮动 + 自动单集早停**：每轮每个数据集只跑 1 个字段（8 条 `FULL`）即切下一个数据集，跨 `model / other / pv / fundamental` 持续轮转；单集在独立台账累计 `>= 24` 条 `COMPLETED_FULL` 且 `0` 条 `>=1.25` 且 `max(Sharpe) < 0.90` 时自动跳过并切下一集。
+  - **其余规则保持不变**：严格 `D1-Only / ASI / MINVOL1M / FULL / maxTrade=ON / UNUSED_ALPHA0 / ASI <= 3 槽 / 12:51 CST 硬停 / 永不调用 /submit`，仅在满额休眠窗免额运行。

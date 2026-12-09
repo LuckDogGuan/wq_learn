@@ -1,7 +1,8 @@
 {
   "schema_version": "wq_d1_goal_run_config_v1",
-  "default_track_id": "baseline_v1",
-  "active_track_name": "基础优化路径 (Baseline v1.0 · EUR/TOP1200/D1 · 未点亮类别 8×4 双环 · 常规满额后切 Alphas=0)",
+  "default_track_id": "agy_os_autopilot_v1",
+  "guangzhou_daemon_base_track_id": "baseline_v1",
+  "active_track_name": "路线 ⑦：全自动 AGY+JobOS 锻造学习闭环（仅限 agy.exe CLI / Windows 3×/天定时 · 桌面端禁用 · 多地区混跑 · 每 1-2 天最高优先级模板总结轮动+点塔冲刺）",
   "baseline_v1": {
     "allowed_regions": [
       "EUR"
@@ -37,12 +38,15 @@
     "dataset_200_blacklist_rule": "按 (region, category, universe, dataset_id) 严格隔离统计纯一二阶段盲筛表现（严禁混入 Stage-3 二次精修）：同坐标下盲筛满 200 次仍 0 条 >=1.25 且 >=0.80 命中率 < 2% 的数据集永久记档拉黑（BLACKLISTED_DATASET），48-199 次弱集标 WEAK_EARLY_STOPPED；榜单落盘 wq_research_v2/config/dataset_scoreboard.json 与 docs/整理与研究/records/rules/DATASET_SCOREBOARD_BY_REGION_CATEGORY.md，并优先派发 DSH 子代理做分类统计、拉黑核验与模板/数据集复盘。"
   },
   "track_registry": {
-    "baseline_v1": "基础优化路径 (Baseline v1.0 · EUR/USA 双区单模板冻结版)",
-    "current_main_v2": "多域星阵路径 (Multi-Region Matrix v2.0 · 严控种子 × 多地区轮巡 × 3模板族配对 × >=4200自动切免额)",
-    "asi_isolated": "亚太孤岛实验线 (ASI Isolated Track · 独立文档/台账/标签，不接入主调度器)",
+    "baseline_v1": "基础优化路径 (Baseline v1.0 · 广州 Job-OS 底座 · EUR/TOP1200 双环与回退基准)",
     "alphaforge_agy_dsh_v4": "锻造闭环路径 (AlphaForge v4.0 · P0/P1/P2，Codex CLI 主控 + DSH 子代理 + 历史经验复用)",
-    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · type=SUPER 回测 · SA 400/天 · 独立 data/sa_own_ledger.db)",
-    "route6_yield_v1": "日配额产出路线 (Route 6 · EUR/TOP2500/D1 · 历史复用与同参 FULL 晋级)"
+    "super_alpha_own_v1": "SuperAlpha 独立路线 (SuperAlpha Own v1.0 · 暂停备用 · SA 400/天 · 独立 data/sa_own_ledger.db)",
+    "route6_yield_v1": "日配额产出路线 (Route 6 · EUR/TOP2500/D1 · 历史复用与同参 FULL 晋级)",
+    "agy_os_autopilot_v1": "全自动 AGY+JobOS 锻造学习闭环 (Route 1+4 独立复制融合版 · agy CLI 30% 自动交接 + /learn + 动态子代理 + 多地区混跑打满 4,800)"
+  },
+  "archived_tracks": {
+    "current_main_v2": "已归档 (2026-12-08)：已被 Job-OS 多日队列与多地区混跑替代",
+    "asi_isolated": "已归档 (2026-12-08)：原文档已迁至 docs/archive/legacy_tracks/route3_asi_isolated/"
   },
   "route6_yield_v1": {
     "derived_from": "baseline_v1",
@@ -53,7 +57,7 @@
     "delay": 1,
     "policy_reference": "docs/整理与研究/workflow/D1_RA_ROUTE6_YIELD_V1.md"
   },
-  "updated_at": "2026-12-04T10:35:00+08:00",
+  "updated_at": "2026-12-08T16:25:00+08:00",
   "tracks_and_logs_guide": "docs/TRACKS_AND_LOGS_GUIDE.md",
   "concurrency_limits": {
     "glb_max_threads": 3,
@@ -68,6 +72,11 @@
     "exact_timing": true,
     "ny_rollover_cst": "13:00 (EST winter) / 12:00 (EDT summer)",
     "quiet_idle_window_cst": "08:30-13:00 (used for off-peak slow-paced PC harvest & free ASI UNUSED_ALPHA0 until 2026-12-06)",
+    "pc_exclusive_window_rule": "计算 PC、回测模拟、因子提交三者严禁同时进行：专心获取 PC 时必须停止本地及远程广州服务器的全部回测/筛选/其他任务（确认 0 个 WorldQuant 任务在跑）；无特殊要求时默认单槽串行逐条获取 PC（max_slots=1）；除非是为了正式 submit 或紧急排障，禁止无端调用 /check（pc_batch_harvester 默认关闭 /check），完整本地SC->远端SC->Check->Submit 流程统一走新版 scripts/ops/提交因子/submit_alphas_v2.py。",
+    "submit_window_cst": "20:00-12:45 (next day)",
+    "submit_blackout_window_cst": "13:00-20:00 (NY rollover global peak; /check queues stall >300s)",
+    "submit_window_and_retry_rule": "仅在 20:00 CST 至次日 12:45 CST 执行提交与集中 /check，严禁在 13:00-20:00 CST 提交；定时在窗口内触发一次（先 pause-all 收口广州在途回测，提交后 finally 必执行 resume-all），若因临时超时/排队未打满 4/4，在窗口内间隔约 90 分钟定时重启补提，打满 4/4 或到次日 12:45 CST 停机。",
+    "no_unnecessary_check_rule": "除非是为了 submit，没有必要/紧急条件下严禁无端调用 GET /alphas/{id}/check（防止触发并发限流与污染平台相关性计算池）。",
     "dynamic_reschedule_rule": "严禁死守 24h 无差别 0 */3 * * *！定时必须对齐纽约换日（13:00 CST）与在跑批次预计完工时间（ExactTiming=true）。当任务阶段、批次 ETA、剩余额度或用户排班指令变化时，必须主动 kill 旧定时并重建唯一新定时（始终仅保留 1 个定时任务且同步最新 Prompt），满额休眠期不空转唤醒。",
     "review_models": {
       "codex": {
@@ -108,8 +117,8 @@
     "below_threshold_mode": "NORMAL_ONLY（0→4,200 常规探索/精修；4,200→5,000 全力专攻 Stage 3–4 FULL 冲刺可提交 RA 因子直至跑满 5,000）",
     "at_or_above_threshold_mode": "ALPHA0_EXEMPT_ONLY（跑满 5,000 或 API 剩余 <= 16 / 连 2 批 429 后，自动切入运行免费 Alphas=0 豁免字段 1–2 阶段；无未早停免费字段则休眠至 13:00 CST 换日）",
     "alpha0_free_until": "2026-12-06",
-    "sa_daily_sim_budget": 400,
-    "sa_budget_note": "SuperAlpha（路线⑤ super_alpha_own_v1）每日回测预算 400，与 RA/Python 共享平台 5,000/天；SA 提交配额 1条/天独立于 4条 RA。RA 4,200 + SA 400 = 4,600，留 400 安全垫。",
+    "sa_daily_sim_budget": 0,
+    "sa_budget_note": "Q4 研究配置暂将 SuperAlpha 预算设为 0。2027-01-15 复核 OS 分散度、候选池相关性与 COP 趋势。",
     "inspection": {
       "mcp_server": "guangzhou-ssh",
       "mcp_tool": "mcp__guangzhou_ssh__run_command",
@@ -119,7 +128,7 @@
       "response_source": "按 est_platform_date 查 ratelimit_events 中 /simulations 最新有效的 limit_val、remaining_val、reset_val，附 HTTP 状态和观测时间；当日无额度响应头则标未观测。",
       "completed_source": "同平台日按 sim_tasks 的 queue_type 分列 NORMAL 与 UNUSED_ALPHA0，分别汇总 COMPLETED_FULL、COMPLETED_QUICK；排队、在途与待对账单列。"
     },
-    "asi_isolated_experiment_config": "docs/asi_d0_d1_isolated/asi_isolated_config.json（路线 ③ 亚太孤岛实验线：完全隔离，不接入主线调度器）"
+    "asi_isolated_experiment_config": "docs/archive/legacy_tracks/route3_asi_isolated/asi_isolated_config.json（已归档）"
   },
   "universal_turnover_policy": {
     "applies_to_all_tracks": true,
@@ -134,6 +143,8 @@
     "fitness_kink_note": "Fitness = Sharpe * sqrt(|Returns| / max(Turnover, 0.125))：TO 降至 12.5% 以下分母锁死不再抬高 Fitness（但可继续抬 Margin），降换手须同步监控 Sharpe/Fitness/Margin 与最大日换手。",
     "low_turnover_skip_lt": 0.08,
     "high_turnover_reduce_gt": 0.18,
+    "combine_repair_submit_tvr_max": 0.18,
+    "combine_repair_submit_margin_min_bp": 10.0,
     "low_turnover_rule": "换手率 < 8% 跳过降换手步骤，严禁强行套 hump/tvr_decay/大 decay 以免稀释 Sharpe 或触发 LOW_TURNOVER",
     "high_turnover_ladder": [
       "1) 设置层 maxTrade='ON'（Stage 2-4 默认开启）：限制单日交易尖峰并与 TVR 算子协同做容量压测",
@@ -153,17 +164,17 @@
       "missing_at_gold_level: ts_target_tvr_delta_limit / hump_decay / ts_decay_exp_window / ts_median"
     ]
   },
-  "description": "WorldQuant BRAIN D1-Only RA 统一启动与方向配置文件（多地区精选种子 × 多模板族配对、额度 >=4200 自动切免额字段、SuperAlpha 路线⑤ 独立 400/天、全指标过线自动 PATCH 打标并提示、Stage 1-2 QUICK 快筛、3-4 小时定时复查）。",
+  "description": "WorldQuant BRAIN D1-Only RA 统一启动与方向配置文件。全指标过线自动 PATCH 打标，Stage 1–2 QUICK，Stage 3–4 FULL。Q4 暂停 SuperAlpha 预算。",
   "direction": {
     "regions": [
+      "GLB",
       "EUR",
       "USA",
-      "ASI",
-      "KOR"
+      "ASI"
     ],
     "max_active_regions": 1,
-    "region_execution_rule": "默认按配置顺序一次跑一个地区。同一地区可以并行多个 category，分别记录各自的批次、完成数和早停结论。当前地区本轮可运行批次跑完或按规则早停，且在途清点结束后再切下一地区。巡检继续逐区记录累计与增量。",
-    "region_selection_rule": "常规顺序用于接续。研究优先级按 Region × Universe × category 的经济机制、股票池组成、单股与行业集中、流动性及借券、实时字段覆盖和可比漏斗确定。每个平台支持组合都可进入备选。低产结论仅适用有证据的坐标，换 Universe 时用同字段、同表达式、同设置对照，只变 Universe。",
+    "region_execution_rule": "Q4 先筛 EUR 存量普通 Useful 与合规两类混合，首条保底后续补 USA 及活跃 GLB/TOPDIV3000 主题。暂缓 IND/GBR 新 S12 扩容与 ARC，常规 JobOS 混跑遵守 max_slots<=4。",
+    "region_selection_rule": "地区兜底顺序按 Region × Universe × category 的经济机制、股票池结构、流动性及借券、实时覆盖、同口径过线率与产出确定。按路线授权选平台支持的组合。低产结论仅适用有证据的坐标，换 Universe 用同字段、同表达式、同设置做单轴对照。",
     "exploration_candidates": {
       "USA": [
         "TOP3000",
@@ -204,7 +215,7 @@
       ]
     },
     "research_policy_reference": "docs/alphaforge_v4/ALPHAFORGE_V4_WORKFLOW.md",
-    "glb_policy": "默认不跑 GLB。只有用户明确指定本轮跑 GLB 才加入回测队列。",
+    "glb_policy": "GLB 仅在活跃高倍率主题有效期内（如 2026-12-07 至 2027-01-03 的 GLB/TOPDIV3000 2x-3x Theme）或用户明确指定时运行；主题期外仍默认不跑。",
     "region_caps": {
       "ASI": 2,
       "EUR": 1,
@@ -219,7 +230,7 @@
     "universes": {
       "USA": "TOP3000",
       "EUR": "TOP2500",
-      "GLB": "TOP3000",
+      "GLB": "TOPDIV3000",
       "ASI": "MINVOL1M",
       "DEU": "TOP500",
       "CHN": "TOP2000U",
@@ -245,6 +256,72 @@
       "ADMIN_TEMPLATE_VALIDATION（专项测试与清洗 WL13229/KH94146 管理员发帖新模板，推进 5:5 -> 8:2）",
       "DATAFIELD_6PROBE_EXPLORE（对陌生新数据集执行 6 步覆盖/非零/更新频率探查）"
     ]
+  },
+  "job_os_policy": {
+    "priority_policy": "ATOM_BIG4_THEME_FIRST（Q4 先补 EUR/USA 每日可交库存及当期 GLB/TOPDIV3000 合格主题；实际队列以运行时回读为准）",
+    "region_order": ["EUR", "USA", "GBR", "IND", "ASI"],
+    "region_order_with_explicit_glb": ["EUR", "USA", "GLB", "GBR", "IND", "ASI"],
+    "q4_research_priority_regions": ["EUR", "USA", "GLB", "ASI"],
+    "suspended_small_regions": ["IND", "GBR"],
+    "stage12_days_by_region": {"EUR": 2, "USA": 1, "GLB": 1, "GBR": 1, "IND": 1, "ASI": 1},
+    "refill_days": 9.0,
+    "low_waterline_days": 3.0,
+    "max_runway_days": 10.0,
+    "theme_first_enabled": true,
+    "theme_target_days": 6.0,
+    "theme_low_waterline_days": 2.0,
+    "active_themes": [
+      {
+        "theme_id": "GLB_TOPDIV3000_20261207",
+        "name": "GLB TOPDIV3000 D1 2x-3x Theme",
+        "region": "GLB",
+        "universe": "TOPDIV3000",
+        "delay": 1,
+        "start_est": "2026-12-07",
+        "end_est": "2027-01-03",
+        "priority": 1,
+        "base_multiplier": 2.0,
+        "official_theme_field_multiplier": 3.0,
+        "excluded_datasets": ["techindi_model", "finnews_nlp_scores"],
+        "recommended_datasets": ["analyst10", "news36", "model307", "other327", "other546"],
+        "approved_datasets": [
+          "analyst10", "news36", "model307", "other327", "other546",
+          "fundamental44", "model140", "model170", "other635", "stock_cluster_dl"
+        ],
+        "anchor_fields": [
+          "anl10_cpsfy2_pred_surps_v1_6286",
+          "mws36_sentiment_positive_confidence",
+          "mdl307_sales_pct_eu_30",
+          "oth327_sirc_sl",
+          "oth546_busnet_strength",
+          "fnd44_working_capital_accruals",
+          "mdl140_qes_sinc_neut",
+          "mdl140_qes_sinc_comp",
+          "recent_earnings_momentum_score",
+          "price_position_within_annual_range",
+          "headline_sentiment_score",
+          "principal_component_features_12"
+        ]
+      }
+    ],
+    "daily_hard_cap": 4800,
+    "daily_reserve": 200,
+    "multi_region_mix_enabled": true,
+    "batch_size_policy": {
+      "allowed_values": [4, 6, 8],
+      "default_batch_size": 8,
+      "region_batch_sizes": {"GLB": 4},
+      "cli": "python scripts/ops/wq_os_ctl.py --ssh guangzhou set-batch --size 8 --region GLB:4"
+    },
+    "multi_region_mix_note": "永久铁律（总在途 = 外层并发槽 × 内层每批条数）：外层并发槽 max_slots 严格锁定 3~4 槽（硬顶 <= 4，单区 GLB<=3、他区各<=4），开启 set-mix on 后在 4 槽内按 GLB(1槽,weight=2)+快区(2槽,weight=1×2) 或 EUR(2槽)+GBR(2槽) 混跑；内层每批条数支持 4/6/8 档位免重启热调（set-batch，默认 GLB=4 条/批防资源超时、快区=8 条/批），兼顾稳定性并打满 4,800 日额。",
+    "stage12_range": [2000, 2500],
+    "stage34_range": [1500, 2000],
+    "inspect_cron": "10 8,13,19 * * *",
+    "inspect_timezone": "Asia/Shanghai",
+    "ExactTiming": true,
+    "auto_derive_full": true,
+    "derived_priority_delta": -10,
+    "exclusive_pc": {"max_slots": 1, "check": false, "launch_window": ["PAUSED", "SLEEP_UNTIL_NY_ROLLOVER"]}
   },
   "subagent_profile": {
     "default_provider": "dsh-opencode-go",
@@ -369,6 +446,20 @@
         "enabled": true,
         "never_auto_submit": true,
         "rule": "凡通过全部硬检与参数门槛（RA 0-FAIL + SC < 0.65 + 正交 + PC < 0.70 打 Useful / 同簇更高 Margin 自动升级替换，或 SC < 0.65 且 PC >= 0.70 打 SC_PASS + 别名 SC 0.xxx PC 0.xxx），直接自动执行 PATCH /alphas/{id} 修改并在回复中向用户提示即可，无需事前询问确认；严禁调用 POST /alphas/{id}/submit。"
+      },
+      "double2_excellence_target": {
+        "enabled": true,
+        "sharpe_gt": 2.0,
+        "fitness_gt": 2.0,
+        "tier_label": "DOUBLE2_EXCELLENT",
+        "keep_standard_pass_tagging": true,
+        "rule": "过线（RA 0-FAIL + SC/PC 达标）照常自动 PATCH 标注 Useful/SC_PASS 并汇报，绝不漏单；凡同时满足 Sharpe > 2.0 且 Fitness > 2.0 视为【双2优秀因子】，在汇报与候选中最高优先级置顶高亮提示。",
+        "fitness_formula": "Fitness = Sharpe * sqrt(|Returns| / max(Turnover, 0.125))",
+        "optimization_levers": [
+          "1) 换手分母杠杆（TVR > 0.125 时最优先）：用 maxTrade='ON' + ts_target_tvr_decay/hump / decay∈{5,10,20} / ts_decay_linear / 宽中性化将 TVR 压向 0.08–0.125 拐点，同步抬升 Fitness 与 Margin；低于 0.125 后分母锁死，停止盲压换手。",
+          "2) 收益分子杠杆（|Returns| 偏低时）：在保住 Sharpe > 2.0 前提下适度释放截断/集中度/非线性（truncation 0.04->0.06->0.08、signed_power/zscore/quantile、SUBINDUSTRY->INDUSTRY/SECTOR/MARKET 放宽中性化），直接拉高 |Returns| 冲破 Fit > 2.0。",
+          "3) Sharpe 主干杠杆：通过 ts_backfill 去噪、窗口对齐字段更新周期、双分支 min(rank(A), rank(B)) 互补稳定，把 Sharpe 推高至 2.2+ 以二次方降低 |Returns|/TVR 门槛。"
+        ]
       },
       "pc_policy_and_histogram_rule": {
         "hard_preference": "PC < 0.70 才标为主力可交 Useful；PC >= 0.70 即使触发 +10% Sharpe 官方豁免也建议少交（标记 `PC_EXEMPT_HIGH_PC_HOLD` 供人工谨慎定夺）。",

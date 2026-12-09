@@ -145,7 +145,7 @@ def classify_submission_check(response):
     return "PASS", "check 成功"
 
 
-async def wait_submission_check(client, alpha_id, report=print, max_attempts=30,
+async def wait_submission_check(client, alpha_id, report=print, max_attempts=100,
                                 max_wait_seconds=120):
     """Poll only the read-only check endpoint while Retry-After is present."""
     deadline = time.monotonic() + max_wait_seconds

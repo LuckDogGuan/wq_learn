@@ -1,0 +1,15 @@
+[Unit]
+Description=Schedule WorldQuant Q4 candidate screening and review
+
+[Timer]
+OnCalendar=2026-12-08..31 08,15,20,22:20:00 Asia/Shanghai
+OnCalendar=2026-12-08..31 11:50:00 Asia/Shanghai
+OnCalendar=2027-01-01..03 08,15,20,22:20:00 Asia/Shanghai
+OnCalendar=2027-01-01..04 11:50:00 Asia/Shanghai
+OnCalendar=2027-01-04 08:20:00 Asia/Shanghai
+Persistent=true
+AccuracySec=1min
+Unit=worldquant-q4-ready-review.service
+
+[Install]
+WantedBy=timers.target

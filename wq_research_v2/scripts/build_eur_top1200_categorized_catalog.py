@@ -17,7 +17,7 @@ PYR_PATTERNS = {
     "sentiment": re.compile(r"\bsnt27_|\bsnt"),
     "socialmedia": re.compile(r"\bentity_total_revenue\b|\bentity_employee_count\b|\bscl12_"),
     "earnings": re.compile(r"\bsentiment_weighting_method|\bearn"),
-    "macro": re.compile(r"\bmcr27_|\bmacro"),
+    "macro": re.compile(r"\bmcr27_|\bmacro|\bavg_days_job_posting_active\b"),
     "institutions": re.compile(
         r"\bholding_value_distribution_score\b|\bposition_count_score\b|"
         r"\btransaction_account_total_active\b|\bherfindahl_index_holdings\b|\bins6_"
@@ -26,12 +26,33 @@ PYR_PATTERNS = {
     "imbalance": re.compile(r"\bimb5_"),
 }
 
+# All platform categories (including already-submitted categories) for strict Redline #8 (<= 2 categories)
+EXTRA_CATEGORY_PATTERNS = {
+    "model": re.compile(r"\bmdl\d+_|\bmodel\d+"),
+    "risk": re.compile(r"\brsk\d+_|\brisk\d+"),
+    "pv": re.compile(r"\bpv\d+_|\bclose\b|\bopen\b|\bhigh\b|\blow\b|\bvolume\b|\badv20\b|\breturns\b|\bvwap\b"),
+    "fundamental": re.compile(r"\bfnd\d+_|\bcashflow_op\b|\bassets\b|\bsales\b|\bebitda\b"),
+    "analyst": re.compile(r"\banl\d+_|\best_"),
+    "other": re.compile(r"\bother\d+_|\bsrt\d+_|\bopt\d+_"),
+}
+
 PYR_ORDER = ["institutions", "socialmedia", "macro", "insiders", "news", "sentiment", "earnings", "imbalance"]
+ALL_CATEGORY_ORDER = PYR_ORDER + list(EXTRA_CATEGORY_PATTERNS.keys())
 
 
 def detect_pyramids(expr: str) -> list[str]:
     found = [p for p in PYR_ORDER if PYR_PATTERNS[p].search(expr or "")]
     return found or ["other_eur"]
+
+
+def detect_all_categories(expr: str) -> list[str]:
+    """Return ALL distinct data categories referenced in expr (for Redline #8: max 2 categories)."""
+    text = expr or ""
+    found = [p for p in PYR_ORDER if PYR_PATTERNS[p].search(text)]
+    for cat, pat in EXTRA_CATEGORY_PATTERNS.items():
+        if pat.search(text):
+            found.append(cat)
+    return found
 
 
 def primary_pyramid(dataset_id: str, pyrs: list[str]) -> str:
@@ -87,6 +108,9 @@ def main() -> None:
             continue
         seen_zf.add(aid)
         pyrs = detect_pyramids(r["expression"])
+        all_cats = detect_all_categories(r["expression"])
+        cat_count = len(all_cats)
+        exceeds_2_cats = cat_count > 2
         ppyr = primary_pyramid(r["dataset_id"], pyrs)
         lsc = sc_map.get(aid)
         pc_rec = pc_map.get(aid, {})
@@ -95,7 +119,9 @@ def main() -> None:
         eff_sc = brain_sc if brain_sc is not None else lsc
         other_fails = pc_rec.get("other_fails") or []
 
-        if other_fails:
+        if exceeds_2_cats:
+            tier = "TIER_X_OVER_2_CATEGORIES"
+        elif other_fails:
             tier = "TIER_C2_CHECK_REVEALED_FAIL"
         elif eff_sc is not None and eff_sc < 0.65:
             if pc_val is not None and pc_val < 0.70:
@@ -113,6 +139,9 @@ def main() -> None:
         zero_fail_rows.append({
             **r,
             "pyramids_lit": pyrs,
+            "all_categories": all_cats,
+            "category_count": cat_count,
+            "pyramid_effective_eligible": 1 <= cat_count <= 2,
             "primary_pyramid": ppyr,
             "local_sc": lsc,
             "brain_sc": brain_sc,
@@ -136,11 +165,15 @@ def main() -> None:
             continue
         seen_nm.add(aid)
         pyrs = detect_pyramids(r["expression"])
+        all_cats = detect_all_categories(r["expression"])
         ppyr = primary_pyramid(r["dataset_id"], pyrs)
         tier, recipe = classify_near_miss(r.get("fails") or [])
         near_miss_rows.append({
             **r,
             "pyramids_lit": pyrs,
+            "all_categories": all_cats,
+            "category_count": len(all_cats),
+            "pyramid_effective_eligible": 1 <= len(all_cats) <= 2,
             "primary_pyramid": ppyr,
             "tier": tier,
             "next_round_recipe": recipe,
@@ -168,6 +201,8 @@ def main() -> None:
         "delay": 1,
         "summary": {
             "total_0fail": len(zero_fail_rows),
+            "le2_cat_0fail": sum(1 for r in zero_fail_rows if r["pyramid_effective_eligible"]),
+            "over_2_cat_0fail": sum(1 for r in zero_fail_rows if not r["pyramid_effective_eligible"]),
             "zero_fail_by_tier": dict(Counter(r["tier"] for r in zero_fail_rows)),
             "total_near_miss": len(near_miss_rows),
             "near_miss_by_tier": dict(Counter(r["tier"] for r in near_miss_rows)),

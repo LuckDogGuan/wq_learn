@@ -24,6 +24,10 @@ from pathlib import Path
 from typing import Any
 
 from wq_research_v2.expr_validator import ExprValidator
+from wq_research_v2.region_template_adapter import (
+    ALL_SPC_TEMPLATES,
+    REGION_ADAPTED_TEMPLATES,
+)
 
 # Stage-3 secondary-refinement-only templates (NEVER count into blind Stage-1/2 stats or GOOD ring!)
 STAGE3_REFINER_ONLY_IDS: frozenset[str] = frozenset({
@@ -153,6 +157,141 @@ BLACKLISTED_STAGE12_TEMPLATES: dict[str, dict[str, Any]] = {
         "reason": "3/222 (1.35% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK",
         "blacklisted_at": "2026-12-02",
     },
+    "R1-unv-tsir252-ci": {
+        "skeleton": "group_rank(ts_ir({x}, 252), group_cartesian_product(country, industry))",
+        "stage12_samples": 230,
+        "hits_ge_080": 1,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.90,
+        "reason": "0/230 >= 1.25 and 0.43% >= 0.80 across multi-region blind Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-dlt22-dec10-ci": {
+        "skeleton": "group_rank(ts_delta(ts_decay_linear({x}, 10), 22), group_cartesian_product(country, industry))",
+        "stage12_samples": 344,
+        "hits_ge_080": 6,
+        "hits_ge_125": 0,
+        "max_sharpe": 0.93,
+        "reason": "0/344 >= 1.25 and 1.74% >= 0.80 across multi-region blind Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-dlt66-gz-ci": {
+        "skeleton": "group_zscore(ts_delta(ts_mean({x}, 10), 66), group_cartesian_product(country, industry))",
+        "stage12_samples": 241,
+        "hits_ge_080": 4,
+        "hits_ge_125": 0,
+        "max_sharpe": 1.16,
+        "reason": "0/241 >= 1.25, 1.66% >= 0.80, and 35% GLB resource errors",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-tsir126-ci": {
+        "skeleton": "group_rank(ts_ir({x}, 126), group_cartesian_product(country, industry))",
+        "stage12_samples": 252,
+        "hits_ge_080": 9,
+        "hits_ge_125": 0,
+        "max_sharpe": 1.22,
+        "reason": "0/252 >= 1.25 across multi-region blind Stage-1/2 QUICK",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-tsstd-ratio-sub": {
+        "skeleton": "group_rank(ts_zscore(ts_decay_linear({x}, 20), 252), subindustry)",
+        "stage12_samples": 239,
+        "hits_ge_080": 7,
+        "hits_ge_125": 0,
+        "max_sharpe": 1.16,
+        "reason": "0/239 >= 1.25 and 35% GLB resource errors",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-tsir66-sub": {
+        "skeleton": "group_zscore(ts_ir({x}, 66), subindustry)",
+        "stage12_samples": 248,
+        "hits_ge_080": 4,
+        "hits_ge_125": 1,
+        "max_sharpe": 1.37,
+        "reason": "1.61% >= 0.80 and 0.40% >= 1.25 across 248 blind Stage-1/2 QUICK samples",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-tssum22-gz-sub": {
+        "skeleton": "group_zscore(ts_sum({x}, 22), subindustry)",
+        "stage12_samples": 256,
+        "hits_ge_080": 14,
+        "hits_ge_125": 1,
+        "max_sharpe": 1.51,
+        "reason": "0.39% >= 1.25 (EUR 0/100) and 35% GLB resource errors",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-tail25-m22-ci": {
+        "skeleton": "tail(group_rank(ts_mean({x}, 22), group_cartesian_product(country, industry)), lower=0.25, upper=0.75, newval=0.5)",
+        "stage12_samples": 242,
+        "hits_ge_080": 7,
+        "hits_ge_125": 1,
+        "max_sharpe": 1.54,
+        "reason": "2.89% >= 0.80 and 0.41% >= 1.25 across 242 blind samples; high GLB error",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-031ae307d101": {
+        "skeleton": "group_rank(ts_sum(ts_zscore({x}, 22), 10), subindustry)",
+        "stage12_samples": 360,
+        "hits_ge_080": 15,
+        "hits_ge_125": 2,
+        "max_sharpe": 15.5,
+        "reason": "0.56% >= 1.25 across 360 samples (EUR 0/206), anomalous outlier and 32% GLB error",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R6-PB-TOP-03": {
+        "skeleton": "winsorize(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, subindustry)), std=3)",
+        "stage12_samples": 331,
+        "hits_ge_080": 11,
+        "hits_ge_125": 1,
+        "max_sharpe": 1.63,
+        "reason": "0.30% >= 1.25 (EUR 0/123), sparse country*subindustry cells, 35% GLB error",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-2c69f8a9bfcc": {
+        "skeleton": "group_rank(ts_decay_linear({x}, 10), subindustry)",
+        "stage12_samples": 335,
+        "hits_ge_080": 19,
+        "hits_ge_125": 1,
+        "max_sharpe": 1.84,
+        "reason": "Demoted from GOOD_RING: only 0.30% >= 1.25 across 335 blind samples (EUR 0/127)",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-e094ac0913a7": {
+        "skeleton": "tail(group_rank(ts_decay_linear({x}, 10), subindustry), lower=0.20, upper=0.80, newval=0.5)",
+        "stage12_samples": 322,
+        "hits_ge_080": 18,
+        "hits_ge_125": 1,
+        "max_sharpe": 1.82,
+        "reason": "Demoted from GOOD_RING: only 0.31% >= 1.25 across 322 blind samples (EUR 0/113)",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R6-PB-TOP-01": {
+        "skeleton": "group_rank(ts_rank(ts_mean({x}, 10), 126), subindustry)",
+        "stage12_samples": 321,
+        "hits_ge_080": 21,
+        "hits_ge_125": 1,
+        "max_sharpe": 1.26,
+        "reason": "Demoted from GOOD_RING: only 0.31% >= 1.25 across 321 blind samples (EUR 0/113)",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-unv-tsr252-d10-ci": {
+        "skeleton": "group_rank(ts_rank(ts_decay_linear({x}, 10), 252), group_cartesian_product(country, industry))",
+        "stage12_samples": 448,
+        "hits_ge_080": 20,
+        "hits_ge_125": 2,
+        "max_sharpe": 1.38,
+        "reason": "Demoted from GOOD_RING: only 0.45% >= 1.25 across 448 blind samples",
+        "blacklisted_at": "2026-12-07",
+    },
+    "R1-00755cf191e1": {
+        "skeleton": "signed_power(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, industry)), 1.5)",
+        "stage12_samples": 649,
+        "hits_ge_080": 24,
+        "hits_ge_125": 4,
+        "max_sharpe": 1.75,
+        "reason": "Demoted from GOOD_RING: 0.62% >= 1.25 and 3.70% >= 0.80 across 649 blind samples",
+        "blacklisted_at": "2026-12-07",
+    },
 }
 
 # Global decay policy: Stage 1-2 strictly decay=0; Stage 3+ picks from {5, 10, 20};
@@ -162,61 +301,49 @@ STAGE12_DECAY: int = 0
 STAGE3PLUS_DECAY_VALUES: tuple[int, ...] = (5, 10, 20)
 DEFAULT_DECAY_OPERATOR_WINDOWS: tuple[int, ...] = (5, 10, 20)
 
-# Verified Stage-1/2 GOOD skeletons
+# Verified Stage-1/2 GOOD skeletons (refreshed 2026-12-09 from Guangzhou SQLite blind Stage-1/2 stats:
+# 22 retained + 3 promoted >=100-sample UNV winners = 25, re-ranked with post-refresh top hit-rates first)
 # Zero Stage-3 secondary-refinement templates included!
 GOOD_STAGE12_RING: list[dict[str, str]] = [
-    {"id": "R1-30d0f2820363", "side": "TOP100_2026Q4", "fmt": "group_zscore({x}, industry)"},
     {"id": "R1-671ffc575acd", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_mean({x}, 22), subindustry)"},
-    {"id": "R1-43dff8d9cd31", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"},
-    {"id": "R1-2c69f8a9bfcc", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_decay_linear({x}, 10), subindustry)"},
-    {"id": "R1-7de0cbb25b20", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)"},
-    {"id": "R1-6f14bfbb61ee", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore({x}, 120), industry)"},
-    {"id": "R1-0211769e031b", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 252), subindustry)"},
-    {"id": "R6-PB-TOP-03", "side": "TOP100_2026Q4", "fmt": "winsorize(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, subindustry)), std=3)"},
-    {"id": "R6-PB-ADM-01", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_decay_linear({x}, 20), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-winz66-ci", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"},
-    {"id": "R1-0254eecbb6c2", "side": "ADMIN_ORIGINAL", "fmt": "rank(ts_zscore({x}, 66))"},
-    {"id": "R1-4ac476ab662b", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"},
-    {"id": "R1-87deda3f768e", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore({x}, industry), 1.5)"},
     {"id": "R1-7b66bd1fc394", "side": "ADMIN_ORIGINAL", "fmt": "group_neutralize(ts_decay_linear({x}, 10), subindustry)"},
-    {"id": "R1-e094ac0913a7", "side": "ADMIN_ORIGINAL", "fmt": "tail(group_rank(ts_decay_linear({x}, 10), subindustry), lower=0.20, upper=0.80, newval=0.5)"},
-    {"id": "R6-PB-TOP-01", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_rank(ts_mean({x}, 10), 126), subindustry)"},
-    {"id": "R1-cf85c9c0a40e", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"},
-    {"id": "R1-00755cf191e1", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, industry)), 1.5)"},
-    {
-        "id": "R1-unv-tsr252-d10-ci",
-        "side": "ADMIN_ORIGINAL",
-        "fmt": "group_rank(ts_rank(ts_decay_linear({x}, 10), 252), group_cartesian_product(country, industry))",
-        "promoted_at": "2026-12-03T03:00:00+08:00",
-        "promotion_evidence": "n=210, ge125=1 (max=1.38), ge080=8 (3.81%)",
-    },
-]
-
-# Unverified Stage-1/2 skeletons
-UNVERIFIED_STAGE12_RING: list[dict[str, str]] = [
-    {"id": "R1-unv-winz126-sub", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"},
-    {"id": "R1-031ae307d101", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_sum(ts_zscore({x}, 22), 10), subindustry)"},
-    {"id": "R1-unv-dec5-gneut-ci", "side": "TOP100_2026Q4", "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-tsir252-ci", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_ir({x}, 252), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-dlt22-dec10-ci", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_delta(ts_decay_linear({x}, 10), 22), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-tsir66-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_ir({x}, 66), subindustry)"},
-    {"id": "R1-unv-tsir126-ci", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_ir({x}, 126), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-sp05-gz-ci", "side": "ADMIN_ORIGINAL", "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"},
+    {"id": "R1-unv-tsm5-gz-sub", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"},
+    {"id": "R1-30d0f2820363", "side": "TOP100_2026Q4", "fmt": "group_zscore({x}, industry)"},
+    {"id": "R1-87deda3f768e", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore({x}, industry), 1.5)"},
     {"id": "R1-unv-sp05-dec10-sub", "side": "TOP100_2026Q4", "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)"},
-    {"id": "R1-unv-tsr66-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 66), subindustry)"},
+    {"id": "R1-unv-winz66-ci", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"},
+    {"id": "R1-unv-gscale-z66-sub", "side": "TOP100_2026Q4", "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"},
+    {"id": "R1-0254eecbb6c2", "side": "ADMIN_ORIGINAL", "fmt": "rank(ts_zscore({x}, 66))"},
     {"id": "R1-unv-tsr66-m5-ci", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_rank(ts_mean({x}, 5), 66), group_cartesian_product(country, industry))"},
     {"id": "R1-unv-gscale-dec10-ci", "side": "ADMIN_ORIGINAL", "fmt": "group_scale(ts_decay_linear({x}, 10), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-gscale-z66-sub", "side": "TOP100_2026Q4", "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"},
+    {"id": "R1-unv-avdiff252-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"},
+    {"id": "R1-unv-gneut-z66-ind", "side": "ADMIN_ORIGINAL", "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"},
+    {"id": "R1-unv-sp05-gz-ci", "side": "ADMIN_ORIGINAL", "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"},
+    {"id": "R1-unv-dec5-gneut-ci", "side": "TOP100_2026Q4", "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"},
+    {"id": "R1-unv-tail25-z66-sub", "side": "ADMIN_ORIGINAL", "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"},
+    {"id": "R1-unv-tsr66-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 66), subindustry)"},
+    {"id": "R1-unv-winz126-sub", "side": "ADMIN_ORIGINAL", "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"},
+    {"id": "R6-PB-ADM-01", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_decay_linear({x}, 20), group_cartesian_product(country, industry))"},
+    {"id": "R1-6f14bfbb61ee", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore({x}, 120), industry)"},
+    {"id": "R1-43dff8d9cd31", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"},
+    {"id": "R1-4ac476ab662b", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"},
+    {"id": "R1-7de0cbb25b20", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)"},
+    {"id": "R1-0211769e031b", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_rank({x}, 252), subindustry)"},
+    {"id": "R1-cf85c9c0a40e", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"},
+]
+
+# Unverified Stage-1/2 skeletons (2 retained + 6 new 2026-12-09 low-lag rotation + 26 regional + 15 SPC = 49)
+UNVERIFIED_STAGE12_RING: list[dict[str, Any]] = [
+    {"id": "R1-rot261209-glb-dec5-sec", "side": "ROTATION_20261209", "regions": ["GLB", "EUR", "GBR", "IND", "ASI"], "fmt": "group_zscore(ts_decay_linear({x}, 5), sector)"},
+    {"id": "R1-rot261209-glb-winz-dec10-sec", "side": "ROTATION_20261209", "regions": ["GLB", "GBR", "IND", "ASI"], "fmt": "group_zscore(winsorize(ts_decay_linear({x}, 10), std=3), sector)"},
+    {"id": "R1-rot261209-glb-gscale-dec10-sec", "side": "ROTATION_20261209", "regions": ["GLB", "GBR", "IND", "ASI"], "fmt": "group_scale(ts_decay_linear({x}, 10), sector)"},
+    {"id": "R1-rot261209-glb-winz-m5-cty", "side": "ROTATION_20261209", "regions": ["GLB", "EUR", "ASI"], "fmt": "group_neutralize(winsorize(ts_mean({x}, 5), std=3), country)"},
+    {"id": "R1-rot261209-usa-winz-dec10-sub", "side": "ROTATION_20261209", "regions": ["USA"], "fmt": "group_scale(winsorize(ts_decay_linear({x}, 10), std=3), subindustry)"},
+    {"id": "R1-rot261209-eur-winz-dec10-ci", "side": "ROTATION_20261209", "regions": ["EUR", "ASI"], "fmt": "group_neutralize(winsorize(ts_decay_linear({x}, 10), std=3), group_cartesian_product(country, industry))"},
     {"id": "R1-unv-qnorm-m10-sub", "side": "ADMIN_ORIGINAL", "fmt": "quantile(group_rank(ts_mean({x}, 10), subindustry), driver=gaussian)"},
     {"id": "R1-unv-qnorm-z66-ci", "side": "TOP100_2026Q4", "fmt": "quantile(group_rank(ts_zscore({x}, 66), group_cartesian_product(country, industry)), driver=gaussian)"},
-    {"id": "R1-unv-tssum22-gz-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_sum({x}, 22), subindustry)"},
-    {"id": "R1-unv-tsm5-gz-sub", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"},
-    {"id": "R1-unv-avdiff252-sub", "side": "ADMIN_ORIGINAL", "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"},
-    {"id": "R1-unv-dlt66-gz-ci", "side": "TOP100_2026Q4", "fmt": "group_zscore(ts_delta(ts_mean({x}, 10), 66), group_cartesian_product(country, industry))"},
-    {"id": "R1-unv-tail25-z66-sub", "side": "ADMIN_ORIGINAL", "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"},
-    {"id": "R1-unv-tail25-m22-ci", "side": "TOP100_2026Q4", "fmt": "tail(group_rank(ts_mean({x}, 22), group_cartesian_product(country, industry)), lower=0.25, upper=0.75, newval=0.5)"},
-    {"id": "R1-unv-gneut-z66-ind", "side": "ADMIN_ORIGINAL", "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"},
-    {"id": "R1-unv-tsstd-ratio-sub", "side": "TOP100_2026Q4", "fmt": "group_rank(ts_zscore(ts_decay_linear({x}, 20), 252), subindustry)"},
+    *[dict(row) for rows in REGION_ADAPTED_TEMPLATES.values() for row in rows],
+    *[dict(row) for row in ALL_SPC_TEMPLATES],
 ]
 
 _STAGE3_BATCH_RE = re.compile(r"(^S[23]-|^000_S[23]-|^000_RA-R1-S2|OPT|PROBE)", re.IGNORECASE)

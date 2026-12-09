@@ -1,0 +1,14 @@
+# GLOSSARY
+
+Domain terms for this WorldQuant BRAIN D1 research repo (`AGENTS.md` is authoritative for rules).
+
+- **Seven layers**: `Dataset` -> `Data Field` -> `Operator` (never blacklisted globally) -> `Template` -> `Expression` -> `Simulation Settings` -> `Alpha`.
+- **RA / PPA**: Regular Alpha vs Power Pool Alpha tracks (kept separate).
+- **Stage 1–4**: Wide screen -> light tuning -> single-axis refinement -> correlation & delivery.
+- **Dual-branch**: `min(rank(A), rank(B))` / `reverse(min(...))`.
+- **SC / PC**: Self-correlation (`< 0.65`) and production correlation (`< 0.70`).
+- **Margin (bp)**: Delivery tie-breaker when all gates pass.
+- **`Useful` / `SC_PASS` / `PPA_Useful`**: Delivery tags (`Useful` = all pass + highest Margin; `SC_PASS` = RA 0-FAIL + SC pass, PC >= 0.70 or cluster runner-up).
+- **`PENDING_RECONCILE` / `RESULTS_UNOBSERVED`**: Unconfirmed platform answer after transient error / 1 read-only check.
+- **`PC_STUCK_DORMANT` / `STALLED_DORMANT_AFTER_3_ROUNDS`**: Shelved after 3 rounds without progress.
+- **Evidence tags**: `[V]` verified, `[R]` reported, `[C]` coordinate-bound, `[U]` unverified.

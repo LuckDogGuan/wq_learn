@@ -7,6 +7,12 @@
 
 **PC 空体（HTTP 200 空体）的最常见原因是「回测占满了与 PC 共享的 worker 池」，不是接口写错、也不是因子未提交。**
 
+> [!IMPORTANT]
+> **三者互斥铁律（2026-12-04 写入持久化记忆）**：
+> 1. **计算 PC、回测模拟、因子提交三者严禁同时进行**；
+> 2. **专心获取 PC 前，必须核查并暂停本地及远程广州服务器的全部回测/筛选/其他 WorldQuant 任务**（确认 `systemctl` 与 `ps` 下 0 个任务在跑）；
+> 3. **默认单条串行（`max_slots=1`）且「非提交不无端 `/check`」**：无特殊要求时默认 **1 个 PC 接 1 个 PC 串行获取**；**除非是为了正式 `submit` 或紧急排障，没有必要条件下严禁无端调用 `GET /alphas/{id}/check`**（`pc_batch_harvester` 默认 `max_slots=1`、`check_fallback_interval_sec=0`、`verify_check_on_pass=false`），只专心查 `/correlations/prod`；完整的「本地 SC → 远端 SC → Check → Submit」流水线统一在复刻的新版 `scripts/ops/提交因子/submit_alphas_v2.py` 中执行。
+
 ---
 
 ## 影响因素清单

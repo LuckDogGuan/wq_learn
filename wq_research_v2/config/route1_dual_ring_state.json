@@ -1,82 +1,22 @@
 {
   "schema_version": "route1_dual_ring_8x4_v1",
-  "updated_at": "2026-12-03T03:00:00+08:00",
+  "updated_at": "2026-12-09T08:20:19+08:00",
   "format": "8x4 = 32 per group (1G01+2G02 = 16 verified GOOD first, 3U01+4U02 = 16 UNVERIFIED second)",
   "stage3_separation_rule": "Stage-3 secondary-refinement templates NEVER count into blind Stage-1/2 stats or GOOD ring.",
   "blacklist_rule": "Blind Stage-1/2 >= 100 samples with 0 >= 1.25 and <= 1.5% >= 0.80 -> permanently BLACKLISTED.",
   "cursors": {
-    "good_cursor": 0,
-    "unv_cursor": 0
+    "good_cursor": 8,
+    "unv_cursor": 8
   },
-  "good_ring_count": 19,
-  "unverified_ring_count": 23,
-  "blacklisted_count": 11,
+  "good_ring_count": 25,
+  "unverified_ring_count": 49,
+  "blacklisted_count": 26,
   "stage3_excluded_count": 23,
   "good_ring": [
-    {
-      "id": "R1-30d0f2820363",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_zscore({x}, industry)"
-    },
     {
       "id": "R1-671ffc575acd",
       "side": "ADMIN_ORIGINAL",
       "fmt": "group_zscore(ts_mean({x}, 22), subindustry)"
-    },
-    {
-      "id": "R1-43dff8d9cd31",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"
-    },
-    {
-      "id": "R1-2c69f8a9bfcc",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_decay_linear({x}, 10), subindustry)"
-    },
-    {
-      "id": "R1-7de0cbb25b20",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)"
-    },
-    {
-      "id": "R1-6f14bfbb61ee",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_zscore({x}, 120), industry)"
-    },
-    {
-      "id": "R1-0211769e031b",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_rank({x}, 252), subindustry)"
-    },
-    {
-      "id": "R6-PB-TOP-03",
-      "side": "TOP100_2026Q4",
-      "fmt": "winsorize(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, subindustry)), std=3)"
-    },
-    {
-      "id": "R6-PB-ADM-01",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_zscore(ts_decay_linear({x}, 20), group_cartesian_product(country, industry))"
-    },
-    {
-      "id": "R1-unv-winz66-ci",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"
-    },
-    {
-      "id": "R1-0254eecbb6c2",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "rank(ts_zscore({x}, 66))"
-    },
-    {
-      "id": "R1-4ac476ab662b",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"
-    },
-    {
-      "id": "R1-87deda3f768e",
-      "side": "TOP100_2026Q4",
-      "fmt": "signed_power(group_zscore({x}, industry), 1.5)"
     },
     {
       "id": "R1-7b66bd1fc394",
@@ -84,73 +24,19 @@
       "fmt": "group_neutralize(ts_decay_linear({x}, 10), subindustry)"
     },
     {
-      "id": "R1-e094ac0913a7",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "tail(group_rank(ts_decay_linear({x}, 10), subindustry), lower=0.20, upper=0.80, newval=0.5)"
-    },
-    {
-      "id": "R6-PB-TOP-01",
+      "id": "R1-unv-tsm5-gz-sub",
       "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_rank(ts_mean({x}, 10), 126), subindustry)"
+      "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"
     },
     {
-      "id": "R1-cf85c9c0a40e",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"
-    },
-    {
-      "id": "R1-00755cf191e1",
+      "id": "R1-30d0f2820363",
       "side": "TOP100_2026Q4",
-      "fmt": "signed_power(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, industry)), 1.5)"
+      "fmt": "group_zscore({x}, industry)"
     },
     {
-      "id": "R1-unv-tsr252-d10-ci",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_rank(ts_decay_linear({x}, 10), 252), group_cartesian_product(country, industry))",
-      "promoted_at": "2026-12-03T03:00:00+08:00",
-      "promotion_evidence": "n=210, ge125=1 (max=1.38), ge080=8 (3.81%)"
-    }
-  ],
-  "unverified_ring": [
-    {
-      "id": "R1-unv-winz126-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"
-    },
-    {
-      "id": "R1-031ae307d101",
+      "id": "R1-87deda3f768e",
       "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_sum(ts_zscore({x}, 22), 10), subindustry)"
-    },
-    {
-      "id": "R1-unv-dec5-gneut-ci",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"
-    },
-    {
-      "id": "R1-unv-tsir252-ci",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_ir({x}, 252), group_cartesian_product(country, industry))"
-    },
-    {
-      "id": "R1-unv-dlt22-dec10-ci",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_delta(ts_decay_linear({x}, 10), 22), group_cartesian_product(country, industry))"
-    },
-    {
-      "id": "R1-unv-tsir66-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_zscore(ts_ir({x}, 66), subindustry)"
-    },
-    {
-      "id": "R1-unv-tsir126-ci",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_ir({x}, 126), group_cartesian_product(country, industry))"
-    },
-    {
-      "id": "R1-unv-sp05-gz-ci",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"
+      "fmt": "signed_power(group_zscore({x}, industry), 1.5)"
     },
     {
       "id": "R1-unv-sp05-dec10-sub",
@@ -158,9 +44,19 @@
       "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)"
     },
     {
-      "id": "R1-unv-tsr66-sub",
+      "id": "R1-unv-winz66-ci",
       "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_rank({x}, 66), subindustry)"
+      "fmt": "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)"
+    },
+    {
+      "id": "R1-unv-gscale-z66-sub",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-0254eecbb6c2",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "rank(ts_zscore({x}, 66))"
     },
     {
       "id": "R1-unv-tsr66-m5-ci",
@@ -173,9 +69,137 @@
       "fmt": "group_scale(ts_decay_linear({x}, 10), group_cartesian_product(country, industry))"
     },
     {
-      "id": "R1-unv-gscale-z66-sub",
+      "id": "R1-unv-avdiff252-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"
+    },
+    {
+      "id": "R1-unv-gneut-z66-ind",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"
+    },
+    {
+      "id": "R1-unv-sp05-gz-ci",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "signed_power(group_zscore({x}, group_cartesian_product(country, industry)), 0.5)"
+    },
+    {
+      "id": "R1-unv-dec5-gneut-ci",
       "side": "TOP100_2026Q4",
-      "fmt": "group_scale(ts_zscore({x}, 66), subindustry)"
+      "fmt": "group_neutralize(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-unv-tail25-z66-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"
+    },
+    {
+      "id": "R1-unv-tsr66-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_rank({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-unv-winz126-sub",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "winsorize(group_zscore(ts_zscore({x}, 126), subindustry), std=3)"
+    },
+    {
+      "id": "R6-PB-ADM-01",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_zscore(ts_decay_linear({x}, 20), group_cartesian_product(country, industry))"
+    },
+    {
+      "id": "R1-6f14bfbb61ee",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_zscore({x}, 120), industry)"
+    },
+    {
+      "id": "R1-43dff8d9cd31",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_rank(ts_zscore(ts_mean({x}, 5), 66), subindustry)"
+    },
+    {
+      "id": "R1-4ac476ab662b",
+      "side": "TOP100_2026Q4",
+      "fmt": "group_zscore(ts_delta({x}, 22), subindustry)"
+    },
+    {
+      "id": "R1-7de0cbb25b20",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)"
+    },
+    {
+      "id": "R1-0211769e031b",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_rank(ts_rank({x}, 252), subindustry)"
+    },
+    {
+      "id": "R1-cf85c9c0a40e",
+      "side": "ADMIN_ORIGINAL",
+      "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"
+    }
+  ],
+  "unverified_ring": [
+    {
+      "id": "R1-rot261209-glb-dec5-sec",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "EUR",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_zscore(ts_decay_linear({x}, 5), sector)"
+    },
+    {
+      "id": "R1-rot261209-glb-winz-dec10-sec",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_zscore(winsorize(ts_decay_linear({x}, 10), std=3), sector)"
+    },
+    {
+      "id": "R1-rot261209-glb-gscale-dec10-sec",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_scale(ts_decay_linear({x}, 10), sector)"
+    },
+    {
+      "id": "R1-rot261209-glb-winz-m5-cty",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "GLB",
+        "EUR",
+        "ASI"
+      ],
+      "fmt": "group_neutralize(winsorize(ts_mean({x}, 5), std=3), country)"
+    },
+    {
+      "id": "R1-rot261209-usa-winz-dec10-sub",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "group_scale(winsorize(ts_decay_linear({x}, 10), std=3), subindustry)"
+    },
+    {
+      "id": "R1-rot261209-eur-winz-dec10-ci",
+      "side": "ROTATION_20261209",
+      "regions": [
+        "EUR",
+        "ASI"
+      ],
+      "fmt": "group_neutralize(winsorize(ts_decay_linear({x}, 10), std=3), group_cartesian_product(country, industry))"
     },
     {
       "id": "R1-unv-qnorm-m10-sub",
@@ -188,44 +212,414 @@
       "fmt": "quantile(group_rank(ts_zscore({x}, 66), group_cartesian_product(country, industry)), driver=gaussian)"
     },
     {
-      "id": "R1-unv-tssum22-gz-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_zscore(ts_sum({x}, 22), subindustry)"
+      "id": "REG-GLB-01",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_rank(ts_zscore({x}, 66), sector)",
+      "rationale": "GLB轻量行业大类66日zscore，消除跨国重算力爆炸"
     },
     {
-      "id": "R1-unv-tsm5-gz-sub",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_zscore(ts_mean({x}, 5), subindustry)"
+      "id": "REG-GLB-02",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_rank(ts_av_diff({x}, 66), sector)",
+      "rationale": "GLB轻量行业大类66日均值偏离，捕捉中期截面漂移"
     },
     {
-      "id": "R1-unv-avdiff252-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_rank(ts_av_diff({x}, 252), subindustry)"
+      "id": "REG-GLB-03",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_zscore(ts_decay_linear({x}, 10), sector)",
+      "rationale": "GLB 10日线性衰减行业大类标准化，低换手低负载"
     },
     {
-      "id": "R1-unv-dlt66-gz-ci",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_zscore(ts_delta(ts_mean({x}, 10), 66), group_cartesian_product(country, industry))"
+      "id": "REG-GLB-04",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_neutralize(ts_zscore({x}, 66), sector)",
+      "rationale": "GLB剥离全球行业大类暴露，保留个股特质信号"
     },
     {
-      "id": "R1-unv-tail25-z66-sub",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "tail(group_rank(ts_zscore({x}, 66), subindustry), lower=0.25, upper=0.75, newval=0.5)"
+      "id": "REG-GLB-05",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_neutralize(ts_zscore({x}, 66), country)",
+      "rationale": "GLB剥离40+国别宏观与汇率偏移，纯同国比较"
     },
     {
-      "id": "R1-unv-tail25-m22-ci",
-      "side": "TOP100_2026Q4",
-      "fmt": "tail(group_rank(ts_mean({x}, 22), group_cartesian_product(country, industry)), lower=0.25, upper=0.75, newval=0.5)"
+      "id": "REG-GLB-06",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_rank(ts_zscore({x}, 66), country)",
+      "rationale": "GLB国别内66日相对排序，无稀疏网格负载"
     },
     {
-      "id": "R1-unv-gneut-z66-ind",
-      "side": "ADMIN_ORIGINAL",
-      "fmt": "group_neutralize(ts_zscore({x}, 66), industry)"
+      "id": "REG-USA-01",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "group_scale(ts_rank({x}, 126), subindustry)",
+      "rationale": "USA深度3000股细分行业半年分位缩放，延续gscale冠军基因"
     },
     {
-      "id": "R1-unv-tsstd-ratio-sub",
-      "side": "TOP100_2026Q4",
-      "fmt": "group_rank(ts_zscore(ts_decay_linear({x}, 20), 252), subindustry)"
+      "id": "REG-USA-02",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "group_neutralize(ts_rank({x}, 66), industry)",
+      "rationale": "USA单国行业中性化中期排序，无冗余country开销"
+    },
+    {
+      "id": "REG-USA-03",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "winsorize(group_zscore(ts_rank({x}, 126), industry), std=3)",
+      "rationale": "USA行业半年分位截尾标准化，抑极值保动量"
+    },
+    {
+      "id": "REG-USA-04",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "tail(group_rank(ts_delta({x}, 22), subindustry), lower=0.20, upper=0.80, newval=0.5)",
+      "rationale": "USA细分行业月度变化去尾，钝化高流动股过度反转"
+    },
+    {
+      "id": "REG-EUR-01",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "EUR"
+      ],
+      "fmt": "group_rank(ts_av_diff(ts_decay_linear({x}, 10), 66), group_cartesian_product(country, industry))",
+      "rationale": "EUR多国国别×行业10日衰减均值偏离，匹配欧洲跨境结构"
+    },
+    {
+      "id": "REG-EUR-02",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "EUR"
+      ],
+      "fmt": "group_neutralize(ts_rank({x}, 66), group_cartesian_product(country, industry))",
+      "rationale": "EUR国别×行业剥离中期分位漂移"
+    },
+    {
+      "id": "REG-EUR-03",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "EUR"
+      ],
+      "fmt": "winsorize(group_zscore(ts_rank({x}, 126), group_cartesian_product(country, industry)), std=3)",
+      "rationale": "EUR国别×行业半年分位3倍标准差截尾"
+    },
+    {
+      "id": "REG-EUR-04",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "EUR"
+      ],
+      "fmt": "signed_power(group_scale(ts_zscore({x}, 66), group_cartesian_product(country, industry)), 0.5)",
+      "rationale": "EUR融合gscale+signed_power(0.5)双冠算子适配国别×行业"
+    },
+    {
+      "id": "REG-GBR-01",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GBR"
+      ],
+      "fmt": "winsorize(group_zscore(ts_rank({x}, 66), sector), std=3)",
+      "rationale": "GBR 700股紧凑单国市场，用大类sector截尾替代稀疏subindustry"
+    },
+    {
+      "id": "REG-GBR-02",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GBR"
+      ],
+      "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), industry), 0.5)",
+      "rationale": "GBR行业10日衰减压缩尾部，适配英国高股息/金融集中结构"
+    },
+    {
+      "id": "REG-GBR-03",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GBR"
+      ],
+      "fmt": "group_neutralize(ts_rank({x}, 126), sector)",
+      "rationale": "GBR半年分位大类行业中性化，稳定截面宽度"
+    },
+    {
+      "id": "REG-GBR-04",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "GBR"
+      ],
+      "fmt": "tail(group_rank(ts_zscore({x}, 66), industry), lower=0.25, upper=0.75, newval=0.5)",
+      "rationale": "GBR行业66日zscore聚焦头部25%高确信度区间"
+    },
+    {
+      "id": "REG-IND-01",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "IND"
+      ],
+      "fmt": "winsorize(group_zscore(ts_mean({x}, 10), sector), std=3)",
+      "rationale": "IND 500股单国新兴市场，大类sector+10日均值+3std截尾抑制散户肥尾"
+    },
+    {
+      "id": "REG-IND-02",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "IND"
+      ],
+      "fmt": "tail(group_rank(ts_decay_linear({x}, 10), industry), lower=0.20, upper=0.80, newval=0.5)",
+      "rationale": "IND行业10日衰减去尾，过滤中段噪声"
+    },
+    {
+      "id": "REG-IND-03",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "IND"
+      ],
+      "fmt": "signed_power(group_zscore(ts_mean({x}, 22), sector), 1.5)",
+      "rationale": "IND月度平滑大类行业放大强动量趋势"
+    },
+    {
+      "id": "REG-IND-04",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "IND"
+      ],
+      "fmt": "group_rank(ts_zscore(ts_mean({x}, 10), 66), industry)",
+      "rationale": "IND先平滑再66日标准化并在行业内排序，抗跳空噪声"
+    },
+    {
+      "id": "REG-ASI-01",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "ASI"
+      ],
+      "fmt": "group_neutralize(ts_decay_linear({x}, 10), country)",
+      "rationale": "ASI亚太多国市场纯国别剥离，消除日韩台港澳汇率与制度差"
+    },
+    {
+      "id": "REG-ASI-02",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "ASI"
+      ],
+      "fmt": "group_rank(ts_zscore({x}, 66), group_cartesian_product(country, sector))",
+      "rationale": "ASI国别×行业大类66日相对排序，兼顾国别隔离与桶容量"
+    },
+    {
+      "id": "REG-ASI-03",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "ASI"
+      ],
+      "fmt": "winsorize(group_zscore(ts_decay_linear({x}, 10), country), std=3)",
+      "rationale": "ASI国别内10日衰减截尾标准化，无hump禁忌算子"
+    },
+    {
+      "id": "REG-ASI-04",
+      "side": "REGION_ADAPTED",
+      "regions": [
+        "ASI"
+      ],
+      "fmt": "group_rank(ts_av_diff({x}, 66), group_cartesian_product(country, sector))",
+      "rationale": "ASI国别×行业大类66日均值偏离，稳健捕捉跨市场漂移"
+    },
+    {
+      "id": "SPC-IMP-01",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R1-unv-tsir252-ci",
+      "spc_ref": "AM112",
+      "regions": [
+        "GLB",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_neutralize(ts_ir({x}, 20), sector)",
+      "rationale": "252d缩至20d短窗IR并将ci改广域sector中性化，消GLB报错并贴合SPC<60d规律"
+    },
+    {
+      "id": "SPC-IMP-02",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R1-unv-dlt22-dec10-ci",
+      "spc_ref": "AM113",
+      "regions": [
+        "GLB",
+        "EUR",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_neutralize(ts_zscore(ts_delta({x}, 5), 20), sector)",
+      "rationale": "去除双滞后与ci重网格，改5日波动率标准化速度+sector中性化保幅值"
+    },
+    {
+      "id": "SPC-IMP-03",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R1-unv-dlt66-gz-ci",
+      "spc_ref": "AM308",
+      "regions": [
+        "GLB",
+        "EUR",
+        "GBR",
+        "IND"
+      ],
+      "fmt": "group_neutralize(ts_zscore(ts_delta({x}, 20), 20), sector)",
+      "rationale": "以20日波动率归一化变化替代66日裸差分+ci，修复35% GLB报错"
+    },
+    {
+      "id": "SPC-IMP-04",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R1-unv-tsstd-ratio-sub",
+      "spc_ref": "AM112",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "group_scale(winsorize(ts_zscore(ts_decay_linear({x}, 10), 20), std=3), subindustry)",
+      "rationale": "252d比值缩至10d衰减+20d zscore+3std截尾，USA深度细分行业用group_scale保幅值"
+    },
+    {
+      "id": "SPC-IMP-05",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R1-unv-tail25-m22-ci",
+      "spc_ref": "AM307",
+      "regions": [
+        "GLB",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_neutralize(ts_zscore(ts_mean({x}, 10), 20), sector)",
+      "rationale": "移除破坏性tail硬截断与ci网格，改10d均值20d zscore+sector剥离"
+    },
+    {
+      "id": "SPC-IMP-06",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R6-PB-TOP-03",
+      "spc_ref": "AM304",
+      "regions": [
+        "GLB",
+        "GBR",
+        "IND",
+        "ASI"
+      ],
+      "fmt": "group_zscore(winsorize(ts_mean({x}, 10), std=3), sector)",
+      "rationale": "以sector+前置3std截尾替代稀疏country*subindustry，彻底消除35% GLB超时"
+    },
+    {
+      "id": "SPC-IMP-07",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R1-2c69f8a9bfcc",
+      "spc_ref": "AM113",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "group_scale(ts_decay_linear({x}, 10), subindustry)",
+      "rationale": "以group_scale替代平权rank保留强信号幅值，适配USA 3000股细分行业"
+    },
+    {
+      "id": "SPC-IMP-08",
+      "side": "SPC_REHABILITATED",
+      "from_weak_id": "R1-unv-tssum22-gz-sub",
+      "spc_ref": "AM309",
+      "regions": [
+        "GLB",
+        "ASI",
+        "EUR"
+      ],
+      "fmt": "group_scale(winsorize(ts_sum({x}, 20), std=3), country)",
+      "rationale": "20日累计幅值经3std截尾后国别内group_scale，消除未截尾subindustry异常并避免ts_zscore抵消ts_sum"
+    },
+    {
+      "id": "SPC-NEW-GLB-01",
+      "side": "SPC_NEW",
+      "spc_ref": "AM301",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_neutralize(winsorize(ts_zscore(ts_delta({x}, 5), 20), std=3), country)",
+      "rationale": "GLB 5日事件/情绪波动标准化截尾+纯国别剥离，呼应SPC全球跨国轮动"
+    },
+    {
+      "id": "SPC-NEW-GLB-02",
+      "side": "SPC_NEW",
+      "spc_ref": "AM308",
+      "regions": [
+        "GLB"
+      ],
+      "fmt": "group_scale(ts_zscore(ts_decay_linear({x}, 10), 20), sector)",
+      "rationale": "GLB 10日衰减+20日zscore+sector缩放，捕捉预期收敛与业绩日漂移"
+    },
+    {
+      "id": "SPC-NEW-USA-01",
+      "side": "SPC_NEW",
+      "spc_ref": "AM112",
+      "regions": [
+        "USA"
+      ],
+      "fmt": "group_scale(winsorize(ts_zscore(ts_delta({x}, 5), 20), std=3), subindustry)",
+      "rationale": "USA 5日流动性/残差短期反转，截尾保幅值适配深度subindustry"
+    },
+    {
+      "id": "SPC-NEW-EUR-01",
+      "side": "SPC_NEW",
+      "spc_ref": "AM207",
+      "regions": [
+        "EUR"
+      ],
+      "fmt": "group_scale(winsorize(ts_zscore(ts_decay_linear({x}, 10), 20), std=3), sector)",
+      "rationale": "EUR短窗sector缩放衰减，与欧洲主力ci模板形成分组维度互补"
+    },
+    {
+      "id": "SPC-NEW-GBR-01",
+      "side": "SPC_NEW",
+      "spc_ref": "AM407",
+      "regions": [
+        "GBR"
+      ],
+      "fmt": "group_neutralize(winsorize(ts_zscore(ts_decay_linear({x}, 20), 20), std=3), industry)",
+      "rationale": "GBR 20日衰减稳健复利结构，行业中性化避开700股稀疏subindustry"
+    },
+    {
+      "id": "SPC-NEW-IND-01",
+      "side": "SPC_NEW",
+      "spc_ref": "AM506",
+      "regions": [
+        "IND"
+      ],
+      "fmt": "group_scale(winsorize(ts_zscore(ts_mean({x}, 10), 20), std=3), sector)",
+      "rationale": "IND 10日平滑+3std截尾+sector缩放，贴合新兴市场肥尾短窗反转"
+    },
+    {
+      "id": "SPC-NEW-ASI-01",
+      "side": "SPC_NEW",
+      "spc_ref": "AM506",
+      "regions": [
+        "ASI"
+      ],
+      "fmt": "group_scale(winsorize(ts_zscore(ts_delta({x}, 5), 20), std=3), sector)",
+      "rationale": "ASI 5日行业恐慌反转/预期上修短窗模板，严格不含hump"
     }
   ],
   "blacklisted_templates": {
@@ -327,6 +721,141 @@
       "max_sharpe": 0.86,
       "reason": "3/222 (1.35% <= 1.5%) >= 0.80 and 0 >= 1.25 in blind EUR/TOP1200 Stage-1/2 QUICK",
       "blacklisted_at": "2026-12-02"
+    },
+    "R1-unv-tsir252-ci": {
+      "skeleton": "group_rank(ts_ir({x}, 252), group_cartesian_product(country, industry))",
+      "stage12_samples": 230,
+      "hits_ge_080": 1,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.9,
+      "reason": "0/230 >= 1.25 and 0.43% >= 0.80 across multi-region blind Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-dlt22-dec10-ci": {
+      "skeleton": "group_rank(ts_delta(ts_decay_linear({x}, 10), 22), group_cartesian_product(country, industry))",
+      "stage12_samples": 344,
+      "hits_ge_080": 6,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.93,
+      "reason": "0/344 >= 1.25 and 1.74% >= 0.80 across multi-region blind Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-dlt66-gz-ci": {
+      "skeleton": "group_zscore(ts_delta(ts_mean({x}, 10), 66), group_cartesian_product(country, industry))",
+      "stage12_samples": 241,
+      "hits_ge_080": 4,
+      "hits_ge_125": 0,
+      "max_sharpe": 1.16,
+      "reason": "0/241 >= 1.25, 1.66% >= 0.80, and 35% GLB resource errors",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-tsir126-ci": {
+      "skeleton": "group_rank(ts_ir({x}, 126), group_cartesian_product(country, industry))",
+      "stage12_samples": 252,
+      "hits_ge_080": 9,
+      "hits_ge_125": 0,
+      "max_sharpe": 1.22,
+      "reason": "0/252 >= 1.25 across multi-region blind Stage-1/2 QUICK",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-tsstd-ratio-sub": {
+      "skeleton": "group_rank(ts_zscore(ts_decay_linear({x}, 20), 252), subindustry)",
+      "stage12_samples": 239,
+      "hits_ge_080": 7,
+      "hits_ge_125": 0,
+      "max_sharpe": 1.16,
+      "reason": "0/239 >= 1.25 and 35% GLB resource errors",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-tsir66-sub": {
+      "skeleton": "group_zscore(ts_ir({x}, 66), subindustry)",
+      "stage12_samples": 248,
+      "hits_ge_080": 4,
+      "hits_ge_125": 1,
+      "max_sharpe": 1.37,
+      "reason": "1.61% >= 0.80 and 0.40% >= 1.25 across 248 blind Stage-1/2 QUICK samples",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-tssum22-gz-sub": {
+      "skeleton": "group_zscore(ts_sum({x}, 22), subindustry)",
+      "stage12_samples": 256,
+      "hits_ge_080": 14,
+      "hits_ge_125": 1,
+      "max_sharpe": 1.51,
+      "reason": "0.39% >= 1.25 (EUR 0/100) and 35% GLB resource errors",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-tail25-m22-ci": {
+      "skeleton": "tail(group_rank(ts_mean({x}, 22), group_cartesian_product(country, industry)), lower=0.25, upper=0.75, newval=0.5)",
+      "stage12_samples": 242,
+      "hits_ge_080": 7,
+      "hits_ge_125": 1,
+      "max_sharpe": 1.54,
+      "reason": "2.89% >= 0.80 and 0.41% >= 1.25 across 242 blind samples; high GLB error",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-031ae307d101": {
+      "skeleton": "group_rank(ts_sum(ts_zscore({x}, 22), 10), subindustry)",
+      "stage12_samples": 360,
+      "hits_ge_080": 15,
+      "hits_ge_125": 2,
+      "max_sharpe": 15.5,
+      "reason": "0.56% >= 1.25 across 360 samples (EUR 0/206), anomalous outlier and 32% GLB error",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R6-PB-TOP-03": {
+      "skeleton": "winsorize(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, subindustry)), std=3)",
+      "stage12_samples": 331,
+      "hits_ge_080": 11,
+      "hits_ge_125": 1,
+      "max_sharpe": 1.63,
+      "reason": "0.30% >= 1.25 (EUR 0/123), sparse country*subindustry cells, 35% GLB error",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-2c69f8a9bfcc": {
+      "skeleton": "group_rank(ts_decay_linear({x}, 10), subindustry)",
+      "stage12_samples": 335,
+      "hits_ge_080": 19,
+      "hits_ge_125": 1,
+      "max_sharpe": 1.84,
+      "reason": "Demoted from GOOD_RING: only 0.30% >= 1.25 across 335 blind samples (EUR 0/127)",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-e094ac0913a7": {
+      "skeleton": "tail(group_rank(ts_decay_linear({x}, 10), subindustry), lower=0.20, upper=0.80, newval=0.5)",
+      "stage12_samples": 322,
+      "hits_ge_080": 18,
+      "hits_ge_125": 1,
+      "max_sharpe": 1.82,
+      "reason": "Demoted from GOOD_RING: only 0.31% >= 1.25 across 322 blind samples (EUR 0/113)",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R6-PB-TOP-01": {
+      "skeleton": "group_rank(ts_rank(ts_mean({x}, 10), 126), subindustry)",
+      "stage12_samples": 321,
+      "hits_ge_080": 21,
+      "hits_ge_125": 1,
+      "max_sharpe": 1.26,
+      "reason": "Demoted from GOOD_RING: only 0.31% >= 1.25 across 321 blind samples (EUR 0/113)",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-unv-tsr252-d10-ci": {
+      "skeleton": "group_rank(ts_rank(ts_decay_linear({x}, 10), 252), group_cartesian_product(country, industry))",
+      "stage12_samples": 448,
+      "hits_ge_080": 20,
+      "hits_ge_125": 2,
+      "max_sharpe": 1.38,
+      "reason": "Demoted from GOOD_RING: only 0.45% >= 1.25 across 448 blind samples",
+      "blacklisted_at": "2026-12-07"
+    },
+    "R1-00755cf191e1": {
+      "skeleton": "signed_power(group_zscore(ts_mean({x}, 10), group_cartesian_product(country, industry)), 1.5)",
+      "stage12_samples": 649,
+      "hits_ge_080": 24,
+      "hits_ge_125": 4,
+      "max_sharpe": 1.75,
+      "reason": "Demoted from GOOD_RING: 0.62% >= 1.25 and 3.70% >= 0.80 across 649 blind samples",
+      "blacklisted_at": "2026-12-07"
     }
   },
   "stage3_refiner_only_ids": [

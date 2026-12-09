@@ -1,0 +1,10 @@
+[Unit]
+Description=WorldQuant Q4 candidate review and execution report
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=8min
+ExecStart=/root/miniconda3/bin/python /root/worldquont/data/job_os/q4_first_ready_20261208/run_q4_ready_review.py --output /root/worldquont/data/job_os/q4_first_ready_20261208

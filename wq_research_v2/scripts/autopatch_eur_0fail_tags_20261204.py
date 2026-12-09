@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(r"c:\Wq\WorldQuant Brain")
 sys.path.insert(0, str(ROOT / "wq_research_v2" / "src"))
+sys.path.insert(0, str(ROOT / "wq_research_v2" / "scripts"))
+from build_eur_top1200_categorized_catalog import detect_all_categories
 from wq_research_v2.auth_session import BrainAuthSession
 from wq_research_v2.sc_local import LocalSCEngine
 
@@ -59,6 +61,10 @@ def main() -> None:
             continue
         other_fails = pc_rec.get("other_fails") or []
         if other_fails:
+            continue
+        all_cats = detect_all_categories(c.get("expression") or "")
+        if len(all_cats) > 2:
+            # AGENTS.md Redline #8: >2 categories -> MATCHES_PYRAMID.effective==0, never Useful
             continue
         eff_sc = pc_rec.get("brain_sc") if pc_rec.get("brain_sc") is not None else sc_map.get(aid)
         if eff_sc is None or float(eff_sc) >= 0.65:
@@ -115,7 +121,16 @@ def main() -> None:
         # Read existing tags so we preserve competition tags like AQP202611 and cleanly swap SC_PASS -> Useful if upgraded
         try:
             r0 = bs.request("GET", f"/alphas/{aid}", timeout=20)
-            existing_tags = list((r0.json() or {}).get("tags") or []) if r0.status_code == 200 and r0.text.strip() else []
+            alpha_obj = r0.json() if (r0.status_code == 200 and r0.text.strip()) else {}
+            existing_tags = list((alpha_obj or {}).get("tags") or [])
+            # Double-check live MATCHES_PYRAMID.effective >= 1 before ever tagging Useful
+            if tag == "Useful":
+                checks = ((alpha_obj or {}).get("is") or {}).get("checks") or []
+                mp = next((x for x in checks if isinstance(x, dict) and x.get("name") == "MATCHES_PYRAMID"), None)
+                eff_pyrs = mp.get("effective") if isinstance(mp, dict) else None
+                if eff_pyrs is not None and int(eff_pyrs) < 1:
+                    print(f"  [SKIP-OVER2CAT] {aid} live MATCHES_PYRAMID.effective={eff_pyrs} -> downgrade Useful to SC_PASS", flush=True)
+                    tag = "SC_PASS"
             new_tags = [t for t in existing_tags if t not in ("Useful", "SC_PASS")]
             new_tags.append(tag)
             payload = {"name": alias, "tags": new_tags}

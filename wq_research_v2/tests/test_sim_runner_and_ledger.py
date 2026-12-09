@@ -4,9 +4,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.quota_tracker import QuotaTracker
 from wq_research_v2.sim_runner import (
+    JOB_OS_COMPLETION_UNCONFIRMED,
     SimRunner,
     WeightedSlotSemaphore,
     extract_sharpe_2y_from_checks,
@@ -131,6 +134,52 @@ def test_reconcile_once_never_resends_on_post_failure(tmp_path: Path) -> None:
     _, runnable_restart, skipped_restart = runner.prepare_batch_tasks(spec, simulation_mode="FULL")
     assert len(runnable_restart) == 0 and len(skipped_restart) == 2
     assert ledger.get_task_status(runnable[0]["task_id"]) == "RESULTS_UNOBSERVED"
+    ledger.close()
+
+
+@pytest.mark.parametrize(("post_status", "poll_payload", "ambiguous"), [
+    (None, None, True),
+    (503, None, True),
+    (429, None, False),
+    (201, None, True),
+    (201, {"progress": 0.25}, True),
+    (201, {"status": "ERROR", "progress": 1}, False),
+])
+def test_managed_unobserved_records_platform_completion_evidence(tmp_path, post_status, poll_payload, ambiguous):
+    class Transport:
+        posts = 0
+        gets = 0
+
+        def post(self, endpoint, **kwargs):
+            self.posts += 1
+            if post_status is None:
+                raise TimeoutError
+            headers = {"Location": "/simulations/fixture"} if poll_payload is not None else {}
+            return _MockResponse(post_status, {}, headers)
+
+        def get(self, endpoint, **kwargs):
+            self.gets += 1
+            assert endpoint == "/simulations/fixture"
+            return _MockResponse(200, poll_payload)
+
+    client = Transport()
+    ledger = LedgerStore(tmp_path / "ledger.db")
+    runner = SimRunner(client, ledger, QuotaTracker(ledger), poll_timeout_sec=0, max_post_429_retries=0)
+    spec = {
+        "batch_id": "JOBOS-FIXTURE", "region": "EUR", "universe": "TOP1200",
+        "items": [{"expression": "rank(close)"}],
+    }
+    batch, tasks, _ = runner.prepare_batch_tasks(spec, simulation_mode="FULL", resume_queued=True)
+    result = runner._run_chunk(batch, tasks, 1, pre_post_guard=lambda *_: True)
+    status, count, reason = ledger._conn.execute(
+        "SELECT status, reconcile_attempts, error_reason FROM sim_tasks"
+    ).fetchone()
+    assert result["unobserved"] == 1
+    assert (status, count) == ("RESULTS_UNOBSERVED", 1)
+    assert reason.startswith(JOB_OS_COMPLETION_UNCONFIRMED) == ambiguous
+    assert (client.posts, client.gets) == (1, int(poll_payload is not None))
+    _, queued, _ = runner.prepare_batch_tasks({**spec, "batch_id": batch + "-NEXT"}, simulation_mode="FULL")
+    assert queued == []
     ledger.close()
 
 
