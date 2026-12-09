@@ -12,7 +12,7 @@
 
 - **每 36 小时更新模板并精修候选**（`ATOM_BIG4_THEME_FIRST`，`priority=1`）
   1. **模板总结、新字段抽样与强制轮动**：复盘最新盲筛红黑榜，拉黑低产模板与映射表伪集（含 `analyst11` 等），按 `dateCreated` 降序 + `coverage>=0.80` 补入新字段并推进双环游标；
-  2. **每日可交候选**优先精修 `EUR/TOP1200`、`USA/TOP3000` 和活跃的 `GLB/TOPDIV3000` 主题。正式过线后，用单数据集、TVR ≤ 18%、Margin ≥ 10bp、PC < 0.65 优选，目标滚存 3 条不同信号簇的候选，由用户按纽约日期每天交 1 条。常规轮暂缓 IND/GBR S12 扩容。实际 JobOS 服务队列按运行时状态核对。[Q4 2026 执行计划](../整理与研究/workflow/Q4_2026_COMBINE_ATOM_RAA_EXECUTION_PLAN.md)
+  2. **每日可交候选**先核 `EUR/TOP1200` 普通 Useful 和合规两类混合，拿到保底后继续 `USA/TOP3000` 与活跃 `GLB/TOPDIV3000`。正式过线后以单数据集、TVR ≤ 18%、Margin ≥ 10bp、PC < 0.65 择优，滚存 3 条不同信号簇的候选，由用户按纽约日期手动提交。[Q4 2026 执行计划](../整理与研究/workflow/Q4_2026_COMBINE_ATOM_RAA_EXECUTION_PLAN.md)
 
 1. **数据源闭环**
    - **华子哥 WDS**：`WebDataScope-1.0.6/data`（蓝海字段、覆盖率与四差距初筛）
@@ -28,11 +28,15 @@
    - 常规回测外层总计最多 4 槽，GLB 最多 3 槽，内批 4/6/8。仅在 GLB 高倍率主题活跃或用户点名时调度 GLB。
    - ARC 是人工独占试点。四个子区共用该账号回测资源，每次最多 1 个外槽，内批为 6 或 8。先暂停并排空本机和广州的常规回测、PC 与提交前检查，整批确认终态后再放下批。
 3. **AGY CLI 全自动执行与自动学习**
+   - 每轮先用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary` 读回现场，准备并校验作业后通过同一入口入队。每轮可交接一个 QUICK/FULL 作业，一个作业可绑定多个 spec。
+   - 广州 JobOS 接管取队列、回测切换与日终终检。路线⑦的控制入口拒绝暂停、恢复、运行独占 PC 和修改线上调度；已收到入队回执时，本轮直接收尾。回执不明确时按原 job ID 核对，下一巡检再读进展。
+   - `EXCLUSIVE_PC` 是单独的人工排障入口。常规精选走 `S34/FULL`，广州日终流程在确认回测额度与在途收口后处理正式检查。ARC 也由人工单独安排。
    - **单轮定时模式**（对接每天 3 次巡检 `08:10 / 13:10 / 19:10 CST`）：`--mode once --execute`
    - **连续无人值守模式**：`--mode continuous --max-generations 4 --max-hours 4 --execute`
    - **上下文与学习治理**：每轮实时读取 `antigravity-cli/brain/<cid>/.../transcript.jsonl`，达到 **30%**（或单代轮次上限）自动：① 写回 `[有效]/[无效]` 至 `OPTIMIZATION_LEDGER.json` 并生成 `.scratch/handoffs/HANDOFF_*.md`；② 自动调用无头 **`/learn`** 并将 `learning_proposal.md` 归档至 `data/alphaforge_v4_runs/<run_id>/learn_proposals/`；③ 自动重启全新 0% `agy.exe` 会话并 `@HANDOFF_*.md` 续跑。
 4. **随时查看历史全过程**
    - 每次运行在 `data/alphaforge_v4_runs/<run_id>/` 自动生成 **`TIMELINE.md`**（含每代会话 ID、峰值上下文、交接文档、`/learn` 提案、逐轮摘要）与 `state.json`。
+   - 入队成功即时保存 **`JOBOS_RECEIPTS.jsonl`**。`COMPLETED_QUEUE_HANDOFF` 表示广州已回执，回测结果由后续巡检读回。AGY 首轮超时记录为 `FAILED_TIMEOUT`，已收到的回执仍可查询。
    - 本机速报为 `docs/agy_os_autopilot/LATEST_STATUS.md`，启动与每轮结束后自动刷新。
 
 - **提交筛选边界**：仅筛选 **RA** 或 **ATOM**（单数据集）；**未明确说明开启 PPA 时严禁触碰或改动 PPA**；全过线自动 `PATCH` 标签与别名（**双2 `Sh>2 & Fit>2` 置顶高亮**），任何情况下严禁自动调用 `/submit`。
