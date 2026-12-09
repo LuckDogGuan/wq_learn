@@ -34,7 +34,7 @@
    - `EXCLUSIVE_PC` 是单独的人工排障入口。常规精选走 `S34/FULL`，广州日终流程在确认回测额度与在途收口后处理正式检查。ARC 也由人工单独安排。
    - **单轮定时模式**（对接每天 3 次巡检 `08:10 / 13:10 / 19:10 CST`）：`--mode once --execute`
    - **连续无人值守模式**：`--mode continuous --max-generations 4 --max-hours 4 --execute`
-   - **上下文与学习治理**：每轮实时读取 `antigravity-cli/brain/<cid>/.../transcript.jsonl`，达到 **30%**（或单代轮次上限）自动：① 写回 `[有效]/[无效]` 至 `OPTIMIZATION_LEDGER.json` 并生成 `.scratch/handoffs/HANDOFF_*.md`；② 自动调用无头 **`/learn`** 并将 `learning_proposal.md` 归档至 `data/alphaforge_v4_runs/<run_id>/learn_proposals/`；③ 自动重启全新 0% `agy.exe` 会话并 `@HANDOFF_*.md` 续跑。
+   - **上下文与学习治理**：每轮实时读取 `antigravity-cli/brain/<cid>/.../transcript.jsonl`，达到 **30%**（或单代轮次上限）自动：① 写回 `[有效]/[无效]` 至 `OPTIMIZATION_LEDGER.json` 并生成 `docs/agy_os_autopilot/handoffs/HANDOFF_*.md`；② 自动调用无头 **`/learn`** 并将 `learning_proposal.md` 归档至 `data/alphaforge_v4_runs/<run_id>/learn_proposals/`；③ 自动重启全新 0% `agy.exe` 会话并 `@HANDOFF_*.md` 续跑。
 4. **随时查看历史全过程**
    - 每次运行在 `data/alphaforge_v4_runs/<run_id>/` 自动生成 **`TIMELINE.md`**（含每代会话 ID、峰值上下文、交接文档、`/learn` 提案、逐轮摘要）与 `state.json`。
    - 入队成功即时保存 **`JOBOS_RECEIPTS.jsonl`**。`COMPLETED_QUEUE_HANDOFF` 表示广州已回执，回测结果由后续巡检读回。AGY 首轮超时记录为 `FAILED_TIMEOUT`，已收到的回执仍可查询。

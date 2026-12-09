@@ -1,0 +1,68 @@
+{
+  "batch_id": "S3-GLB-DLRFR-D2-V2-20261209-002",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "dataset_id": "dl_riskfree_returns",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "decay": 0,
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "simulationMode": "FULL",
+    "testPeriod": "P0Y0M",
+    "neutralization": "COUNTRY"
+  },
+  "items": [
+    {
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), subindustry))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "MPd56P66",
+      "single_changed_axis": "neut_COUNTRY_MPd56P66",
+      "categories": [
+        "other"
+      ]
+    },
+    {
+      "expression": "reverse(group_zscore(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), sector))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "MPd5d0vo",
+      "single_changed_axis": "neut_COUNTRY_MPd5d0vo",
+      "categories": [
+        "other"
+      ]
+    },
+    {
+      "expression": "group_zscore(ts_decay_linear(ts_backfill(probability_label2_3quantile_60day_ohlcv_img, 21), 10), sector)",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label2_3quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "MPd5d0vo",
+      "single_changed_axis": "twin_label2_3q60_native_pos_COUNTRY",
+      "categories": [
+        "other"
+      ]
+    },
+    {
+      "expression": "group_zscore(ts_decay_linear(ts_backfill(quantile_label_5bucket_60day_ohlcv_img_2, 21), 10), sector)",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "quantile_label_5bucket_60day_ohlcv_img_2",
+      "parent_baseline_alpha_id": "MPd5d0vo",
+      "single_changed_axis": "twin_5bucket60_ac68_COUNTRY",
+      "categories": [
+        "other"
+      ]
+    }
+  ]
+}
