@@ -1,0 +1,1471 @@
+{
+  "observed_at_bjt": "2026-12-09T13:57:54.020074+08:00",
+  "snapshot_file": "snapshot_20261209_135614.json",
+  "total_submissions": 273,
+  "weighted_count": 50,
+  "weighted_ids_match_dec05": true,
+  "weighted_statuses": {
+    "Unstable Output": 18,
+    "Active": 31,
+    "Failed": 1
+  },
+  "weighted_horizon_ge_60": [],
+  "by_model_status": {
+    "deepseek.v3.2": {
+      "Unstable Output": 7,
+      "Active": 9
+    },
+    "gemini-3.8-flash": {
+      "Active": 4,
+      "Unstable Output": 1
+    },
+    "moonshotai.kimi-k2.5": {
+      "Active": 2
+    },
+    "qwen.qwen3-235b-a22b-2507-v1:0": {
+      "Active": 2
+    },
+    "us.anthropic.claude-fable-5": {
+      "Unstable Output": 5,
+      "Active": 5
+    },
+    "us.anthropic.claude-opus-4-8": {
+      "Active": 6,
+      "Unstable Output": 2
+    },
+    "us.anthropic.claude-sonnet-5": {
+      "Unstable Output": 2,
+      "Active": 1
+    },
+    "us.deepseek.r1-v1:0": {
+      "Failed": 1
+    },
+    "zai.glm-5": {
+      "Active": 2,
+      "Unstable Output": 1
+    }
+  },
+  "by_freq_status": {
+    "daily": {
+      "Active": 31
+    },
+    "weekly": {
+      "Unstable Output": 18,
+      "Failed": 1
+    }
+  },
+  "failed_weighted": [
+    {
+      "id": "DG13xQy",
+      "strategy": "AM504 CHN Cash-Backed Value Convergence",
+      "name": "AM504 CHN Cash-Backed Value Convergence | R20261203 H<60 DeepSeek R1",
+      "status": "Failed",
+      "weight": "1.00",
+      "modelFamily": "us.deepseek.r1-v1:0",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:28.717870-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": true,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    }
+  ],
+  "unstable_weighted": [
+    {
+      "id": "yvwzwQB",
+      "strategy": "AM101 ML Forecast Term-Spread USA",
+      "name": "AM101 ML Forecast Term-Spread USA | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:14.551748-05:00",
+      "sampleCount": 10,
+      "minHorizon": 44,
+      "maxHorizon": 52,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yEOaO9D",
+      "strategy": "AM104 ML Forecast Single-Leg Margin USA",
+      "name": "AM104 ML Forecast Single-Leg Margin USA | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:15.293918-05:00",
+      "sampleCount": 10,
+      "minHorizon": 41,
+      "maxHorizon": 49,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ynxz9aD",
+      "strategy": "AM109 Operating Cash Flow Depth USA",
+      "name": "AM109 Operating Cash Flow Depth USA | R20261202 R10 Claude Sonnet 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-sonnet-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:12:01.969148-05:00",
+      "sampleCount": 10,
+      "minHorizon": 51,
+      "maxHorizon": 59,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DNxj07y",
+      "strategy": "AM110 Analyst Price-Target EV Gap USA",
+      "name": "AM110 Analyst Price-Target EV Gap USA | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:55.031841-05:00",
+      "sampleCount": 10,
+      "minHorizon": 46,
+      "maxHorizon": 54,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "Blpzd8B",
+      "strategy": "AM111 FCF Yield Discipline USA",
+      "name": "AM111 FCF Yield Discipline USA | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:55.948952-05:00",
+      "sampleCount": 10,
+      "minHorizon": 49,
+      "maxHorizon": 57,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "D9Z6Y14",
+      "strategy": "AM204 Insider Cluster Buying Europe",
+      "name": "AM204 Insider Cluster Buying Europe | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:25.462501-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4bGWnry",
+      "strategy": "AM205 Gross-Profitability Quality Europe",
+      "name": "AM205 Gross-Profitability Quality Europe | R20261203 H<60 Claude Opus 4.8",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:39.292197-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yW1XMND",
+      "strategy": "AM206 Sector-Relative One-Year Reversal Europe",
+      "name": "AM206 Sector-Relative One-Year Reversal Europe | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:44.813592-05:00",
+      "sampleCount": 10,
+      "minHorizon": 51,
+      "maxHorizon": 59,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yQZlMXB",
+      "strategy": "AM208 Accruals-Quality Filter Europe",
+      "name": "AM208 Accruals-Quality Filter Europe | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:28.447821-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DrpzYmy",
+      "strategy": "AM304 Low-Volatility Quality Ballast Global",
+      "name": "AM304 Low-Volatility Quality Ballast Global | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:29.240220-05:00",
+      "sampleCount": 10,
+      "minHorizon": 51,
+      "maxHorizon": 59,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4ZPl6ZB",
+      "strategy": "AM305 Labor-Flow Net Reversal Global",
+      "name": "AM305 Labor-Flow Net Reversal Global | R20261202 R10 Gemini 3.8 Flash",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "gemini-3.8-flash",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:31.277112-05:00",
+      "sampleCount": 10,
+      "minHorizon": 44,
+      "maxHorizon": 52,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yajP6wB",
+      "strategy": "AM306 Insider Aggregate Value Global",
+      "name": "AM306 Insider Aggregate Value Global | R20261202 R10 Claude Sonnet 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-sonnet-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:12:10.987792-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ywKJPQy",
+      "strategy": "AM310 Cross-Market Quality-Value Blend Global",
+      "name": "AM310 Cross-Market Quality-Value Blend Global | R20261203 H<60 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:09.599411-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ypY1ZvB",
+      "strategy": "AM401 Intrinsic-Value Relative Ranking GBR",
+      "name": "AM401 Intrinsic-Value Relative Ranking GBR | R20261203 H<60 GLM 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "zai.glm-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:35:54.051412-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yEOa19D",
+      "strategy": "AM405 Cash-Conversion Quality GBR",
+      "name": "AM405 Cash-Conversion Quality GBR | R20261202 R10 Claude Opus 4.8",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:12:19.175691-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "B3Q6wg4",
+      "strategy": "AM408 Smart-estimates Yield Composite GBR",
+      "name": "AM408 Smart-estimates Yield Composite GBR | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:34.608693-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "y856b7B",
+      "strategy": "AM502 Broad Quality Value Asia",
+      "name": "AM502 Broad Quality Value Asia | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:37.909677-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ynxOQaD",
+      "strategy": "AM508 Asia Dividend-Quality Value",
+      "name": "AM508 Asia Dividend-Quality Value | R20261203 H<60 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:19.504598-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    }
+  ],
+  "dec05_failed_now": [
+    {
+      "id": "BlpRQ7B",
+      "strategy": "AM301 Event Sentiment Sector Signals Global",
+      "name": "AM301 Event Sentiment Sector Signals Global | R20261203 Sample Fix",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-02T20:37:07.339255-05:00",
+      "sampleCount": 10,
+      "minHorizon": 12,
+      "maxHorizon": 16,
+      "was_failed_on_1205": true,
+      "history_count": 4,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "BLVXjL4",
+      "strategy": "AM407 Industry-Decay Steady Compounders GBR",
+      "name": "AM407 Industry-Decay Steady Compounders GBR | R20261202 R10 Qwen3 235B",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "qwen.qwen3-235b-a22b-2507-v1:0",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:21.638906-05:00",
+      "sampleCount": 10,
+      "minHorizon": 26,
+      "maxHorizon": 34,
+      "was_failed_on_1205": true,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DNx5ggy",
+      "strategy": "AM501 Short-Term Reversal Asia Pacific",
+      "name": "AM501 Short-Term Reversal Asia Pacific | R20261203 Sample Fix",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-02T20:37:01.065084-05:00",
+      "sampleCount": 10,
+      "minHorizon": 7,
+      "maxHorizon": 11,
+      "was_failed_on_1205": true,
+      "history_count": 4,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DG13xQy",
+      "strategy": "AM504 CHN Cash-Backed Value Convergence",
+      "name": "AM504 CHN Cash-Backed Value Convergence | R20261203 H<60 DeepSeek R1",
+      "status": "Failed",
+      "weight": "1.00",
+      "modelFamily": "us.deepseek.r1-v1:0",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:28.717870-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": true,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "BKl838D",
+      "strategy": "AM507 ASI Fresh Forecast Upgrades",
+      "name": "AM507 ASI Fresh Forecast Upgrades | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:40.144935-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": true,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    }
+  ],
+  "weighted_details": [
+    {
+      "id": "yvwzwQB",
+      "strategy": "AM101 ML Forecast Term-Spread USA",
+      "name": "AM101 ML Forecast Term-Spread USA | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:14.551748-05:00",
+      "sampleCount": 10,
+      "minHorizon": 44,
+      "maxHorizon": 52,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4MM8OL4",
+      "strategy": "AM102 Short-Sale Crowding Reversal USA",
+      "name": "AM102 Short-Sale Crowding Reversal USA | R20261202 R10 Claude Opus 4.8",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:52.294225-05:00",
+      "sampleCount": 10,
+      "minHorizon": 12,
+      "maxHorizon": 20,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DkEmdgy",
+      "strategy": "AM103 Post-Earnings Pattern Drift USA",
+      "name": "AM103 Post-Earnings Pattern Drift USA | R20261202 R10 Gemini 3.8 Flash",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "gemini-3.8-flash",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:57.745404-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yEOaO9D",
+      "strategy": "AM104 ML Forecast Single-Leg Margin USA",
+      "name": "AM104 ML Forecast Single-Leg Margin USA | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:15.293918-05:00",
+      "sampleCount": 10,
+      "minHorizon": 41,
+      "maxHorizon": 49,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yYLk6v4",
+      "strategy": "AM105 Supply-Chain Authority Spread USA",
+      "name": "AM105 Supply-Chain Authority Spread USA | R20261202 R10 Claude Fable 5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:53.646806-05:00",
+      "sampleCount": 10,
+      "minHorizon": 26,
+      "maxHorizon": 34,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ypYzmvB",
+      "strategy": "AM106 Continuous Chart-Return Signal USA",
+      "name": "AM106 Continuous Chart-Return Signal USA | R20261202 R10 Gemini 3.8 Flash",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "gemini-3.8-flash",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:00.455439-05:00",
+      "sampleCount": 10,
+      "minHorizon": 16,
+      "maxHorizon": 24,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ydk7p24",
+      "strategy": "AM107 Quarterly EPS Revision Velocity USA",
+      "name": "AM107 Quarterly EPS Revision Velocity USA | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:16.294753-05:00",
+      "sampleCount": 10,
+      "minHorizon": 12,
+      "maxHorizon": 16,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ywKzqQy",
+      "strategy": "AM108 Leverage-Delta Reversal USA",
+      "name": "AM108 Leverage-Delta Reversal USA | R20261202 R10 Claude Fable 5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:01.207040-05:00",
+      "sampleCount": 10,
+      "minHorizon": 8,
+      "maxHorizon": 12,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ynxz9aD",
+      "strategy": "AM109 Operating Cash Flow Depth USA",
+      "name": "AM109 Operating Cash Flow Depth USA | R20261202 R10 Claude Sonnet 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-sonnet-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:12:01.969148-05:00",
+      "sampleCount": 10,
+      "minHorizon": 51,
+      "maxHorizon": 59,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DNxj07y",
+      "strategy": "AM110 Analyst Price-Target EV Gap USA",
+      "name": "AM110 Analyst Price-Target EV Gap USA | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:55.031841-05:00",
+      "sampleCount": 10,
+      "minHorizon": 46,
+      "maxHorizon": 54,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "Blpzd8B",
+      "strategy": "AM111 FCF Yield Discipline USA",
+      "name": "AM111 FCF Yield Discipline USA | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:55.948952-05:00",
+      "sampleCount": 10,
+      "minHorizon": 49,
+      "maxHorizon": 57,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "BLVXWL4",
+      "strategy": "AM112 Five-Day Liquidity Reversal USA",
+      "name": "AM112 Five-Day Liquidity Reversal USA | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:19.267560-05:00",
+      "sampleCount": 10,
+      "minHorizon": 4,
+      "maxHorizon": 8,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DG18PQy",
+      "strategy": "AM113 Residual-Mean Reversion USA",
+      "name": "AM113 Residual-Mean Reversion USA | R20261202 R10 Gemini 3.8 Flash",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "gemini-3.8-flash",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:04.442724-05:00",
+      "sampleCount": 10,
+      "minHorizon": 12,
+      "maxHorizon": 16,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yRjaMjy",
+      "strategy": "AM115 Margin-Compression Bottoming USA",
+      "name": "AM115 Margin-Compression Bottoming USA | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:21.223719-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4xOzqqD",
+      "strategy": "AM116 Institutional Accumulation Shadow USA",
+      "name": "AM116 Institutional Accumulation Shadow USA | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:23.018446-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4OQmQgB",
+      "strategy": "AM201 ML Quantile Cross-Section Europe",
+      "name": "AM201 ML Quantile Cross-Section Europe | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:04:20.811457-05:00",
+      "sampleCount": 10,
+      "minHorizon": 7,
+      "maxHorizon": 11,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DjzwvoD",
+      "strategy": "AM202 Securities-Lending Contrarian Europe",
+      "name": "AM202 Securities-Lending Contrarian Europe | R20261202 R10 GLM 5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "zai.glm-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:07.273166-05:00",
+      "sampleCount": 10,
+      "minHorizon": 28,
+      "maxHorizon": 36,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4OQmOYB",
+      "strategy": "AM203 Model-Valuation Dispersion Europe",
+      "name": "AM203 Model-Valuation Dispersion Europe | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:24.511558-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "D9Z6Y14",
+      "strategy": "AM204 Insider Cluster Buying Europe",
+      "name": "AM204 Insider Cluster Buying Europe | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:25.462501-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4bGWnry",
+      "strategy": "AM205 Gross-Profitability Quality Europe",
+      "name": "AM205 Gross-Profitability Quality Europe | R20261203 H<60 Claude Opus 4.8",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:39.292197-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yW1XMND",
+      "strategy": "AM206 Sector-Relative One-Year Reversal Europe",
+      "name": "AM206 Sector-Relative One-Year Reversal Europe | R20261202 R10 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:44.813592-05:00",
+      "sampleCount": 10,
+      "minHorizon": 51,
+      "maxHorizon": 59,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "45n6xMy",
+      "strategy": "AM207 Quantile-Headroom Spread Europe",
+      "name": "AM207 Quantile-Headroom Spread Europe | R20261202 R10 Claude Fable 5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:47.374145-05:00",
+      "sampleCount": 10,
+      "minHorizon": 7,
+      "maxHorizon": 11,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yQZlMXB",
+      "strategy": "AM208 Accruals-Quality Filter Europe",
+      "name": "AM208 Accruals-Quality Filter Europe | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:28.447821-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "BlpRQ7B",
+      "strategy": "AM301 Event Sentiment Sector Signals Global",
+      "name": "AM301 Event Sentiment Sector Signals Global | R20261203 Sample Fix",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-02T20:37:07.339255-05:00",
+      "sampleCount": 10,
+      "minHorizon": 12,
+      "maxHorizon": 16,
+      "was_failed_on_1205": true,
+      "history_count": 4,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4bGPXry",
+      "strategy": "AM302 Forecast-Volume Orthogonal Global",
+      "name": "AM302 Forecast-Volume Orthogonal Global | R20261202 R10 Kimi K2.5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "moonshotai.kimi-k2.5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:08.328075-05:00",
+      "sampleCount": 10,
+      "minHorizon": 12,
+      "maxHorizon": 20,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "y28ZM6D",
+      "strategy": "AM303 Hedge-Model Mind Scores Global",
+      "name": "AM303 Hedge-Model Mind Scores Global | R20261202 R10 Qwen3 235B",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "qwen.qwen3-235b-a22b-2507-v1:0",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:09.420180-05:00",
+      "sampleCount": 10,
+      "minHorizon": 12,
+      "maxHorizon": 20,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DrpzYmy",
+      "strategy": "AM304 Low-Volatility Quality Ballast Global",
+      "name": "AM304 Low-Volatility Quality Ballast Global | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:29.240220-05:00",
+      "sampleCount": 10,
+      "minHorizon": 51,
+      "maxHorizon": 59,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4ZPl6ZB",
+      "strategy": "AM305 Labor-Flow Net Reversal Global",
+      "name": "AM305 Labor-Flow Net Reversal Global | R20261202 R10 Gemini 3.8 Flash",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "gemini-3.8-flash",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:31.277112-05:00",
+      "sampleCount": 10,
+      "minHorizon": 44,
+      "maxHorizon": 52,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yajP6wB",
+      "strategy": "AM306 Insider Aggregate Value Global",
+      "name": "AM306 Insider Aggregate Value Global | R20261202 R10 Claude Sonnet 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-sonnet-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:12:10.987792-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "Bq9z8VB",
+      "strategy": "AM307 Sector Sentiment Rotation Global",
+      "name": "AM307 Sector Sentiment Rotation Global | R20261202 R10 Claude Sonnet 5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-sonnet-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:11.759960-05:00",
+      "sampleCount": 10,
+      "minHorizon": 14,
+      "maxHorizon": 22,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "y77XW2y",
+      "strategy": "AM308 Forecast Dispersion Narrowing Global",
+      "name": "AM308 Forecast Dispersion Narrowing Global | R20261202 R10 GLM 5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "zai.glm-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:12.744794-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yzKoZEB",
+      "strategy": "AM309 Earnings-Day Volatility Fade Global",
+      "name": "AM309 Earnings-Day Volatility Fade Global | R20261202 R10 Gemini 3.8 Flash",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "gemini-3.8-flash",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:13.828193-05:00",
+      "sampleCount": 10,
+      "minHorizon": 8,
+      "maxHorizon": 12,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ywKJPQy",
+      "strategy": "AM310 Cross-Market Quality-Value Blend Global",
+      "name": "AM310 Cross-Market Quality-Value Blend Global | R20261203 H<60 Claude Fable 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:09.599411-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ypY1ZvB",
+      "strategy": "AM401 Intrinsic-Value Relative Ranking GBR",
+      "name": "AM401 Intrinsic-Value Relative Ranking GBR | R20261203 H<60 GLM 5",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "zai.glm-5",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:35:54.051412-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "BAja9XD",
+      "strategy": "AM402 Analyst Revision Breadth GBR",
+      "name": "AM402 Analyst Revision Breadth GBR | R20261202 R10 Claude Opus 4.8",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:15.953501-05:00",
+      "sampleCount": 10,
+      "minHorizon": 25,
+      "maxHorizon": 33,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yo8z7bB",
+      "strategy": "AM403 Intrinsic-Value Convergence Velocity GBR",
+      "name": "AM403 Intrinsic-Value Convergence Velocity GBR | R20261202 R10 Claude Opus 4.8",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:16.998865-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yvwz8QB",
+      "strategy": "AM404 Rating-Momentum Reversal GBR",
+      "name": "AM404 Rating-Momentum Reversal GBR | R20261202 R10 Claude Opus 4.8",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:17.947712-05:00",
+      "sampleCount": 10,
+      "minHorizon": 16,
+      "maxHorizon": 24,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yEOa19D",
+      "strategy": "AM405 Cash-Conversion Quality GBR",
+      "name": "AM405 Cash-Conversion Quality GBR | R20261202 R10 Claude Opus 4.8",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:12:19.175691-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ydk7X24",
+      "strategy": "AM406 Analyst Note NLP Sentiment GBR",
+      "name": "AM406 Analyst Note NLP Sentiment GBR | R20261202 R10 Kimi K2.5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "moonshotai.kimi-k2.5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:20.515242-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "BLVXjL4",
+      "strategy": "AM407 Industry-Decay Steady Compounders GBR",
+      "name": "AM407 Industry-Decay Steady Compounders GBR | R20261202 R10 Qwen3 235B",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "qwen.qwen3-235b-a22b-2507-v1:0",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:21.638906-05:00",
+      "sampleCount": 10,
+      "minHorizon": 26,
+      "maxHorizon": 34,
+      "was_failed_on_1205": true,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "B3Q6wg4",
+      "strategy": "AM408 Smart-estimates Yield Composite GBR",
+      "name": "AM408 Smart-estimates Yield Composite GBR | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:34.608693-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yRja3jy",
+      "strategy": "AM409 Early Revision-Mover GBR",
+      "name": "AM409 Early Revision-Mover GBR | R20261202 R10 Claude Fable 5",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-fable-5",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:12:22.596101-05:00",
+      "sampleCount": 10,
+      "minHorizon": 14,
+      "maxHorizon": 22,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DNx5ggy",
+      "strategy": "AM501 Short-Term Reversal Asia Pacific",
+      "name": "AM501 Short-Term Reversal Asia Pacific | R20261203 Sample Fix",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-02T20:37:01.065084-05:00",
+      "sampleCount": 10,
+      "minHorizon": 7,
+      "maxHorizon": 11,
+      "was_failed_on_1205": true,
+      "history_count": 4,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "y856b7B",
+      "strategy": "AM502 Broad Quality Value Asia",
+      "name": "AM502 Broad Quality Value Asia | R20261202 R10 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-01T20:11:37.909677-05:00",
+      "sampleCount": 10,
+      "minHorizon": 48,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "Bek2mO4",
+      "strategy": "AM503 CHN Quality-Momentum Margin",
+      "name": "AM503 CHN Quality-Momentum Margin | R20261202 R10 Claude Opus 4.8",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:50.590969-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "DG13xQy",
+      "strategy": "AM504 CHN Cash-Backed Value Convergence",
+      "name": "AM504 CHN Cash-Backed Value Convergence | R20261203 H<60 DeepSeek R1",
+      "status": "Failed",
+      "weight": "1.00",
+      "modelFamily": "us.deepseek.r1-v1:0",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:28.717870-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": true,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "4JMXqOD",
+      "strategy": "AM506 ASI Sector-Panic Reversal",
+      "name": "AM506 ASI Sector-Panic Reversal | R20261202 R10 Claude Opus 4.8",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "us.anthropic.claude-opus-4-8",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:51.361941-05:00",
+      "sampleCount": 10,
+      "minHorizon": 7,
+      "maxHorizon": 11,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "BKl838D",
+      "strategy": "AM507 ASI Fresh Forecast Upgrades",
+      "name": "AM507 ASI Fresh Forecast Upgrades | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:40.144935-05:00",
+      "sampleCount": 10,
+      "minHorizon": 24,
+      "maxHorizon": 32,
+      "was_failed_on_1205": true,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "ynxOQaD",
+      "strategy": "AM508 Asia Dividend-Quality Value",
+      "name": "AM508 Asia Dividend-Quality Value | R20261203 H<60 DeepSeek V3.2",
+      "status": "Unstable Output",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "weekly",
+      "lastModified": "2026-12-03T02:36:19.504598-05:00",
+      "sampleCount": 10,
+      "minHorizon": 40,
+      "maxHorizon": 56,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-10",
+        "weight": 1.0
+      }
+    },
+    {
+      "id": "yPQlNwB",
+      "strategy": "AM510 Asia Quality-Reversal Blend",
+      "name": "AM510 Asia Quality-Reversal Blend | R20261202 R10 DeepSeek V3.2",
+      "status": "Active",
+      "weight": "1.00",
+      "modelFamily": "deepseek.v3.2",
+      "updateFrequency": "daily",
+      "lastModified": "2026-12-01T20:11:42.229593-05:00",
+      "sampleCount": 10,
+      "minHorizon": 18,
+      "maxHorizon": 26,
+      "was_failed_on_1205": false,
+      "history_count": 5,
+      "latest_history": {
+        "date": "2026-12-09",
+        "weight": 1.0
+      }
+    }
+  ]
+}

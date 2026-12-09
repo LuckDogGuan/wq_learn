@@ -1,0 +1,217 @@
+{
+  "us.anthropic.claude-fable-5": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Fable 5"
+  },
+  "us.anthropic.claude-haiku-4-5-20251001-v1:0": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Haiku 4.5"
+  },
+  "us.anthropic.claude-opus-4-5-20251101-v1:0": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Opus 4.5"
+  },
+  "us.anthropic.claude-opus-4-6-v1": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Opus 4.6"
+  },
+  "us.anthropic.claude-opus-4-7": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Opus 4.7"
+  },
+  "us.anthropic.claude-opus-4-8": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Opus 4.8"
+  },
+  "us.anthropic.claude-sonnet-4-5-20250929-v1:0": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Sonnet 4.5"
+  },
+  "us.anthropic.claude-sonnet-4-6": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Sonnet 4.6"
+  },
+  "us.anthropic.claude-sonnet-5": {
+    "family": "claude",
+    "family_label": "Claude",
+    "label": "Claude Sonnet 5"
+  },
+  "us.deepseek.r1-v1:0": {
+    "family": "deepseek",
+    "family_label": "DeepSeek",
+    "label": "DeepSeek R1"
+  },
+  "deepseek.v3-v1:0": {
+    "family": "deepseek",
+    "family_label": "DeepSeek",
+    "label": "DeepSeek V3.1"
+  },
+  "deepseek.v3.2": {
+    "family": "deepseek",
+    "family_label": "DeepSeek",
+    "label": "DeepSeek V3.2"
+  },
+  "gemini-2.5-flash": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 2.5 Flash"
+  },
+  "gemini-2.5-flash-lite": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 2.5 Flash-Lite"
+  },
+  "gemini-2.5-pro": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 2.5 Pro"
+  },
+  "gemini-3.1-flash-lite": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 3.1 Flash-Lite"
+  },
+  "gemini-3.5-flash": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 3.5 Flash"
+  },
+  "gemini-3.5-flash-lite": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 3.5 Flash-Lite"
+  },
+  "gemini-3.6-flash": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 3.6 Flash"
+  },
+  "gemini-3.8-flash": {
+    "family": "gemini",
+    "family_label": "Gemini",
+    "label": "Gemini 3.8 Flash"
+  },
+  "zai.glm-4.7": {
+    "family": "glm",
+    "family_label": "GLM",
+    "label": "GLM 4.7"
+  },
+  "zai.glm-4.7-flash": {
+    "family": "glm",
+    "family_label": "GLM",
+    "label": "GLM 4.7 Flash"
+  },
+  "zai.glm-5": {
+    "family": "glm",
+    "family_label": "GLM",
+    "label": "GLM 5"
+  },
+  "gpt-4o": {
+    "family": "gpt",
+    "family_label": "GPT",
+    "label": "GPT 4o"
+  },
+  "moonshot.kimi-k2-thinking": {
+    "family": "kimi",
+    "family_label": "Kimi",
+    "label": "Kimi K2 Thinking"
+  },
+  "moonshotai.kimi-k2.5": {
+    "family": "kimi",
+    "family_label": "Kimi",
+    "label": "Kimi K2.5"
+  },
+  "meta.llama3-70b-instruct-v1:0": {
+    "family": "llama",
+    "family_label": "Llama",
+    "label": "Llama 3 70B Instruct"
+  },
+  "meta.llama3-8b-instruct-v1:0": {
+    "family": "llama",
+    "family_label": "Llama",
+    "label": "Llama 3 8B Instruct"
+  },
+  "us.meta.llama3-1-70b-instruct-v1:0": {
+    "family": "llama",
+    "family_label": "Llama",
+    "label": "Llama 3.1 70B Instruct"
+  },
+  "us.meta.llama3-1-8b-instruct-v1:0": {
+    "family": "llama",
+    "family_label": "Llama",
+    "label": "Llama 3.1 8B Instruct"
+  },
+  "us.meta.llama3-3-70b-instruct-v1:0": {
+    "family": "llama",
+    "family_label": "Llama",
+    "label": "Llama 3.3 70B Instruct"
+  },
+  "us.meta.llama4-maverick-17b-instruct-v1:0": {
+    "family": "llama",
+    "family_label": "Llama",
+    "label": "Llama 4 Maverick 17B Instruct"
+  },
+  "us.meta.llama4-scout-17b-instruct-v1:0": {
+    "family": "llama",
+    "family_label": "Llama",
+    "label": "Llama 4 Scout 17B Instruct"
+  },
+  "nvidia.nemotron-super-3-120b": {
+    "family": "nemotron",
+    "family_label": "Nemotron",
+    "label": "NVIDIA Nemotron 3 Super 120B"
+  },
+  "nvidia.nemotron-nano-12b-v2": {
+    "family": "nemotron",
+    "family_label": "Nemotron",
+    "label": "NVIDIA Nemotron Nano 12B v2 VL BF16"
+  },
+  "nvidia.nemotron-nano-3-30b": {
+    "family": "nemotron",
+    "family_label": "Nemotron",
+    "label": "NVIDIA Nemotron Nano 3 30B"
+  },
+  "nvidia.nemotron-nano-9b-v2": {
+    "family": "nemotron",
+    "family_label": "Nemotron",
+    "label": "NVIDIA Nemotron Nano 9B v2"
+  },
+  "qwen.qwen3-235b-a22b-2507-v1:0": {
+    "family": "qwen",
+    "family_label": "Qwen",
+    "label": "Qwen3 235B A22B 2507"
+  },
+  "qwen.qwen3-32b-v1:0": {
+    "family": "qwen",
+    "family_label": "Qwen",
+    "label": "Qwen3 32B"
+  },
+  "qwen.qwen3-coder-30b-a3b-v1:0": {
+    "family": "qwen",
+    "family_label": "Qwen",
+    "label": "Qwen3 Coder 30B A3B Instruct"
+  },
+  "qwen.qwen3-coder-480b-a35b-v1:0": {
+    "family": "qwen",
+    "family_label": "Qwen",
+    "label": "Qwen3 Coder 480B A35B Instruct"
+  },
+  "qwen.qwen3-next-80b-a3b": {
+    "family": "qwen",
+    "family_label": "Qwen",
+    "label": "Qwen3 Next 80B A3B"
+  },
+  "qwen.qwen3-vl-235b-a22b": {
+    "family": "qwen",
+    "family_label": "Qwen",
+    "label": "Qwen3 VL 235B A22B"
+  }
+}
