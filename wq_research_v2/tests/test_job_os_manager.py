@@ -28,6 +28,28 @@ def enqueue(manager, directory, job_id, *, region="EUR", band="S12", priority=10
     )
 
 
+def test_migration_keeps_legacy_pc_manual_and_persists_explicit_policy(tmp_path):
+    path = tmp_path / "queue.db"
+    manager = JobOSManager(path)
+    manager.enqueue_job("LEGACY-PC", "Existing PC", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "LEGACY-PC-", 1,
+                        priority=1, alpha_ids=["Test1"])
+    regular = enqueue(manager, tmp_path, "regular")
+    with sqlite3.connect(path) as db:
+        db.execute("ALTER TABLE managed_jobs DROP COLUMN auto_pc")
+        db.execute("ALTER TABLE managed_jobs DROP COLUMN handoff")
+
+    manager = JobOSManager(path)
+    assert not manager.get_job("LEGACY-PC").auto_pc
+    assert manager.get_job("LEGACY-PC").handoff == "AUTO"
+    assert manager.priority_candidates({}, DailyStageBudget(), ("EUR",), ()) == ((), None, None)
+    picked = manager.set_priority(regular.job_id, 1, handoff="NEXT_BATCH")
+    assert picked.resolved_handoff({"total": 1}) == "NEXT_BATCH"
+    assert JobOSManager(path).get_job(regular.job_id) == picked
+    with pytest.raises(ValueError, match="at most four"):
+        manager.enqueue_job("BIG-PC", "PC", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "BIG-PC-", 5,
+                            priority=1, alpha_ids=[f"Test{i}" for i in range(5)], auto_pc=True)
+
+
 def test_transitions_and_recovery_are_audited_once(tmp_path):
     path = tmp_path / "queue.db"
     manager = JobOSManager(path)

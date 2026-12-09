@@ -2438,7 +2438,8 @@ def run_job_os_loop(
     from wq_research_v2.multiday_queue import ROLLING_REGION_ORDERS, field_categories, refill_queue, refresh_rotation_pending
     from wq_research_v2.progress_estimator import estimate_progress, next_ny_rollover
     from wq_research_v2.runtime_control import (
-        PLATFORM_LOCK_FILENAME, RuntimeControl, WorkerPoolBusyError, platform_drain_blockers, platform_worker_lock,
+        PLATFORM_LOCK_FILENAME, RuntimeControl, WorkerPoolBusyError, exclusive_platform_worker,
+        platform_drain_blockers, platform_worker_lock,
     )
 
     ledger = LedgerStore(ledger_path)
@@ -2461,6 +2462,7 @@ def run_job_os_loop(
     totals = {"batches_executed": 0, "total_completed": 0, "total_unobserved": 0, "jobs_completed": 0}
     active_region = None
     active_job_id = None
+    active_job_ids: tuple[str, ...] = ()
     last_state = None
     last_progress = float("-inf")
     last_refill = float("-inf")
@@ -2471,6 +2473,9 @@ def run_job_os_loop(
     last_pc_rescue = float("-inf")
     rotation_waiting: set[str] = set()
     current_rotation = None
+    priority_handoff: dict[str, Any] = {}
+    exclusive_pc: dict[str, Any] = {}
+    pc_retry: tuple[str, float] = ("", 0.0)
 
     def open_session() -> None:
         nonlocal auth
@@ -2489,6 +2494,49 @@ def run_job_os_loop(
         if auth is not None:
             platform_session.close()
             auth = None
+
+    def set_active_jobs(job_ids: tuple[str, ...]) -> None:
+        nonlocal active_job_ids
+        for job_id in active_job_ids:
+            if job_id not in job_ids and manager.get_job(job_id).state == "RUNNING":
+                try:
+                    manager.yield_job(job_id, "Dispatch switched at the batch boundary")
+                except ValueError:
+                    pass
+        active_job_ids = job_ids
+
+    def defer_pc(job_id: str, state: str, detail: str) -> None:
+        nonlocal exclusive_pc, pc_retry
+        exclusive_pc = {"job_id": job_id, "state": state, "detail": detail}
+        pc_retry = (job_id, time.monotonic() + 60)
+
+    def priority_scope(usage: dict[str, Any], control: Any):
+        current, urgent, pc = manager.priority_candidates(
+            usage, control.budget, region_order, active_job_ids,
+            excluded=rotation_waiting, max_slots=control.max_slots,
+        )
+        if pc is not None:
+            if pc_retry[0] == pc.job_id and time.monotonic() < pc_retry[1]:
+                pc = None
+            else:
+                # Already-posted batches are expected during a wave. Unknown platform terminal
+                # results are different: draining this wave cannot make those exclusive-safe.
+                with ledger._lock:
+                    blockers = platform_drain_blockers(ledger._conn)
+                unknown = next((batch for batch, state in blockers if state == "RESULTS_UNOBSERVED"), None)
+                if unknown is not None:
+                    defer_pc(pc.job_id, "WAITING_FOR_PLATFORM_DRAIN", unknown)
+                    pc = None
+        request = pc or urgent
+        if request is None:
+            return None, None, {}
+        mode = request.resolved_handoff(usage)
+        summary = {"job_id": request.job_id, "mode": mode, "active_job_ids": current}
+        if current and mode == "NEXT_JOB" and request.job_id not in current:
+            return current, None, {**summary, "state": "FINISHING_CURRENT_JOB"}
+        if pc is not None:
+            return (), pc, {**summary, "state": "DRAINING_BEFORE_PC"}
+        return (request.job_id,), None, {**summary, "state": "DISPATCH_PRIORITY"}
 
     def idle(state: str) -> bool:
         nonlocal last_state
@@ -2540,7 +2588,8 @@ def run_job_os_loop(
                         rotation_waiting=sorted(rotation_waiting),
                         rotation=asdict(control.rotation),
                         startup_reconciliation_pending=recovery_pending and bool(_job_os_inflight(ledger, jobs)),
-                        active_region=active_region, active_job_id=active_job_id)
+                        active_region=active_region, active_job_id=active_job_id,
+                        active_job_ids=active_job_ids, priority_handoff=priority_handoff, exclusive_pc=exclusive_pc)
         root.mkdir(parents=True, exist_ok=True)
         target = root / "progress.json"
         temporary = root / "progress.json.tmp"
@@ -2679,15 +2728,52 @@ def run_job_os_loop(
                 recovered = manager.recover_running_jobs()
                 if recovered:
                     remaining = manager.remaining_by_job()
+                    resumed = []
                     for job in recovered:
-                        if job.stage_band != "EXCLUSIVE_PC" and remaining.get(job.job_id) == 0:
-                            try:
-                                manager.start_job(job.job_id)
-                            except ValueError:
-                                continue
+                        try:
+                            manager.start_job(job.job_id)
+                        except ValueError:
+                            continue
+                        if remaining.get(job.job_id) == 0:
                             finish_job(job.job_id, budget.daily_hard_cap)
+                        else:
+                            resumed.append(job.job_id)
+                    active_job_ids = tuple(resumed)
                 if current_est_platform_date() != day:
                     continue
+
+            focus = None
+            previous_handoff = priority_handoff
+            if not control.paused:
+                focus, pc_job, priority_handoff = priority_scope(usage, control)
+                if pc_job is not None:
+                    from wq_research_v2.job_os_exclusive_pc import run_managed_pc
+
+                    close_session()
+                    try:
+                        with exclusive_platform_worker(root / PLATFORM_LOCK_FILENAME, ledger_path):
+                            if controls.load().paused:
+                                continue
+                            set_active_jobs(())
+                            active_job_id = active_region = None
+                            exclusive_pc = {"job_id": pc_job.job_id, "state": "REFRESHING"}
+                            publish_progress(control, usage, "EXCLUSIVE_PC", force=True)
+                            receipt = run_managed_pc(manager, pc_job, root)
+                            exclusive_pc = {"job_id": pc_job.job_id, "state": manager.get_job(pc_job.job_id).state,
+                                            "receipt": receipt}
+                    except WorkerPoolBusyError as exc:
+                        defer_pc(pc_job.job_id, "WAITING_FOR_PLATFORM_DRAIN", str(exc))
+                    except (requests.RequestException, OSError, ValueError) as exc:
+                        pc_state = manager.get_job(pc_job.job_id).state
+                        if pc_state in ("PENDING", "RUNNING"):
+                            defer_pc(pc_job.job_id, "PC_PENDING", type(exc).__name__)
+                        else:
+                            exclusive_pc = {"job_id": pc_job.job_id, "state": pc_state, "detail": type(exc).__name__}
+                    else:
+                        publish_progress(control, usage, "EXCLUSIVE_PC", force=True)
+                        continue
+                    focus, _, priority_handoff = priority_scope(usage, control)
+
             if control.paused or not has_quota:
                 state = "PAUSED" if control.paused else "SLEEP_UNTIL_NY_ROLLOVER"
                 if can_reconcile_cap and not usage.get("official_activity_fresh"):
@@ -2727,19 +2813,12 @@ def run_job_os_loop(
                 last_refill = time.monotonic()
             if control.multi_region_mix:
                 mix_jobs = manager.pick_runnable_jobs_for_mix(
-                    usage, budget, region_order, max_slots=control.max_slots, excluded=rotation_waiting,
+                    usage, budget, region_order, max_slots=control.max_slots, excluded=rotation_waiting, only=focus,
                 )
             else:
                 mix_jobs = []
 
             if len(mix_jobs) >= 2:
-                mix_ids = {mjob.job_id for mjob in mix_jobs}
-                if active_job_id and active_job_id not in mix_ids:
-                    try:
-                        if manager.get_job(active_job_id).state == "RUNNING":
-                            manager.yield_job(active_job_id, "Dispatch switched to multi-region mix wave")
-                    except (KeyError, ValueError):
-                        pass
                 started_mix = []
                 for mjob in mix_jobs:
                     if mjob.state == "PENDING":
@@ -2749,7 +2828,8 @@ def run_job_os_loop(
                             continue
                     started_mix.append(mjob)
                 if len(started_mix) >= 2:
-                    bands_mix = manager.runnable_bands(region_order, None, excluded=rotation_waiting)
+                    set_active_jobs(tuple(mjob.job_id for mjob in started_mix))
+                    bands_mix = manager.runnable_bands(region_order, None, excluded=rotation_waiting, only=focus)
                     total_win = 16 if max_batches is None else min(16, max_batches - totals["batches_executed"])
                     per_job_win = max(2, total_win // len(started_mix))
                     per_job_meta: list[tuple[Any, list[dict[str, Any]], list[int], int, int | None]] = []
@@ -2794,16 +2874,18 @@ def run_job_os_loop(
                         active_region = per_job_meta[0][0].region
                         offered_mix = 0
 
-                        def stop_dispatch_mix() -> bool:
+                        running_mix_ids = {item[0].job_id for item in per_job_meta}
+
+                        def mixed_dispatch_state(live_usage):
                             try:
                                 latest = controls.load()
                             except (OSError, ValueError, TypeError):
-                                return True
+                                return True, None
                             m_caps = dict(latest.region_caps)
                             if has_glb and has_fast:
                                 m_caps["GLB"] = min(m_caps.get("GLB", 1), 1)
                             runner.semaphore.set_limits(latest.max_slots, max_per_region=4, region_caps=m_caps)
-                            return (
+                            if (
                                 latest.paused
                                 or current_est_platform_date() != day
                                 or latest.multi_region_mix != control.multi_region_mix
@@ -2811,7 +2893,13 @@ def run_job_os_loop(
                                 or latest.region_batch_sizes != control.region_batch_sizes
                                 or latest.rollout_phase != control.rollout_phase
                                 or latest.rotation != control.rotation
-                            )
+                            ):
+                                return True, None
+                            target, _, _ = priority_scope(live_usage, latest)
+                            return target is not None and not running_mix_ids.issubset(target), target
+
+                        def stop_dispatch_mix() -> bool:
+                            return mixed_dispatch_state(usage)[0]
 
                         if stop_dispatch_mix():
                             continue
@@ -2824,16 +2912,15 @@ def run_job_os_loop(
                             if not idle("WAITING_FOR_WORKER_POOL"):
                                 break
                             continue
-                        publish_progress(control, usage, "RUNNING", force=last_state != "RUNNING")
+                        publish_progress(control, usage, "RUNNING",
+                                         force=last_state != "RUNNING" or priority_handoff != previous_handoff)
                         last_state = "RUNNING"
 
                         def guard_mix(batch_id: str, tasks: list[dict[str, Any]]) -> bool:
                             nonlocal offered_mix
                             with guard_lock:
-                                if stop_dispatch_mix():
-                                    return False
                                 b_job = batch_to_job.get(batch_id)
-                                if b_job is None:
+                                if b_job is None or manager.get_job(b_job.job_id).state != "RUNNING":
                                     return False
                                 try:
                                     latest = controls.load().budget
@@ -2843,7 +2930,12 @@ def run_job_os_loop(
                                 outstanding_offers = max(0, local_usage["total"] + offered_mix - live["total"])
                                 live["stage12" if b_job.stage_band == "S12" else "stage34"] += outstanding_offers
                                 live = official_quota.reconcile(day, live, latest, offered=outstanding_offers)
-                                live_bands = manager.runnable_bands(region_order, None, excluded=rotation_waiting)
+                                stopped, current_focus = mixed_dispatch_state(live)
+                                if stopped:
+                                    return False
+                                live_bands = manager.runnable_bands(
+                                    region_order, None, excluded=rotation_waiting, only=current_focus,
+                                )
                                 if latest.dispatch_allowance(b_job.stage_band, live, live_bands) < len(tasks):
                                     return False
                                 offered_mix += len(tasks)
@@ -2872,13 +2964,13 @@ def run_job_os_loop(
                                 positions[mjob.job_id] = min(m_paused, positions[mjob.job_id])
                             if positions[mjob.job_id] == len(mjob.spec_paths):
                                 finish_job(mjob.job_id, budget.daily_hard_cap)
-                        if not summary["batches_done"]:
+                        if not summary["batches_done"] and not stop_dispatch_mix():
                             if not idle("DISPATCH_DEFERRED"):
                                 break
                         continue
 
             job = manager.pick_next_runnable_job(usage, budget, region_order, active_region=active_region,
-                                                 excluded=rotation_waiting)
+                                                 excluded=rotation_waiting, only=focus)
             if job is None:
                 publish_progress(control, usage, "WAITING_FOR_JOB", force=last_state != "WAITING_FOR_JOB")
                 if not idle("WAITING_FOR_JOB"):
@@ -2894,14 +2986,10 @@ def run_job_os_loop(
                     job = manager.start_job(job.job_id)
                 except ValueError:
                     continue
-            if active_job_id and active_job_id != job.job_id and manager.get_job(active_job_id).state == "RUNNING":
-                try:
-                    manager.yield_job(active_job_id, f"Dispatch switched to {job.job_id}")
-                except ValueError:
-                    pass
+            set_active_jobs((job.job_id,))
             active_job_id = job.job_id
             active_region = job.region
-            bands = manager.runnable_bands(region_order, active_region, excluded=rotation_waiting)
+            bands = manager.runnable_bands(region_order, active_region, excluded=rotation_waiting, only=focus)
             allowance = budget.dispatch_allowance(job.stage_band, usage, bands)
             window_size = 16 if max_batches is None else min(16, max_batches - totals["batches_executed"])
             start = positions.get(job.job_id, 0)
@@ -2923,25 +3011,29 @@ def run_job_os_loop(
 
             offered = 0
 
-            def stop_dispatch() -> bool:
+            def single_dispatch_state(live_usage):
                 try:
                     latest = controls.load()
                 except (OSError, ValueError, TypeError):
-                    return True
+                    return True, None
                 runner.semaphore.set_limits(latest.max_slots, max_per_region=4, region_caps=latest.region_caps)
                 if (
                     latest.paused or current_est_platform_date() != day
                     or runner.slot_weight_for_region(job.region) > latest.max_slots
                 ):
-                    return True
-                chosen = manager.pick_next_runnable_job(usage, latest.budget, region_order, active_region=active_region,
-                                                         excluded=rotation_waiting)
+                    return True, None
+                current_focus, _, _ = priority_scope(live_usage, latest)
+                chosen = manager.pick_next_runnable_job(live_usage, latest.budget, region_order, active_region=active_region,
+                                                         excluded=rotation_waiting, only=current_focus)
                 return (latest.rollout_phase != control.rollout_phase or latest.rotation != control.rotation
                         or latest.multi_region_mix != control.multi_region_mix
                         or latest.batch_size != control.batch_size
                         or latest.region_batch_sizes != control.region_batch_sizes
                         or chosen is None or chosen.job_id != job.job_id
-                        or chosen.state != "RUNNING")
+                        or chosen.state != "RUNNING"), current_focus
+
+            def stop_dispatch() -> bool:
+                return single_dispatch_state(usage)[0]
 
             if stop_dispatch():
                 continue
@@ -2954,14 +3046,13 @@ def run_job_os_loop(
                 if not idle("WAITING_FOR_WORKER_POOL"):
                     break
                 continue
-            publish_progress(control, usage, "RUNNING", force=last_state != "RUNNING")
+            publish_progress(control, usage, "RUNNING",
+                             force=last_state != "RUNNING" or priority_handoff != previous_handoff)
             last_state = "RUNNING"
 
             def guard(_batch_id: str, tasks: list[dict[str, Any]]) -> bool:
                 nonlocal offered
                 with guard_lock:
-                    if stop_dispatch():
-                        return False
                     try:
                         latest = controls.load().budget
                     except (OSError, ValueError, TypeError):
@@ -2971,7 +3062,10 @@ def run_job_os_loop(
                     outstanding_offers = max(0, local_usage["total"] + offered - live["total"])
                     live["stage12" if job.stage_band == "S12" else "stage34"] += outstanding_offers
                     live = official_quota.reconcile(day, live, latest, offered=outstanding_offers)
-                    live_bands = manager.runnable_bands(region_order, active_region, excluded=rotation_waiting)
+                    stopped, current_focus = single_dispatch_state(live)
+                    if stopped:
+                        return False
+                    live_bands = manager.runnable_bands(region_order, active_region, excluded=rotation_waiting, only=current_focus)
                     if latest.dispatch_allowance(job.stage_band, live, live_bands) < len(tasks):
                         return False
                     offered += len(tasks)
@@ -3001,7 +3095,7 @@ def run_job_os_loop(
                 if stop_dispatch() or budget.dispatch_allowance("S12", _job_os_usage(ledger, day), set()) == 0:
                     close_session()
                 finish_job(job.job_id, budget.daily_hard_cap)
-            if not summary["batches_done"]:
+            if not summary["batches_done"] and not stop_dispatch():
                 if not idle("DISPATCH_DEFERRED"):
                     break
         return totals

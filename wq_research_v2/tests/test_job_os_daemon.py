@@ -248,6 +248,136 @@ def test_pause_drains_and_resume_keeps_already_completed_rows(tmp_path, monkeypa
     ledger.close()
 
 
+@pytest.mark.parametrize("mode,activity,order", [
+    ("NEXT_JOB", 3500, ["field_0", "field_2", "field_4", "urgent"]),
+    ("NEXT_BATCH", 100, ["field_0", "urgent", "field_2", "field_4"]),
+    ("AUTO", 3000, ["field_0", "field_2", "field_4", "urgent"]),
+    ("AUTO", 3001, ["field_0", "urgent", "field_2", "field_4"]),
+])
+def test_priority_handoff_between_posts_and_across_remaining_batches(tmp_path, monkeypatch, mode, activity, order):
+    root, path, manager, old, control = job_fixture(tmp_path, batches=3)
+    spec_path = root / "URGENT-001.json"
+    spec = json.loads(Path(old.spec_paths[0]).read_text(encoding="utf-8"))
+    spec["batch_id"] = spec_path.stem
+    spec["items"] = [{"expression": "reverse(rank(field_0))"}]
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+
+    def enqueue_priority(count):
+        if count == 1:
+            manager.enqueue_job("URGENT", "Priority", "EUR", "TOP1200", "S12", "QUICK", "URGENT-", 1,
+                                priority=1, spec_paths=[spec_path], auto_derive_s3=False, handoff=mode)
+
+    posts, _ = install_transport(monkeypatch, on_post=enqueue_priority, activity=activity)
+    result = daemon.run_job_os_loop(root, path, region_order=("EUR",), max_batches=4, post_stagger_sec=0)
+    first_expressions = [(batch[0] if isinstance(batch, list) else batch)["regular"] for batch in posts]
+    actual = ["urgent" if expr.startswith("reverse(") else expr[5:-1] for expr in first_expressions]
+    assert actual == order
+    assert result["jobs_completed"] == 2
+    assert result["total_completed"] == 7
+    assert manager.get_job("URGENT").handoff == mode
+    old_events = [event["event"] for event in manager.list_events(old.job_id)]
+    assert ("YIELD" in old_events) == (order[1] == "urgent")
+    assert not control.load().paused
+
+
+def test_next_job_keeps_current_job_after_daemon_restart(tmp_path, monkeypatch):
+    root, path, manager, old, _ = job_fixture(tmp_path, batches=2)
+    install_transport(monkeypatch)
+    daemon.run_job_os_loop(root, path, region_order=("EUR",), max_batches=1, post_stagger_sec=0)
+    assert manager.get_job(old.job_id).state == "RUNNING"
+    spec_path = root / "URGENT-001.json"
+    spec = json.loads(Path(old.spec_paths[0]).read_text(encoding="utf-8"))
+    spec.update(batch_id=spec_path.stem, items=[{"expression": "reverse(rank(field_0))"}])
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    manager.enqueue_job("URGENT", "Priority", "EUR", "TOP1200", "S12", "QUICK", "URGENT-", 1,
+                        priority=1, spec_paths=[spec_path], auto_derive_s3=False, handoff="NEXT_JOB")
+
+    posts, _ = install_transport(monkeypatch)
+    result = daemon.run_job_os_loop(root, path, region_order=("EUR",), max_batches=2, post_stagger_sec=0)
+    assert posts[0][0]["regular"] == "rank(field_2)"
+    assert posts[1]["regular"] == "reverse(rank(field_0))"
+    assert result["jobs_completed"] == 2
+
+
+def test_mixed_wave_stops_before_refilling_slots_for_next_batch_priority(tmp_path, monkeypatch):
+    root, path, manager, old, control = job_fixture(tmp_path, batches=3)
+    control.save(replace(control.load(), max_slots=2, multi_region_mix=True))
+    metadata = json.loads((root / "metadata" / "EUR.json").read_text(encoding="utf-8"))
+    metadata.update(region="USA", universe="TOP3000")
+    (root / "metadata" / "USA.json").write_text(json.dumps(metadata), encoding="utf-8")
+    other = []
+    for i, source in enumerate(old.spec_paths):
+        spec = json.loads(Path(source).read_text(encoding="utf-8"))
+        spec_path = root / f"PARTNER-{i}.json"
+        spec.update(batch_id=spec_path.stem, region="USA", universe="TOP3000", settings=stage12_settings("USA", "TOP3000"))
+        spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        other.append(spec_path)
+    manager.enqueue_job("PARTNER", "Partner", "USA", "TOP3000", "S12", "QUICK", "PARTNER-", 6,
+                        spec_paths=other, auto_derive_s3=False)
+    spec_path = root / "URGENT-001.json"
+    spec = json.loads(Path(old.spec_paths[0]).read_text(encoding="utf-8"))
+    spec["batch_id"] = spec_path.stem
+    spec["items"] = [{"expression": "reverse(rank(field_0))"}]
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+
+    def enqueue_priority(count):
+        if count == 1:
+            manager.enqueue_job("URGENT", "Priority", "EUR", "TOP1200", "S12", "QUICK", "URGENT-", 1,
+                                priority=1, spec_paths=[spec_path], auto_derive_s3=False, handoff="NEXT_BATCH")
+
+    posts, _ = install_transport(monkeypatch, on_post=enqueue_priority)
+    result = daemon.run_job_os_loop(root, path, region_order=("EUR", "USA"), max_batches=7, post_stagger_sec=0)
+    regular = [(batch[0] if isinstance(batch, list) else batch)["regular"] for batch in posts]
+    assert regular.index("reverse(rank(field_0))") in (1, 2)
+    assert result["jobs_completed"] == 3
+    assert result["total_completed"] == 13
+    assert not control.load().paused
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+def test_automatic_pc_runs_after_submitted_wave_only_under_exclusive_lock(tmp_path, monkeypatch, blocked):
+    from wq_research_v2 import job_os_exclusive_pc
+
+    root, path, manager, _, control = job_fixture(tmp_path, batches=2)
+
+    def enqueue_pc():
+        manager.enqueue_job("PC", "Priority PC", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "PC-", 1,
+                            priority=1, alpha_ids=["TestAlpha"], auto_pc=True)
+
+    if blocked:
+        install_transport(monkeypatch)
+        daemon.run_job_os_loop(root, path, region_order=("EUR",), max_batches=1, post_stagger_sec=0)
+        ledger = LedgerStore(path)
+        with ledger._conn:
+            ledger._conn.execute("UPDATE sim_tasks SET status='RESULTS_UNOBSERVED', error_reason=?",
+                                 (JOB_OS_COMPLETION_UNCONFIRMED + ': fixture',))
+        ledger.close()
+        enqueue_pc()
+
+    observed = []
+
+    def run_pc(queue, job, work_root):
+        with pytest.raises(WorkerPoolBusyError, match="worker lock is occupied"):
+            with platform_worker_lock(work_root / PLATFORM_LOCK_FILENAME):
+                pytest.fail("a second simulation worker obtained the lock")
+        assert not control.load().paused
+        assert len(posts) == 1
+        observed.append(job.job_id)
+        queue.start_job(job.job_id)
+        queue.complete_job(job.job_id)
+        return {"state": "COMPLETED"}
+
+    monkeypatch.setattr(job_os_exclusive_pc, "run_managed_pc", run_pc)
+    posts, _ = install_transport(monkeypatch, on_post=lambda count: enqueue_pc() if count == 1 and not blocked else None)
+    result = daemon.run_job_os_loop(root, path, region_order=("EUR",), max_batches=2, post_stagger_sec=0)
+    assert result["batches_executed"] == (1 if blocked else 2)
+    assert observed == ([] if blocked else ["PC"])
+    assert manager.get_job("PC").state == ("PENDING" if blocked else "COMPLETED")
+    progress = json.loads((root / "progress.json").read_text(encoding="utf-8"))
+    assert progress["exclusive_pc"]["state"] == ("WAITING_FOR_PLATFORM_DRAIN" if blocked else "COMPLETED")
+    assert not control.load().paused
+
+
 @pytest.mark.parametrize("with_short_window", [False, True])
 def test_persisted_daily_floor_stops_with_no_platform_calls(tmp_path, monkeypatch, with_short_window):
     root, path, _, _, _ = job_fixture(tmp_path)

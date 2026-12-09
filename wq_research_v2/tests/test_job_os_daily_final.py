@@ -165,6 +165,23 @@ def test_local_precheck_closes_only_proven_blocks_and_honors_deadline(screening)
     assert client.calls == []
 
 
+def test_daily_final_reuses_fresh_managed_pc_but_still_runs_normal_check(screening):
+    add, run, client, _, ledger = screening
+    add("refreshed", .004)
+    with closing(ScreenStore(ledger.db_path)) as store, store.db:
+        store.db.execute("INSERT INTO screen_reads VALUES (?,?,?,?,?,?,?,?,?)", (
+            "refreshed", "pc", "OK", '{"max": 0.61}', "jobos-pc:request", 1, 200,
+            datetime.now(timezone.utc).isoformat(), None,
+        ))
+    assert run()["states"] == {"READY": 1}
+    assert ("GET", "/alphas/refreshed/correlations/prod") not in client.calls
+    assert ("GET", "/alphas/refreshed/check") in client.calls
+    with closing(final._connect(ledger.db_path)) as db:
+        proof = json.loads(db.execute("SELECT evidence_json FROM job_os_daily_final").fetchone()[0])
+    assert proof["pc"] == .61
+    assert proof["pc_source"] == "MANAGED_PC_REFRESH"
+
+
 def test_managed_candidates_require_pc_then_one_check_and_preserve_tags(screening):
     add, run, client, root, ledger = screening
     assert not final.has_work(root, ledger, DAY)

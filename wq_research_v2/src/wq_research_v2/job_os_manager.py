@@ -17,6 +17,7 @@ RUNNABLE = ("PENDING", "RUNNING")
 ACTIVE = (*RUNNABLE, "SUSPENDED", "FROZEN")
 DEFAULT_REGION_ORDER = ("EUR", "USA", "GBR", "IND", "ASI")
 MAX_QUEUE_DAYS = 10
+PRIORITY_HANDOFF_MODES = ("AUTO", "NEXT_JOB", "NEXT_BATCH")
 
 
 class QueueCapacityError(ValueError):
@@ -47,7 +48,9 @@ CREATE TABLE IF NOT EXISTS managed_jobs (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     started_at TEXT,
-    finished_at TEXT
+    finished_at TEXT,
+    handoff TEXT NOT NULL DEFAULT 'AUTO' CHECK (handoff IN ('AUTO','NEXT_JOB','NEXT_BATCH')),
+    auto_pc INTEGER NOT NULL DEFAULT 0 CHECK (auto_pc IN (0,1))
 );
 CREATE TABLE IF NOT EXISTS job_events (
     event_id INTEGER PRIMARY KEY,
@@ -83,6 +86,14 @@ class ManagedJob:
     updated_at: str
     started_at: str | None
     finished_at: str | None
+    handoff: str = "AUTO"
+    auto_pc: bool = False
+
+    def resolved_handoff(self, usage: dict) -> str:
+        if self.handoff != "AUTO":
+            return self.handoff
+        used = max(usage.get("total", 0), usage.get("official_activity") or 0)
+        return "NEXT_BATCH" if self.auto_pc or used > 3000 else "NEXT_JOB"
 
 
 @dataclass(frozen=True)
@@ -141,6 +152,7 @@ def _job(row: sqlite3.Row) -> ManagedJob:
     for name in ("spec_paths", "spec_hashes", "alpha_ids"):
         fields[name] = tuple(json.loads(fields[name]))
     fields["auto_derive_s3"] = bool(fields["auto_derive_s3"])
+    fields["auto_pc"] = bool(fields.get("auto_pc", False))
     return ManagedJob(**fields)
 
 
@@ -203,6 +215,14 @@ class JobOSManager:
         with self._connection() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+        with self._connection(write=True) as db:
+            columns = {row[1] for row in db.execute("PRAGMA table_info(managed_jobs)")}
+            if "handoff" not in columns:
+                db.execute("ALTER TABLE managed_jobs ADD COLUMN handoff TEXT NOT NULL DEFAULT 'AUTO' "
+                           "CHECK (handoff IN ('AUTO','NEXT_JOB','NEXT_BATCH'))")
+            if "auto_pc" not in columns:
+                db.execute("ALTER TABLE managed_jobs ADD COLUMN auto_pc INTEGER NOT NULL DEFAULT 0 "
+                           "CHECK (auto_pc IN (0,1))")
             if self._has_sim_tasks(db):
                 db.execute("CREATE INDEX IF NOT EXISTS idx_job_os_batch_status ON sim_tasks(batch_id,status)")
 
@@ -302,7 +322,7 @@ class JobOSManager:
         self, job_id: str, name: str, region: str, universe: str, stage_band: str, sim_mode: str,
         batch_prefix: str, planned_items: int, priority: int = 100, parent_job_id: str | None = None,
         auto_derive_s3: bool = True, *, spec_paths=(), alpha_ids=(), daily_hard_cap: int = 4800,
-        max_runway_days: float = MAX_QUEUE_DAYS,
+        max_runway_days: float = MAX_QUEUE_DAYS, handoff: str = "AUTO", auto_pc: bool = False,
     ) -> ManagedJob:
         if any(not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_.%-]+", token)
                or token in (".", "..") for token in (job_id, batch_prefix)):
@@ -313,6 +333,10 @@ class JobOSManager:
             raise ValueError("invalid stage band, simulation mode or job coordinates")
         if type(planned_items) is not int or planned_items < 1 or type(priority) is not int or priority < 1:
             raise ValueError("planned items and priority must be positive integers")
+        if handoff not in PRIORITY_HANDOFF_MODES or (handoff != "AUTO" and priority != 1):
+            raise ValueError("explicit handoff requires priority 1 and NEXT_JOB or NEXT_BATCH")
+        if type(auto_pc) is not bool or (auto_pc and (stage_band != "EXCLUSIVE_PC" or priority != 1 or planned_items > 4)):
+            raise ValueError("automatic PC requires an EXCLUSIVE_PC priority-1 job with at most four alpha IDs")
         if type(daily_hard_cap) is not int or daily_hard_cap < 1:
             raise ValueError("daily hard cap must be a positive integer")
         alpha_ids = tuple(alpha_ids)
@@ -335,6 +359,8 @@ class JobOSManager:
                 existing = _job(row)
                 if any(getattr(existing, key) != value for key, value in immutable.items()):
                     raise ValueError(f"job ID is already bound to a different payload: {job_id}")
+                if existing.auto_pc != auto_pc or (handoff != "AUTO" and existing.handoff != handoff):
+                    raise ValueError(f"job ID already has a different dispatch policy: {job_id}")
                 return existing
             for row in db.execute("SELECT batch_prefix FROM managed_jobs"):
                 prefix = row["batch_prefix"]
@@ -349,11 +375,12 @@ class JobOSManager:
                 """
                 INSERT INTO managed_jobs(
                     job_id,name,region,universe,stage_band,sim_mode,batch_prefix,planned_items,priority,
-                    parent_job_id,auto_derive_s3,spec_paths,spec_hashes,alpha_ids,state,created_at,updated_at
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING',?,?)
+                    parent_job_id,auto_derive_s3,spec_paths,spec_hashes,alpha_ids,state,created_at,updated_at,handoff,auto_pc
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING',?,?,?,?)
                 """,
                 (job_id, name, region, universe, stage_band, sim_mode, batch_prefix, planned_items, priority,
-                 parent_job_id, auto_derive_s3, json.dumps(paths), json.dumps(hashes), json.dumps(alpha_ids), now, now),
+                 parent_job_id, auto_derive_s3, json.dumps(paths), json.dumps(hashes), json.dumps(alpha_ids), now, now,
+                 handoff, auto_pc),
             )
             self._event(db, job_id, "ENQUEUE", None, "PENDING", parent_job_id or "", now)
             return self._find(db, job_id)
@@ -409,22 +436,54 @@ class JobOSManager:
             ).fetchall()
             return [self._change(db, _job(row), "RECOVER", "PENDING", "daemon restart") for row in rows]
 
-    def set_priority(self, job_id: str, new_priority: int) -> ManagedJob:
+    def set_priority(self, job_id: str, new_priority: int, *, handoff: str | None = None) -> ManagedJob:
         if type(new_priority) is not int or new_priority < 1:
             raise ValueError("priority must be a positive integer")
         with self._connection(write=True) as db:
             job = self._find(db, job_id)
             if job.state not in ACTIVE:
                 raise ValueError(f"cannot reprioritize {job_id} in {job.state}")
-            if job.priority != new_priority:
+            mode = handoff if handoff is not None else job.handoff if new_priority == 1 else "AUTO"
+            if mode not in PRIORITY_HANDOFF_MODES or (mode != "AUTO" and new_priority != 1):
+                raise ValueError("explicit handoff requires priority 1 and NEXT_JOB or NEXT_BATCH")
+            if job.auto_pc and new_priority != 1:
+                raise ValueError("automatic PC jobs require priority 1")
+            if (job.priority, job.handoff) != (new_priority, mode):
                 now = _now()
-                db.execute("UPDATE managed_jobs SET priority=?, updated_at=? WHERE job_id=?", (new_priority, now, job_id))
-                self._event(db, job_id, "REPRIORITIZE", job.state, job.state, f"{job.priority} -> {new_priority}", now)
+                db.execute("UPDATE managed_jobs SET priority=?, handoff=?, updated_at=? WHERE job_id=?",
+                           (new_priority, mode, now, job_id))
+                note = f"{job.priority} -> {new_priority}"
+                if job.handoff != mode:
+                    note += f"; {job.handoff} -> {mode}"
+                self._event(db, job_id, "REPRIORITIZE", job.state, job.state, note, now)
             return self._find(db, job_id)
 
-    def _runnable_jobs(self, region_order, active_region, excluded=()) -> list[ManagedJob]:
+    def priority_candidates(
+        self, usage: dict, budget: DailyStageBudget, region_order: tuple[str, ...], active_job_ids: tuple[str, ...],
+        *, excluded=(), max_slots: int = 4,
+    ) -> tuple[tuple[str, ...], ManagedJob | None, ManagedJob | None]:
+        """Read the current wave and the next eligible priority requests without scanning completed jobs."""
+        with self._connection() as db:
+            jobs = [_job(row) for row in db.execute("""
+                SELECT * FROM managed_jobs WHERE state='RUNNING' OR (state='PENDING' AND priority=1)
+                ORDER BY created_at, job_id
+            """)]
+        pc = next((job for job in jobs if job.auto_pc and job.stage_band == "EXCLUSIVE_PC"), None)
+        jobs = [job for job in jobs if job.stage_band in SIM_BANDS and job.region in region_order
+                and job.job_id not in excluded and (2 if job.region == "GLB" else 1) <= max_slots]
+        eligible = [job for job in jobs if budget.dispatch_allowance(job.stage_band, usage, {job.stage_band})]
+        active = tuple(job.job_id for job in eligible if job.state == "RUNNING" and job.job_id in active_job_ids)
+        urgent_jobs = [job for job in eligible if job.priority == 1]
+        urgent = next((job for job in urgent_jobs if job.job_id in active), None)
+        if urgent is None and urgent_jobs:
+            earliest_region = urgent_jobs[0].region
+            urgent = next((job for job in urgent_jobs if job.region == earliest_region and job.stage_band == "S34"),
+                          urgent_jobs[0])
+        return active, urgent, pc
+
+    def _runnable_jobs(self, region_order, active_region, excluded=(), only=None) -> list[ManagedJob]:
         jobs = [job for job in self.list_jobs() if job.state in RUNNABLE and job.stage_band in SIM_BANDS
-                and job.region in region_order and job.job_id not in excluded]
+                and job.region in region_order and job.job_id not in excluded and (only is None or job.job_id in only)]
         urgent = [job for job in jobs if job.priority == 1]
         if urgent:
             same_region = [job for job in urgent if job.region == urgent[0].region]
@@ -432,20 +491,20 @@ class JobOSManager:
         # Keep later cycles visible to the daily stage budget and use them if the earlier stage is capped.
         return sorted(jobs, key=job_schedule_key(jobs, region_order))
 
-    def runnable_bands(self, region_order=DEFAULT_REGION_ORDER, active_region=None, *, excluded=()) -> frozenset[str]:
-        return frozenset(job.stage_band for job in self._runnable_jobs(region_order, active_region, excluded))
+    def runnable_bands(self, region_order=DEFAULT_REGION_ORDER, active_region=None, *, excluded=(), only=None) -> frozenset[str]:
+        return frozenset(job.stage_band for job in self._runnable_jobs(region_order, active_region, excluded, only))
 
     def pick_next_runnable_job(
         self, daily_usage: dict, budget_cfg: DailyStageBudget,
-        region_order=DEFAULT_REGION_ORDER, active_region: str | None = None, *, excluded=(),
+        region_order=DEFAULT_REGION_ORDER, active_region: str | None = None, *, excluded=(), only=None,
     ) -> ManagedJob | None:
-        jobs = self._runnable_jobs(region_order, active_region, excluded)
+        jobs = self._runnable_jobs(region_order, active_region, excluded, only)
         bands = frozenset(job.stage_band for job in jobs)
         return next((job for job in jobs if budget_cfg.dispatch_allowance(job.stage_band, daily_usage, bands)), None)
 
     def pick_runnable_jobs_for_mix(
         self, daily_usage: dict, budget_cfg: DailyStageBudget,
-        region_order=DEFAULT_REGION_ORDER, *, max_slots: int = 4, excluded=(),
+        region_order=DEFAULT_REGION_ORDER, *, max_slots: int = 4, excluded=(), only=None,
     ) -> list[ManagedJob]:
         """Select up to `max_slots` weighted distinct-region runnable jobs for concurrent mixing.
 
@@ -455,7 +514,7 @@ class JobOSManager:
         all_jobs = [
             job for job in self.list_jobs()
             if job.state in RUNNABLE and job.stage_band in SIM_BANDS
-            and job.region in region_order and job.job_id not in excluded
+            and job.region in region_order and job.job_id not in excluded and (only is None or job.job_id in only)
         ]
         if not all_jobs:
             return []

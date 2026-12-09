@@ -10,7 +10,7 @@ from pathlib import Path
 from time import monotonic
 from zoneinfo import ZoneInfo
 
-from wq_research_v2.alpha_screen_evidence import PC_READ_MAX_ATTEMPTS, ScreenEvidence
+from wq_research_v2.alpha_screen_evidence import EVIDENCE_TTL_MINUTES, PC_READ_MAX_ATTEMPTS, ScreenEvidence
 from wq_research_v2.alpha_screen_rules import (
     ATOM_CLASS, PAIR_LIMIT, PC_LIMIT, SC_LIMIT, check_rows, classes, correlation, number, ra_final, ra_hard,
 )
@@ -359,15 +359,30 @@ class FinalPass:
         return datetime.now(timezone.utc) < datetime.fromisoformat(evidence["pc_eligible_after"])
 
     def read_pc(self, aid: str, evidence: dict) -> bool:
-        attempts = evidence.get("pc_attempts", 0) + 1
-        wait = min(15 * 2 ** min(attempts - 1, 4), 180)
         now = datetime.now(timezone.utc)
-        evidence.update(pc_attempts=attempts, pc_eligible_after=(now + timedelta(seconds=wait)).isoformat())
-        _store(self.db, self.day, aid, "PENDING_PC", evidence)
-        code, data, cooldown = self.live.request(f"/alphas/{aid}/correlations/prod")
+        saved = self.live.store.db.execute("""
+            SELECT payload_json, observed_at_utc FROM screen_reads WHERE alpha_id=? AND endpoint='pc'
+              AND state='OK' AND source_revision LIKE 'jobos-pc:%' AND observed_at_utc>=? AND observed_at_utc<=?
+        """, (aid, (now - timedelta(minutes=EVIDENCE_TTL_MINUTES)).isoformat(), now.isoformat())).fetchone()
+        cached = read_json(saved["payload_json"], {}) if saved else {}
+        cached_pc = number(cached.get("max"))
+        if cached_pc is not None and -1 <= cached_pc <= 1:
+            code, data, cooldown = 200, cached, 0
+            observed_at = saved["observed_at_utc"]
+            source = "MANAGED_PC_REFRESH"
+            attempts = evidence.get("pc_attempts", 0)
+        else:
+            attempts = evidence.get("pc_attempts", 0) + 1
+            wait = min(15 * 2 ** min(attempts - 1, 4), 180)
+            evidence.update(pc_attempts=attempts, pc_eligible_after=(now + timedelta(seconds=wait)).isoformat())
+            _store(self.db, self.day, aid, "PENDING_PC", evidence)
+            code, data, cooldown = self.live.request(f"/alphas/{aid}/correlations/prod")
+            observed_at = utc_now()
+            source = "DAILY_FINAL"
         result = number(data.get("max"))
         evidence["pc"] = result if result is not None and -1 <= result <= 1 else None
         if evidence["pc"] is not None:
+            evidence.update(pc_observed_at_utc=observed_at, pc_source=source)
             try:
                 parsed = parse_pc_histogram_records(data)
             except (TypeError, ValueError, IndexError, OverflowError, AttributeError):

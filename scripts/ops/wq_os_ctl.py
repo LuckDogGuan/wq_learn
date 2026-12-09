@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "wq_research_v2" / "src"))
 
 from wq_research_v2.config_loader import DATA_DIR, LEDGER_DB_PATH
-from wq_research_v2.job_os_manager import JobOSManager
+from wq_research_v2.job_os_manager import PRIORITY_HANDOFF_MODES, JobOSManager
 from wq_research_v2.quota_tracker import current_est_platform_date
 from wq_research_v2.runtime_control import (
     ALLOWED_BATCH_SIZES, DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker,
@@ -57,6 +57,12 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="action", required=True)
     status = commands.add_parser("status")
     status.add_argument("--summary", action="store_true", help="aggregate queue and limit drain blocker details")
+    inventory = commands.add_parser("inventory", help="list recorded D1 evidence by region and candidate state")
+    inventory.add_argument("--category", choices=("all", "ready", "improve", "pc-review", "tower", "hold"), default="all")
+    inventory.add_argument("--region", type=str.upper)
+    inventory.add_argument("--universe", type=str.upper)
+    inventory.add_argument("--limit", type=int, default=20)
+    inventory.add_argument("--days", type=int, default=30, help="age limit for historical candidate suggestions")
     commands.add_parser("pause-all")
     commands.add_parser("resume-all")
     final = commands.add_parser("set-final", help="Enable or suspend automatic daily RA finalization")
@@ -89,6 +95,10 @@ def _parser() -> argparse.ArgumentParser:
     enqueue.add_argument("--spec", action="append", default=[])
     enqueue.add_argument("--alpha-id", action="append", default=[])
     enqueue.add_argument("--priority", type=int, default=100)
+    enqueue.add_argument("--handoff", type=str.upper, choices=PRIORITY_HANDOFF_MODES, default="AUTO",
+                         help="priority=1 handoff: finish the active job or drain the batches already sent")
+    enqueue.add_argument("--confirm-workers-stopped", action="store_true",
+                         help="authorize automatic EXCLUSIVE_PC when unmanaged workers are stopped until refresh ends")
     enqueue.add_argument("--parent")
     enqueue.add_argument("--no-auto-derive-s3", action="store_true")
 
@@ -99,6 +109,7 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--reason", default="")
         if action == "reprioritize":
             command.add_argument("--prio", type=int, required=True)
+            command.add_argument("--handoff", type=str.upper, choices=PRIORITY_HANDOFF_MODES)
 
     slots = commands.add_parser("set-slots")
     slots.add_argument("--slots", type=int, required=True)
@@ -315,9 +326,10 @@ def _job_command(manager, control, args) -> dict:
             args.job_id, args.name or args.job_id, args.region, args.universe, args.stage_band, args.sim_mode,
             args.batch_prefix, args.planned_items, args.priority, args.parent, not args.no_auto_derive_s3,
             spec_paths=args.spec, alpha_ids=args.alpha_id, daily_hard_cap=control.load().budget.daily_hard_cap,
+            handoff=args.handoff, auto_pc=args.confirm_workers_stopped,
         )
     elif action == "reprioritize":
-        job = manager.set_priority(args.job_id, args.prio)
+        job = manager.set_priority(args.job_id, args.prio, handoff=args.handoff)
     elif action in ("suspend", "freeze"):
         handler = manager.suspend_job if action == "suspend" else manager.freeze_job
         job = handler(args.job_id, args.reason)
@@ -379,7 +391,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     receipt = None
     if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1":
-        read_only = args.action == "status" or (args.action == "rotation" and args.rotation_action == "status")
+        read_only = args.action in ("status", "inventory") or (
+            args.action == "rotation" and args.rotation_action == "status"
+        )
         if not read_only:
             receipt_file = os.environ.get("WQ_AGY_QUEUE_RECEIPTS")
             if not (args.ssh == "guangzhou" and args.action == "enqueue"
@@ -405,7 +419,12 @@ def main(argv: list[str] | None = None) -> int:
             print(completed.stdout, end="")
             return completed.returncode
         control = RuntimeControl(args.control)
-        if args.action in (
+        if args.action == "inventory":
+            from wq_research_v2.job_os_inventory import read_inventory
+
+            result = read_inventory(args.db, category=args.category, region=args.region, universe=args.universe,
+                                    limit=args.limit, days=args.days, job_root=control.path.parent)
+        elif args.action in (
             "pause-all", "resume-all", "set-slots", "set-batch", "set-budget",
             "set-final", "set-rollout", "set-comparison", "set-mix",
         ):
