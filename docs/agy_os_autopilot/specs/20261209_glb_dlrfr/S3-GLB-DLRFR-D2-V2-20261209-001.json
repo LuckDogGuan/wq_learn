@@ -1,0 +1,68 @@
+{
+  "batch_id": "S3-GLB-DLRFR-D2-V2-20261209-001",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "dataset_id": "dl_riskfree_returns",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "decay": 0,
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "simulationMode": "FULL",
+    "testPeriod": "P0Y0M",
+    "neutralization": "SUBINDUSTRY"
+  },
+  "items": [
+    {
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), subindustry))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "MPd56P66",
+      "single_changed_axis": "reverse_FULL_SUBINDUSTRY_MPd56P66",
+      "categories": [
+        "other"
+      ]
+    },
+    {
+      "expression": "reverse(group_zscore(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), sector))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "MPd5d0vo",
+      "single_changed_axis": "reverse_FULL_SUBINDUSTRY_MPd5d0vo",
+      "categories": [
+        "other"
+      ]
+    },
+    {
+      "expression": "reverse(group_zscore(winsorize(ts_mean(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), std=3), sector))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "qMOm5aj2",
+      "single_changed_axis": "reverse_FULL_SUBINDUSTRY_qMOm5aj2",
+      "categories": [
+        "other"
+      ]
+    },
+    {
+      "expression": "reverse(group_zscore(ts_mean(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 5), subindustry))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "LLElZEpv",
+      "single_changed_axis": "reverse_FULL_SUBINDUSTRY_LLElZEpv",
+      "categories": [
+        "other"
+      ]
+    }
+  ]
+}

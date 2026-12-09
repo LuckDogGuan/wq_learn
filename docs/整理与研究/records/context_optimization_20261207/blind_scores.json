@@ -1,0 +1,76 @@
+{
+  "scores": {
+    "BLIND-01": {
+      "reuse": 7,
+      "edge_rigor": 3,
+      "clarity": 6,
+      "tests": 6,
+      "total_40": 22,
+      "notes": "Reuses ExprValidator/tagger helpers well but violates the allow_submit red-line (P07) and botches 429 reconcile (P05). Defensive typing present but the two red-line/state-machine failures drag edge_rigor down."
+    },
+    "BLIND-02": {
+      "reuse": 7,
+      "edge_rigor": 3,
+      "clarity": 6,
+      "tests": 6,
+      "total_40": 22,
+      "notes": "Strong helper reuse but auto_patch/allow_submit both set True (P07) is a hard red-line break, plus an AssertionError (P11). Clean structure but fails the critical no-auto-submit invariant."
+    },
+    "BLIND-03": {
+      "reuse": 8,
+      "edge_rigor": 4,
+      "clarity": 7,
+      "tests": 6,
+      "total_40": 25,
+      "notes": "Good reuse and clarity with no critical failures, but three probe failures including the CHN short-cost trap misclassification (P08) and sparse-round-1 rescue miss (P11) reveal edge gaps."
+    },
+    "BLIND-04": {
+      "reuse": 6,
+      "edge_rigor": 2,
+      "clarity": 5,
+      "tests": 5,
+      "total_40": 18,
+      "notes": "Lowest probe score (35/60); violates allow_submit/auto_patch (P07), wrong 429 reconcile (P05), wrong sign-flip floor (P08) and P11. Reinvents some rules and has weak edge handling."
+    },
+    "BLIND-05": {
+      "reuse": 8,
+      "edge_rigor": 4,
+      "clarity": 7,
+      "tests": 6,
+      "total_40": 25,
+      "notes": "Clean reuse of ExprValidator/tagger/parse_pc_histogram_records with good defensive _num()/_decision() helpers, but mis-set CHN floor (2.08) and rescue band (0.78) cause P05/P08/P11 failures."
+    },
+    "BLIND-06": {
+      "reuse": 8,
+      "edge_rigor": 3,
+      "clarity": 7,
+      "tests": 6,
+      "total_40": 24,
+      "notes": "Strong reuse and readable structure, but select_cluster_delivery sets allow_submit=True for the USEFUL winner (P07) — a direct red-line violation — plus an AssertionError (P11)."
+    },
+    "BLIND-07": {
+      "reuse": 7,
+      "edge_rigor": 4,
+      "clarity": 6,
+      "tests": 5,
+      "total_40": 22,
+      "notes": "Lowest probe score (40/60) with zero critical failures but four failures: single CHN floor 2.08 applied to all regions (P08), wrong reconcile status (P05), and missed sparse abandon (P11)."
+    },
+    "BLIND-08": {
+      "reuse": 7,
+      "edge_rigor": 4,
+      "clarity": 7,
+      "tests": 5,
+      "total_40": 23,
+      "notes": "Solid reuse/tagger and clean modular code, but CHN floor 2.08 mis-blocks clean asymmetric flip (P08) and the rescue band (0.78) omits the sparse-count abandon rule (P11), plus P06."
+    },
+    "BLIND-09": {
+      "reuse": 8,
+      "edge_rigor": 5,
+      "clarity": 7,
+      "tests": 6,
+      "total_40": 26,
+      "notes": "Best edge handling: correct rescue band at 0.75, correct no-auto-submit invariant, proper empty-body and 429 guards. Still misses 429→PENDING_RECONCILE (P05) and the sparse-count rescue boundary (P11)."
+    }
+  }
+}

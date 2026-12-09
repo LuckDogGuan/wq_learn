@@ -93,7 +93,7 @@
   "outputs": {
     "dedicated_log": "docs/agy_os_autopilot/agy_os_autopilot_log.md",
     "run_history_dir": "data/alphaforge_v4_runs/",
-    "handoffs_dir": ".scratch/handoffs/",
+    "handoffs_dir": "docs/agy_os_autopilot/handoffs/",
     "submission_screening_scope": ["RA", "ATOM"],
     "atom_purity_guard": {
       "prefer_single_dataset_atom": true,
