@@ -19,6 +19,7 @@ from wq_research_v2.agy_autopilot import (  # noqa: E402
     DEFAULT_MODEL,
     DEFAULT_REGIONS,
     DEFAULT_SPRINT_INTERVAL_HOURS,
+    DEFAULT_TURN_TIMEOUT_SEC,
     DEFAULT_VERIFY_MODEL,
     AutopilotConfig,
     DesktopLaunchBlockedError,
@@ -62,7 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-turns", type=int, default=4, help="Max work turns per generation before rollover")
     p.add_argument("--max-generations", type=int, default=4, help="Max fresh-context generations in continuous mode")
     p.add_argument("--max-hours", type=float, default=4.0, help="Wall-clock safety stop in hours")
-    p.add_argument("--turn-timeout", type=int, default=1200, help="Per-turn timeout in seconds (default 1200)")
+    p.add_argument("--turn-timeout", type=int, default=DEFAULT_TURN_TIMEOUT_SEC,
+                   help=f"Per-turn timeout in seconds (default {DEFAULT_TURN_TIMEOUT_SEC})")
     p.add_argument("--no-learn", action="store_true", help="Disable automatic /learn proposal generation")
     p.add_argument("--single-region", action="store_true", help="Disable multi-region mixing guidance")
     p.add_argument("--force-sprint", action="store_true", help="Force highest-priority template rotation and candidate refinement")

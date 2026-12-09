@@ -7,7 +7,7 @@ param(
     [int]$MaxGenerations = 3,
     [int]$MaxTurns = 4,
     [double]$MaxHours = 2.5,
-    [int]$TurnTimeout = 1200,
+    [int]$TurnTimeout = 1500,
     [string]$DirectionFile = ""
 )
 

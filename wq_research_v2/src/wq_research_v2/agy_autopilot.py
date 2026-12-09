@@ -35,6 +35,7 @@ AUTOPILOT_TRACK_ID = "agy_os_autopilot_v1"
 AUTOPILOT_LOG_PREFIX = "[TRACK:agy_os_autopilot_v1]"
 DEFAULT_MODEL = "gemini-4-neon-high"
 DEFAULT_VERIFY_MODEL = "gemini-4-neon-low"
+DEFAULT_TURN_TIMEOUT_SEC = 1500
 DEFAULT_REGIONS = ("EUR", "USA", "GLB", "ASI")
 DEFAULT_DIRECTION = "先筛 EUR 现有普通 Useful 和合规的两类混合候选，拿到一条可交保底，再补 ATOM 与活跃 GLB 主题库存。"
 DEFAULT_CADENCE_PATH = DATA_DIR / "agy_os_autopilot" / "cadence_state.json"
@@ -219,7 +220,7 @@ class AutopilotConfig:
     max_turns_per_session: int = 4
     max_generations: int = 4
     max_hours: float = 4.0
-    turn_timeout_sec: int = 1200
+    turn_timeout_sec: int = DEFAULT_TURN_TIMEOUT_SEC
     enable_learn: bool = True
     multi_region_mix: bool = True
     read_only_verify: bool = False
@@ -409,12 +410,13 @@ def build_handoff_prompt(handoff_abs: Path, cfg: AutopilotConfig, generation: in
     return (
         f"当前第 {generation} 代会话即将切入下一代全新会话，请立即完成交接文档（严禁再开启耗时新任务）：\n"
         f"{ledger_line}"
-        f"请将结构化交接文档（≤100 行，高信息密度）写入 `{handoff_abs.as_posix()}`（相对路径 `{rel}`），固定包含 5 节：\n"
+        f"请将结构化交接文档（≤40 行）写入 `{handoff_abs.as_posix()}`（相对路径 `{rel}`），固定包含 5 节：\n"
         "1. `## 1. 当前目标（Goal）`\n"
         "2. `## 2. 本代已完成与实测数据（Completed & Evidence）`\n"
         "3. `## 3. 论坛/历史经验关键结论（Lessons & Constraints）`\n"
         "4. `## 4. 未完成项与 Job-OS 队列状态（Open Items）`\n"
         "5. `## 5. 下一代精确第一步（Exact Next Step）`\n"
+        "记录作业 ID、回执路径、已核实结果、唯一下一步。使用证据文件链接，勿重抄日志。"
         "写完后在回复中用 2 行确认文件路径并输出 `HANDOFF_WRITTEN_OK`。"
     )
 
@@ -433,7 +435,7 @@ def invoke_agy_turn(
     model: str,
     agent_mode: str = "auto",
     conversation_id: Optional[str] = None,
-    timeout_sec: int = 1200,
+    timeout_sec: int = DEFAULT_TURN_TIMEOUT_SEC,
     cwd: Path = REPO_ROOT,
     queue_receipt_path: Path | None = None,
 ) -> dict[str, Any]:
