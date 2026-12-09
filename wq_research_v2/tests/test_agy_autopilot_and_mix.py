@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -264,6 +265,7 @@ def test_agy_autopilot_retries_transient_429(tmp_path: Path) -> None:
     cfg = AutopilotConfig(
         direction="retry check",
         mode="once",
+        read_only_verify=True,
         enable_learn=False,
         agy_bin="agy.exe",
         run_id="retry_test",
@@ -594,3 +596,70 @@ def test_agy_autopilot_does_not_blind_retry_timeout(tmp_path: Path) -> None:
     card = latest_md.read_text(encoding="utf-8")
     assert "FAILED_TIMEOUT" in card
     assert "cid-time" in card
+
+
+@pytest.mark.parametrize("write_receipt", [False, True])
+def test_agy_print_timeout_keeps_queue_receipt_and_does_not_retry(tmp_path, monkeypatch, write_receipt):
+    calls = []
+
+    def fake_cli(cmd, *, env, **kwargs):
+        calls.append(cmd)
+        assert env["CONTEXT_GUARD_AUTOPILOT"] == "1"
+        if write_receipt:
+            Path(env["WQ_AGY_QUEUE_RECEIPTS"]).write_text('{"job_id":"EUR-FULL-1","state":"PENDING"}\n', encoding="utf-8")
+        failure = {"conversation_id": "cli-test", "status": "ERROR", "response": "partial",
+                   "error": "print timeout after 20m0s with the turn still in progress; connection interrupted"}
+        return subprocess.CompletedProcess(cmd, 1, json.dumps(failure), "")
+
+    monkeypatch.setattr(subprocess, "run", fake_cli)
+    cfg = AutopilotConfig(direction="真实 CLI 超时格式", agy_bin="agy.exe", mode="continuous",
+                         runs_root=tmp_path, run_id="timeout", latest_status_path=tmp_path / "latest.md")
+    state = run_autopilot(cfg, sleep_fn=lambda _: pytest.fail("should not retry"))
+    assert len(calls) == 1
+    assert state.status == "FAILED_TIMEOUT"
+    assert state.generations[0].conversation_id == "cli-test"
+    assert (tmp_path / "timeout" / "JOBOS_RECEIPTS.jsonl").exists() is write_receipt
+
+
+def test_agy_queue_receipt_ends_run_before_handoff_or_learn(tmp_path):
+    def runner(prompt, *, queue_receipt_path=None, **kwargs):
+        assert queue_receipt_path is not None
+        assert "pause-all" in prompt and "收到回执后立即" in prompt
+        queue_receipt_path.write_text('{"job_id":"EUR-FULL-1","state":"PENDING"}\n', encoding="utf-8")
+        return {"status": "SUCCESS", "conversation_id": "cli-test", "response": "EUR-FULL-1 PENDING"}
+
+    cfg = AutopilotConfig(direction="队列交接", agy_bin="agy.exe", mode="continuous", max_generations=3,
+                         enable_learn=True, runs_root=tmp_path, run_id="handoff", latest_status_path=tmp_path / "latest.md")
+    state = run_autopilot(cfg, turn_runner=runner)
+    assert state.status == "COMPLETED_QUEUE_HANDOFF"
+    assert [turn.kind for turn in state.turns] == ["work"]
+    assert "JOBOS_RECEIPTS.jsonl" in cfg.latest_status_path.read_text(encoding="utf-8")
+
+
+def test_agy_leaves_uncertain_ssh_write_for_next_inspection(tmp_path):
+    def runner(prompt, **kwargs):
+        return {"status": "ERROR", "error": "connection lost while waiting for queue receipt"}
+
+    cfg = AutopilotConfig(direction="入队回执未确认", agy_bin="agy.exe", mode="continuous",
+                         runs_root=tmp_path, run_id="lost-reply", latest_status_path=tmp_path / "latest.md")
+    state = run_autopilot(cfg, turn_runner=runner, sleep_fn=lambda _: pytest.fail("write turn must not be retried"))
+    assert state.status == "FAILED_ERROR"
+    assert len(state.turns) == 1
+
+
+@pytest.mark.parametrize("args", [
+    ["pause-all"], ["resume-all"], ["run-pc", "test", "--confirm-workers-stopped"],
+    ["enqueue", "test", "--region", "EUR", "--universe", "TOP1200", "--stage-band", "EXCLUSIVE_PC",
+     "--sim-mode", "PC", "--batch-prefix", "test-", "--planned-items", "1", "--alpha-id", "abc"],
+])
+def test_agy_queue_guard_blocks_before_ssh(args, tmp_path, monkeypatch, capsys):
+    monkeypatch.syspath_prepend("scripts/ops")
+    import wq_os_ctl
+
+    monkeypatch.setenv("CONTEXT_GUARD_AUTOPILOT", "1")
+    monkeypatch.setenv("WQ_AGY_QUEUE_RECEIPTS", str(tmp_path / "receipts.jsonl"))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("blocked command reached SSH"))
+    with pytest.raises(SystemExit) as exc:
+        wq_os_ctl.main(["--ssh", "guangzhou", *args])
+    assert exc.value.code == 2
+    assert "Route 7" in capsys.readouterr().err

@@ -153,6 +153,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     state = run_autopilot(cfg)
     run_dir = cfg.runs_root / state.run_id
+    receipt = run_dir / "JOBOS_RECEIPTS.jsonl"
     out = {
         "track_id": state.track_id,
         "run_id": state.run_id,
@@ -162,6 +163,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         "last_handoff_path": state.last_handoff_path,
         "timeline_md": (run_dir / "TIMELINE.md").as_posix(),
         "state_json": (run_dir / "state.json").as_posix(),
+        "jobos_receipts": receipt.as_posix() if receipt.is_file() else "",
         "learn_proposals": [g.learn_proposal_path for g in state.generations if g.learn_proposal_path],
     }
     print(json.dumps(out, ensure_ascii=False, indent=2))

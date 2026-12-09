@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import sqlite3
@@ -142,7 +143,12 @@ def _ssh_command(host: str, arguments: list[str]) -> list[str]:
             break
     command = ('release=$(systemctl show worldquant-route1-eur.service -p WorkingDirectory --value) && '
                'test -n "$release" && cd "$release" && exec ' + shlex.join([*REMOTE_ENTRY, *forwarded]))
-    return ["ssh", host, command]
+    ssh = ["ssh"]
+    if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1":
+        ssh.extend(["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"])
+        if config := os.environ.get("WQ_AGY_SSH_CONFIG"):
+            ssh.extend(["-F", config])
+    return [*ssh, host, command]
 
 
 def _set_runtime(control, args) -> dict:
@@ -371,9 +377,33 @@ def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
     parser = _parser()
     args = parser.parse_args(arguments)
+    receipt = None
+    if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1":
+        read_only = args.action == "status" or (args.action == "rotation" and args.rotation_action == "status")
+        if not read_only:
+            receipt_file = os.environ.get("WQ_AGY_QUEUE_RECEIPTS")
+            if not (args.ssh == "guangzhou" and args.action == "enqueue"
+                    and args.stage_band in ("S12", "S34") and receipt_file):
+                parser.error("Route 7: use read-only status or enqueue QUICK/FULL via --ssh guangzhou during a work turn")
+            receipt = Path(receipt_file)
+            if receipt.exists():
+                parser.error("Route 7: JobOS already returned a receipt for this run")
     try:
         if args.ssh:
-            return subprocess.run(_ssh_command(args.ssh, arguments), check=False).returncode
+            command = _ssh_command(args.ssh, arguments)
+            timeout = 30 if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1" else None
+            if receipt is None:
+                return subprocess.run(command, check=False, timeout=timeout).returncode
+            completed = subprocess.run(command, stdout=subprocess.PIPE, encoding="utf-8", check=False, timeout=timeout)
+            if completed.returncode == 0:
+                job = json.loads(completed.stdout)
+                fields = ("job_id", "region", "universe", "stage_band", "state", "batch_prefix", "planned_items")
+                record = {key: job[key] for key in fields}
+                record["received_at_utc"] = datetime.now(timezone.utc).isoformat()
+                with receipt.open("a", encoding="utf-8") as audit:
+                    audit.write(json.dumps(record, ensure_ascii=False) + "\n")
+            print(completed.stdout, end="")
+            return completed.returncode
         control = RuntimeControl(args.control)
         if args.action in (
             "pause-all", "resume-all", "set-slots", "set-batch", "set-budget",
@@ -384,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
             result = _rotation_command(control, args)
         else:
             result = _job_command(JobOSManager(args.db), control, args)
+    except subprocess.TimeoutExpired:
+        parser.exit(2, "JobOS SSH request timed out; check the original job ID before sending anything again.\n")
     except (KeyError, OSError, ValueError, TypeError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, indent=2, ensure_ascii=True))

@@ -36,7 +36,7 @@ AUTOPILOT_LOG_PREFIX = "[TRACK:agy_os_autopilot_v1]"
 DEFAULT_MODEL = "gemini-4-neon-high"
 DEFAULT_VERIFY_MODEL = "gemini-4-neon-low"
 DEFAULT_REGIONS = ("EUR", "USA", "GLB", "ASI")
-DEFAULT_DIRECTION = "先补齐每日可交的单数据集 ATOM 库存，优先 EUR/USA 的近过线候选，再补活跃 GLB 主题产出。"
+DEFAULT_DIRECTION = "先筛 EUR 现有普通 Useful 和合规的两类混合候选，拿到一条可交保底，再补 ATOM 与活跃 GLB 主题库存。"
 DEFAULT_CADENCE_PATH = DATA_DIR / "agy_os_autopilot" / "cadence_state.json"
 DEFAULT_LATEST_STATUS_PATH = REPO_ROOT / "docs" / "agy_os_autopilot" / "LATEST_STATUS.md"
 DEFAULT_SPRINT_INTERVAL_HOURS = 36.0
@@ -367,7 +367,7 @@ def build_generation_prompt(
         "\n### ★ 最高优先级强制任务（模板轮动与每日可交候选精修）\n"
         f"- 触发状态：`{sprint_info['priority_mode']}`（距上次总结：`{sprint_info['hours_since_last']}h` / 周期 `{sprint_info['interval_hours']}h`）\n"
         "1. **模板总结与强制轮动**：读取广州最新盲筛 SQLite 统计，复盘 `GOOD_RING` / `UNVERIFIED_RING` 实盘命中率，拉黑低产模板、晋升优胜模板，推进双环游标并核对 `region_template_adapter.py` 六区物理适配，**必须确保模板池持续轮动，严禁反复死跑同一批旧模板**。\n"
-        "2. **每日可交候选精修（`priority=1`）**：先复核 EUR/USA 近过线单数据集 ATOM，再接活跃 GLB 主题。走 Stage 3–4 `FULL` 单轴精修（降换手/修 2Y/降 PC/冲双2）。以正式终检结果滚存 3 条来自不同信号簇的候选，由用户按纽约日手动提交。\n"
+        "2. **每日可交候选精修（`priority=1`）**：先复核 EUR/USA 存量普通因子，优先做一个合规的单集或两类混合保底，再接活跃 GLB 主题。走 Stage 3–4 `FULL` 单轴精修。以正式终检结果滚存 3 条来自不同信号簇的候选，由用户按纽约日手动提交。\n"
         if sprint_info["due"]
         else (
             f"\n### 周期状态：`{sprint_info['priority_mode']}`（距上次模板轮动与精修 `{sprint_info['hours_since_last']}h`，满 `{sprint_info['interval_hours']}h` 自动升为最高优先级）\n"
@@ -377,19 +377,23 @@ def build_generation_prompt(
 
     return (
         f"你是 WorldQuant BRAIN 路线 ⑦「AGY+JobOS 全自动锻造学习闭环」(`{AUTOPILOT_TRACK_ID}`) 第 {generation} 代主控 Agent（仅运行于 `agy.exe` CLI）。\n"
+        "### 执行边界：AGY 准备与入队，广州 JobOS 接管\n"
+        "- 只用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary` 巡检，必要时通过同一入口 `enqueue` 一项已校验的 QUICK/FULL 作业。一个作业可绑定多个 spec。\n"
+        "- 禁止 `pause-all`、`resume-all`、`run-pc`、`EXCLUSIVE_PC` 与修改线上调度状态；也禁止用 SSH、MCP 或脚本绕过入口直接运行回测、PC、正式 Check。FULL 终检交给广州的日终流程。\n"
+        "- 收到回执后立即汇报 job ID、地区和状态并结束本轮。不要轮询等待回测或终检。下次定时巡检再读结果。回执不明时按原 job ID 查证，禁止重发。\n\n"
         f"{handoff_line}"
         f"### 本轮自主方向（不要询问用户，直接按过线概率 × 倍率决策并推进）\n{cfg.direction}\n"
         f"{sprint_block}\n"
         f"### 参考资料与闭环数据源\n{materials_block}\n"
         f"- **候选地区池**：`{regions_str}`（{mix_note}）\n"
-        "- **Q4 每日优选**：先用正式 RA/ATOM 闸门，排除超过 2 类数据的历史候选。每日优选单数据集、TVR ≤ 18%、Margin ≥ 10bp、PC < 0.65，双2优先。同簇比较优先用相同日期日 PnL、换手与 Margin。暂缓 IND/GBR S12 扩容。\n"
-        "- **ARC 单独人工试点**：ARC 跑 GLB/USA/EUR/ASI 四区，最多 1 个外槽、每批 6 或 8 条父表达式。需先暂停并排空两端常规回测、PC 和提交前检查，等整批终态才放下一批。路线⑦常规轮只筛 RA/ATOM。\n"
+        "- **Q4 每日优选**：先用正式 RA/ATOM 闸门，排除超过 2 类数据的历史候选。普通因子保底用仓库正式门槛。ATOM、TVR ≤ 18%、Margin ≥ 10bp、PC < 0.65 用于择优，双2置顶。同簇比较使用相同日期日 PnL、换手与 Margin。暂缓 IND/GBR S12 扩容。\n"
+        "- **ARC 单独人工试点**：ARC 跑 GLB/USA/EUR/ASI 四区，最多 1 个外槽、每批 6 或 8 条父表达式。ARC 由人工单独安排；路线⑦只筛 RA/ATOM。\n"
         "- **数据来源闭环**：① 华子哥 WDS (`WebDataScope-1.0.6/data` / `FieldScreener`)；② 官方 BRAIN API / `cnhkmcp`（字段/数据集/金字塔/进度/相关性）；③ 论坛与官方知识库（`scripts/forum_kb/server.py` + `cnhkmcp` 论坛搜索 + 王哥/Top100 80/20）；④ 历史归因台账（`docs/agents/OPTIMIZATION_LEDGER.json` + `wq_research_v2/config/route1_dual_ring_state.json`）。\n\n"
-        "### 执行闭环（严守 AGENTS.md 红线：D1-Only、禁 `+`/`*`/`trade_when`、零自动 `/submit`、仅筛选 RA/ATOM 且未显式开启时绝不动 PPA、全过线自动 PATCH 并置顶高亮双2 `Sh>2 & Fit>2`）\n"
-        "1. **查状态与缺口**：先看 Job-OS 后台状态（`python scripts/ops/wq_os_ctl.py status --summary` 或广州只读快照）与当日已跑额度，核对 `GLB` 与快区混跑队列深度（保持 8–10 天冗余，<3 天补队）。\n"
+        "### 执行闭环（D1-Only、禁 `+`/`*`/`trade_when`、零自动 `/submit`、只筛 RA/ATOM。正式过线后由广州日终流程标记，汇报时双2 `Sh>2 & Fit>2` 置顶）\n"
+        "1. **查状态与缺口**：先看广州 JobOS 状态与当日已跑额度，核对 `GLB` 与快区混跑队列深度（保持 8–10 天冗余，<3 天补队）。一轮只处理一个主要卡点。\n"
         "2. **查论坛与历史经验**：针对当前卡点（如 `LOW_2Y_SHARPE` / `HIGH_PC` / `LOW_FITNESS` / 双2冲刺），先检索本地 `forum_kb` / `cnhkmcp` 论坛与历史台账，严禁重复已知 `[无效]` 路径。\n"
         "3. **动态分级子代理 + 控制变量优化与补队**：配合路线 ① 双环副本（`docs/agy_os_autopilot/cloned_sources/`）与 Job-OS（`multiday_queue.py` / `wq_os_ctl.py`）生成并校验新候选。按任务难度动态派发子代理省主模型额度：简单只读盘点/计数/模板统计派 **`dsh-flash`**（并发 2–3 路，≤4 轮），复杂归因/双2与降 PC 设计/多文件改动派 **`dsh-pro`**；若 `dsh-opencode-go` 额度不足，可探测本地 **`http://127.0.0.1:7863/v1`**（凭据读取仓库外 `~/.gemini/config/workbuddy_local.env`，严禁打印或写入仓库）动态接力。\n"
-        "4. **落账与汇报**：控制上下文与步数（勿盲读千行源码，优先定向查询），将本轮实证 `[有效]/[无效]` 写入 `docs/agents/OPTIMIZATION_LEDGER.json` 并追加简明战报（≤35 行）至 `docs/agy_os_autopilot/agy_os_autopilot_log.md`（前缀 `[TRACK:agy_os_autopilot_v1]`）。\n"
+        "4. **落账与汇报**：优先定向查询。入队前留计划与 spec，入队后由入口保存实际回执。有已核实结果时再更新 `docs/agents/OPTIMIZATION_LEDGER.json` 与简明战报 `docs/agy_os_autopilot/agy_os_autopilot_log.md`（前缀 `[TRACK:agy_os_autopilot_v1]`）。\n"
         "- 若本阶段全部目标已完成无需续跑，末行输出 `AUTOPILOT_GOAL_REACHED`；若当前队列充足等待下次窗口，末行输出 `AUTOPILOT_WAIT_NEXT_WINDOW`。\n\n"
         f"启动摘要：{startup_compact}\n\n{exp_card}\n"
     )
@@ -431,6 +435,7 @@ def invoke_agy_turn(
     conversation_id: Optional[str] = None,
     timeout_sec: int = 1200,
     cwd: Path = REPO_ROOT,
+    queue_receipt_path: Path | None = None,
 ) -> dict[str, Any]:
     """Execute one headless `agy.exe --output-format json` turn and parse envelope."""
     cmd = [
@@ -450,6 +455,12 @@ def invoke_agy_turn(
 
     env = os.environ.copy()
     env["CONTEXT_GUARD_AUTOPILOT"] = "1"
+    ssh_config = Path.home() / ".ssh" / "config"
+    if ssh_config.is_file():
+        env["WQ_AGY_SSH_CONFIG"] = str(ssh_config)
+    env.pop("WQ_AGY_QUEUE_RECEIPTS", None)
+    if queue_receipt_path is not None:
+        env["WQ_AGY_QUEUE_RECEIPTS"] = str(queue_receipt_path.resolve())
     env["PYTHONPATH"] = os.pathsep.join(
         filter(None, [str(REPO_ROOT / "wq_research_v2" / "src"), env.get("PYTHONPATH", "")])
     )
@@ -503,6 +514,12 @@ def invoke_agy_turn(
             "usage": {},
         }
     data["returncode"] = proc.returncode
+    if proc.returncode != 0:
+        for detail in (str(data.get("error") or ""), proc.stderr or "", raw):
+            if "print timeout after " in detail.lower():
+                data["status"] = "TIMEOUT"
+                data["error"] = detail
+                break
     data.setdefault("duration_seconds", elapsed)
     if not data.get("conversation_id") and conversation_id:
         data["conversation_id"] = conversation_id
@@ -568,6 +585,9 @@ def render_latest_status_markdown(
         if state.last_handoff_path
         else "- **交接文档**: —"
     )
+    receipt_path = run_dir / "JOBOS_RECEIPTS.jsonl"
+    if receipt_path.is_file():
+        handoff_line += f"\n- **广州入队回执**: [JOBOS_RECEIPTS.jsonl](file:///{receipt_path.as_posix()})"
     lines = [
         f"# Route ⑦ 定时运行最新速报 (`{state.status}`)",
         "",
@@ -686,9 +706,10 @@ def run_autopilot(
     _persist()
 
     prev_handoff: Optional[Path] = None
+    receipt_path = run_dir / "JOBOS_RECEIPTS.jsonl"
     backoff_schedule = (10.0, 30.0, 60.0)
 
-    def _call_with_retry(prompt: str, cid: Optional[str]) -> dict[str, Any]:
+    def _call_with_retry(prompt: str, cid: Optional[str], *, enqueue: bool = False) -> dict[str, Any]:
         last_res: dict[str, Any] = {}
         for attempt in range(len(backoff_schedule) + 1):
             last_res = runner(
@@ -699,9 +720,12 @@ def run_autopilot(
                 conversation_id=cid,
                 timeout_sec=cfg.turn_timeout_sec,
                 cwd=REPO_ROOT,
+                queue_receipt_path=receipt_path if enqueue else None,
             )
+            # A write-capable turn can lose its SSH reply after the server registered the job.
+            if enqueue:
+                return last_res
             err_txt = f"{last_res.get('error', '')} {last_res.get('response', '')}".lower()
-            # Never blind-retry TIMEOUT (avoids discarding 10-20m of work and spawning duplicate fresh sessions)
             is_transient = last_res.get("status") == "ERROR" and any(
                 tok in err_txt for tok in ("429", "rate limit", "temporarily", "connection", "502", "503")
             )
@@ -743,7 +767,7 @@ def run_autopilot(
                     "更新台账与日志；若全部完成输出 `AUTOPILOT_GOAL_REACHED`，若队列充足等待下窗口输出 `AUTOPILOT_WAIT_NEXT_WINDOW`）。"
                 )
 
-            res = _call_with_retry(prompt, cid)
+            res = _call_with_retry(prompt, cid, enqueue=not cfg.read_only_verify)
             cid = str(res.get("conversation_id") or cid or "")
             if cid and not gen_rec.conversation_id:
                 gen_rec.conversation_id = cid
@@ -780,6 +804,12 @@ def run_autopilot(
                 state.status = f"FAILED_{status}"
                 break
 
+            if receipt_path.is_file() and not cfg.read_only_verify:
+                rollover_reason = "QUEUE_HANDOFF"
+                stop_all = True
+                state.status = "COMPLETED_QUEUE_HANDOFF"
+                break
+
             if "AUTOPILOT_GOAL_REACHED" in resp_text:
                 rollover_reason = "GOAL_REACHED"
                 stop_all = True
@@ -810,7 +840,7 @@ def run_autopilot(
         gen_rec.rollover_reason = rollover_reason
 
         # Closing phase: write handoff doc & run /learn (whenever we have a live cid and didn't hard-crash)
-        need_handoff = bool(cid) and not state.status.startswith("FAILED_") and (
+        need_handoff = bool(cid) and not state.status.startswith("FAILED_") and not receipt_path.is_file() and (
             gen < max_gens or not stop_all or cfg.mode == "once" or cfg.read_only_verify
         )
         if need_handoff and cid:
