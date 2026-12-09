@@ -173,7 +173,7 @@
       "ASI"
     ],
     "max_active_regions": 1,
-    "region_execution_rule": "Q4 按可交库存优先精修 EUR/USA 与活跃 GLB/TOPDIV3000 主题，暂缓 IND/GBR 新增 S12 扩容。常规 JobOS 混跑遵守 max_slots<=4，ARC 在独立窗口运行。",
+    "region_execution_rule": "Q4 先筛 EUR 存量普通 Useful 与合规两类混合，首条保底后续补 USA 及活跃 GLB/TOPDIV3000 主题。暂缓 IND/GBR 新 S12 扩容与 ARC，常规 JobOS 混跑遵守 max_slots<=4。",
     "region_selection_rule": "地区兜底顺序按 Region × Universe × category 的经济机制、股票池结构、流动性及借券、实时覆盖、同口径过线率与产出确定。按路线授权选平台支持的组合。低产结论仅适用有证据的坐标，换 Universe 用同字段、同表达式、同设置做单轴对照。",
     "exploration_candidates": {
       "USA": [
