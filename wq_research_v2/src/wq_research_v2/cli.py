@@ -429,7 +429,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if args.cmd == "forge":
         if args.action == "handoff":
-            print(json.dumps(build_startup_handoff(), ensure_ascii=False, indent=2))
+            print(json.dumps(build_startup_handoff(), ensure_ascii=False, separators=(",", ":")))
             return 0
         reuser = ExperienceReuser()
         if args.action == "experience":
