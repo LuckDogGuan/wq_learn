@@ -55,10 +55,19 @@ def is_safe_check_window(now: datetime | None = None) -> bool:
     return current.hour >= 20 or current.hour < 12 or (current.hour == 12 and current.minute < 45)
 
 
-def is_pc_skip_window(now: datetime | None = None) -> bool:
-    """Afternoon high-load window where BRAIN PC refresh is skipped: 13:00–17:00 CST."""
+def is_pc_skip_window(
+    now: datetime | None = None,
+    *,
+    hours: tuple[int, int] = (13, 15),
+) -> bool:
+    """Afternoon high-load window where BRAIN PC refresh is skipped (default 13:00–15:00 CST)."""
+    start_h, end_h = int(hours[0]), int(hours[1])
+    if start_h == end_h:
+        return False
     current = (now or datetime.now(timezone.utc)).astimezone(CST)
-    return 13 <= current.hour < 17
+    if start_h < end_h:
+        return start_h <= current.hour < end_h
+    return current.hour >= start_h or current.hour < end_h
 OPEN_STATES = (
     "QUEUED", "PENDING_INPUT", "PENDING_SC", "PENDING_POOL", "PENDING_PC",
     "CHECK_STARTED", "PENDING_CHECK", "PENDING_FINAL", "WRITE_STARTED", "PENDING_READBACK",
