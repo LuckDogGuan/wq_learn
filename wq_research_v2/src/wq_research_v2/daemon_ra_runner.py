@@ -34,6 +34,7 @@ from typing import Any, Optional
 
 import requests
 
+from wq_research_v2.alpha_screen_rules import get_d1_profile
 from wq_research_v2.auth_session import BrainAuthSession
 from wq_research_v2.batch_audit_logger import build_batch_audit_report, render_batch_audit_markdown
 from wq_research_v2.blacklist_registry import BlacklistRegistry
@@ -3205,6 +3206,7 @@ def _prepare_job_os_window(
     index = start
     first_paused = None
     rules = rotation.for_scope(job.region, job.universe)
+    profile = get_d1_profile(job.region, universe=job.universe)
     while index < len(job.spec_paths) and allowance and len(prepared) < window_size:
         path = Path(job.spec_paths[index])
         try:
@@ -3227,6 +3229,12 @@ def _prepare_job_os_window(
                 validated_categories(item["expression"], fields, settings, validator=runner.validator, report=report)
                 if job.stage_band == "S34" and settings.get("maxTrade") != "ON":
                     raise ValueError("stage 3-4 requires maxTrade=ON")
+                if profile["require_max_trade"] and settings.get("maxTrade") != "ON":
+                    raise ValueError(f"{job.region} requires maxTrade=ON")
+                if profile["forbid_hump"] and "hump" in report.operators_used:
+                    raise ValueError(f"{job.region} forbids hump")
+                if settings.get("neutralization") in profile["forbidden_neutralizations"]:
+                    raise ValueError(f"{job.region}/{job.universe} forbids {settings['neutralization']} neutralization")
                 if blocked_rotation_task(rules, {**item, "dataset_id": item.get("dataset_id") or spec["dataset_id"]},
                                          runner.validator, settings, field_metadata=field_meta, report=report):
                     paused_ids.add(f"{spec['batch_id']}-{offset:03d}")

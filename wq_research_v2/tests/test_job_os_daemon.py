@@ -39,7 +39,8 @@ class Response:
         return json.loads(self.text)
 
 
-def job_fixture(tmp_path, *, batches=1, region="EUR", universe="TOP1200", auto_derive=False):
+def job_fixture(tmp_path, *, batches=1, region="EUR", universe="TOP1200", auto_derive=False,
+                settings_override=None, expression="rank(field_{j})"):
     path = tmp_path / "ledger.db"
     root = tmp_path / "job_os"
     control = RuntimeControl(root / "runtime_control.json")
@@ -62,7 +63,8 @@ def job_fixture(tmp_path, *, batches=1, region="EUR", universe="TOP1200", auto_d
             "batch_id": batch_id, "queue_type": "NORMAL", "region": region, "universe": universe,
             "dataset_id": "fundamental42", "settings": stage12_settings(region, universe),
             "simulation_mode": "QUICK",
-            "items": [{"expression": f"rank(field_{j})"} for j in range(i * 2, i * 2 + 2)],
+            "items": [{"expression": expression.format(j=j), "settings_override": settings_override or {}}
+                      for j in range(i * 2, i * 2 + 2)],
         }), encoding="utf-8")
         specs.append(spec)
     manager = JobOSManager(path)
@@ -124,6 +126,22 @@ def install_transport(monkeypatch, *, on_post=None, api_remaining=1000, sharpe=0
 
     monkeypatch.setattr(daemon, "BrainAuthSession", FixtureTransport)
     return posts, requests
+
+
+@pytest.mark.parametrize("settings_override, expression, error", [
+    ({"maxTrade": "OFF"}, "rank(field_{j})", "ASI requires maxTrade=ON"),
+    ({}, "hump(rank(field_{j}), hump=0.01)", "ASI forbids hump"),
+])
+def test_asi_profile_blocks_invalid_specs_before_dispatch(tmp_path, monkeypatch, capsys, settings_override, expression, error):
+    root, path, manager, job, _ = job_fixture(tmp_path, region="ASI", universe="MINVOL1M",
+                                               settings_override=settings_override, expression=expression)
+    posts, _ = install_transport(monkeypatch)
+
+    daemon.run_job_os_loop(root, path, region_order=("ASI",), max_batches=1)
+
+    assert posts == []
+    assert manager.get_job(job.job_id).state == "FROZEN"
+    assert error in capsys.readouterr().out
 
 
 def test_empty_queue_with_quota_does_not_start_daily_final(tmp_path, monkeypatch):
