@@ -410,6 +410,12 @@ def test_wq_os_ctl_set_batch_cli_roundtrip(tmp_path: Path, capsys) -> None:
         wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch", "--region", "GLB:5"])
     assert exc2.value.code == 2
 
+    # Hard guard: GLB batch size must never exceed 4
+    with pytest.raises(SystemExit) as exc3:
+        wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch", "--region", "GLB:6"])
+    assert exc3.value.code == 2
+    assert RuntimeSnapshot(region_batch_sizes={"GLB": 6}).effective_batch_size("GLB") == 4
+
 
 def test_sim_runner_repacks_existing_8_item_spec_and_serializes_same_batch_id(tmp_path: Path) -> None:
     import threading

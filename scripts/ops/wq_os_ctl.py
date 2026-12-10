@@ -23,8 +23,8 @@ from wq_research_v2.config_loader import DATA_DIR, LEDGER_DB_PATH
 from wq_research_v2.job_os_manager import PRIORITY_HANDOFF_MODES, JobOSManager
 from wq_research_v2.quota_tracker import current_est_platform_date
 from wq_research_v2.runtime_control import (
-    ALLOWED_BATCH_SIZES, DEFAULT_CONTROL_PATH, PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker,
-    platform_drain_blockers, platform_worker_lock,
+    ALLOWED_BATCH_SIZES, DEFAULT_CONTROL_PATH, MAX_BATCH_SIZE_BY_REGION, PLATFORM_LOCK_FILENAME,
+    RuntimeControl, exclusive_platform_worker, platform_drain_blockers, platform_worker_lock,
 )
 from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
 
@@ -188,7 +188,14 @@ def _set_runtime(control, args) -> dict:
         for reg in args.clear_region:
             reg_batches.pop(str(reg).strip().upper(), None)
         for reg, sz in args.region:
-            reg_batches[str(reg).strip().upper()] = sz
+            reg_u = str(reg).strip().upper()
+            max_sz = MAX_BATCH_SIZE_BY_REGION.get(reg_u)
+            if max_sz is not None and sz > max_sz:
+                raise ValueError(
+                    f"region {reg_u} batch_size={sz} exceeds hard cap {max_sz} "
+                    "(GLB > 4 causes Multi-Sim child FAIL / resource timeout)"
+                )
+            reg_batches[reg_u] = sz
         updated = replace(
             current,
             batch_size=current.batch_size if args.size is None else args.size,

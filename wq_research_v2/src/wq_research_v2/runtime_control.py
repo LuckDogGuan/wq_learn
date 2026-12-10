@@ -16,6 +16,8 @@ from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED, max_threads
 DEFAULT_CONTROL_PATH = DATA_DIR / "job_os" / "runtime_control.json"
 PLATFORM_LOCK_FILENAME = "platform_worker.lock.db"
 ALLOWED_BATCH_SIZES = (4, 6, 8)
+# GLB/TOPDIV3000 Multi-Sim with >4 children triggers resource/child-FAIL (e.g. 2026-12-10 S3-GLB-DLRFR-EMEA-V2 18/18).
+MAX_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": 4}
 
 
 class WorkerPoolBusyError(ValueError):
@@ -132,11 +134,16 @@ class RuntimeSnapshot:
         for region, size in self.region_batch_sizes.items():
             if not isinstance(region, str) or not region.strip() or type(size) is not int or size not in ALLOWED_BATCH_SIZES:
                 raise ValueError(f"region_batch_sizes require a region and size in {ALLOWED_BATCH_SIZES}")
-            rbs[region.strip().upper()] = size
+            reg = region.strip().upper()
+            cap = MAX_BATCH_SIZE_BY_REGION.get(reg)
+            rbs[reg] = min(size, cap) if cap is not None else size
         object.__setattr__(self, "region_batch_sizes", rbs)
 
     def effective_batch_size(self, region: str) -> int:
-        return self.region_batch_sizes.get(str(region or "").strip().upper(), self.batch_size)
+        reg = str(region or "").strip().upper()
+        size = self.region_batch_sizes.get(reg, self.batch_size)
+        cap = MAX_BATCH_SIZE_BY_REGION.get(reg)
+        return min(size, cap) if cap is not None else size
 
 
 class RuntimeControl:
