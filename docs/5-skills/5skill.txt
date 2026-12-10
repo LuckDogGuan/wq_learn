@@ -1,0 +1,903 @@
+跳到主内容
+WorldQuant BRAIN-CN 帮助中心主页
+ZS59763  简体中文 
+WorldQuant BRAIN-CN  社区  顾问专属中文论坛
+搜索
+【工作流分享】我把整套 BRAIN 挖矿流程写成了 5 个 Agent Skill（含使用教程 + 真实实验记录 + 全套文件打包下载）
+247 人关注
+
+JX84394
+Expert consultantOsmosis Allocator
+1个月前 已编辑于
+全套文件打包下载（5 个 Skill + WebDataScope 插件 + 数据包 + 质量排名脚本 + 实验全程日志 + 课件）：
+
+通过网盘分享的文件：wqb-share-03.zip
+链接: https://pan.baidu.com/s/1GhZ7A_XNqrh2iJWQoo53Sg?pwd=8s4v 提取码: 8s4v
+
+前言
+这半年我一直用 Claude Code + wqb-mcp 做 alpha 挖掘。踩过最大的坑不是模型不够聪明，而是同一套经验没法在下一个 session 复现：今天讲清楚的规则，明天换个对话又从零开始，于是又交了一批 IS 好看、OS 崩掉的 alpha。
+
+后来我把所有约束、门槛、判定表全部固化成 Skill 文件（SKILL.md + references/）。Skill 就是一份写给 agent 看的作业指导书：什么时候触发、按什么顺序做、什么条件下必须 REJECT、做完怎么验证。放进项目里之后，agent 每次开工自动读，规则不再靠我口头复述。
+
+目前一共 5 个 Skill，职责互不重叠：
+
+Skill	职责	什么时候用
+brain-alpha-orchestrator	端到端调度：预算分配、批次多样性、去重、可观测性	长周期挖矿（"跑一天"）
+brain-alpha-research	方向研究：数据集/字段/setting 空间扩展、论坛模板归类	找方向、研究新数据集
+brain-alpha-repair	候选修复：换手率、覆盖度、相关性、失败轨迹恢复	审计给出 CONDITIONAL
+brain-alpha-robustness	提交前稳健性审计 + 过拟合判定	set_alpha_properties 前必跑
+alpha-template-labs-data-analysis	Brain Labs 原始数据体检（Python alpha 前置）	设计 Python alpha 之前
+其中有几条是我认为最值钱、也最容易被忽略的：
+
+WebDataScope 的 Failed RA / Failed PPA 计数是硬门槛，比只看 result == "FAIL" 严格。一个 Sharpe 2.0、Fitness 1.5、ProdCorr 0.4 的候选，只要 Failed RA 不为 0，就不是合格候选。计数口径我从 WebDataScope 源码里扒出来了，附在下面。
+稳健性判定按"近 3 年 regime"做，不要求 10 年全强。老年份的厂字形 / CV / max-min 只写成 soft-flag，不单独 REJECT——要求全历史都漂亮，会把还活着的信号一起杀掉。
+在饱和数据集上（≥10K alpha），模板采样已经被社区挖穿了，继续刷变体是在烧算力。换成"假说优先"：一个 batch = 一个实验（primary + ablation + control + variant），伪信号在第 1 批就被判死，而不是 40 次模拟之后。
+幽灵算子守卫。ts_entropy / ts_skewness / ts_percentage / group_normalize / tanh / sigmoid / s_log_1p 这些名字在论坛帖和旧笔记里满天飞，但平台上根本没有，用了会静默失败掉整个 batch。开工先跑一次 get_operators 对表。
+使用教程
+一、准备工作：目录怎么摆
+wqb-share-03/
+├── 课件.md                          # 本教程完整版
+├── WebDataScope-1.0.6/              # 华子哥插件源码
+├── WebData_20260219_V0.10.9.zip     # 插件离线数据包（164 个 .bin, 35MB）
+├── .claude/skills/                  # 5 个 Agent Skill ← 注意是 .claude 目录！
+│   ├── brain-alpha-orchestrator/
+│   ├── brain-alpha-research/
+│   ├── brain-alpha-repair/
+│   ├── brain-alpha-robustness/
+│   └── alpha-template-labs-data-analysis/
+├── tools/webdata_quality.py         # 数据包 → 数据集/字段质量排名脚本
+└── tracking/experiment_log.md       # 本次实验 28 批全程日志
+三个要点：
+
+Skill 必须放在 .claude/skills/<name>/SKILL.md（Claude Code 项目级技能的约定位置；上一版帖子里写的顶层 skills/ 是不对的）。放对之后新开会话，技能列表里会直接出现这 5 个技能，agent 自动加载，也能 /brain-alpha-research 手动调用。
+检查SKILL.md 里引用的路径是否正确，如果不正确可以让ai修复。
+华子哥插件仓库：github.com/AlphaQuantKit/WebDataScope（压缩包里已带 1.0.6 源码和数据包）。
+数据包不只是插件缓存，是一个三层社区先验数据库
+这是这次更新最值钱的发现之一。WebData_*.zip 用 zlib+msgpack 编码：
+
+data/oth/osis_data.bin — 各区域数据集级已提交 alpha 统计（count/sharpe/fitness）→ 数据集质量先验
+data/oth/info_data.bin — isos：数据集+字段+类别级统计；neutralization：每个数据集/字段在 11 种中性化下的表现 → 中性化选择、字段先验
+data/<ds>_<区>_<域>_Delay<N>.bin — 每字段 10 年体检：逐年覆盖率、正负占比、离散性、偏度、更新频率、分位直方图 → 预处理与窗口决策
+USA/D1 快照约 90 万个已提交 alpha（2022-02→2026-02），平均 sharpe 0.358——后面 1.58 门槛有多难，参照系就是它。压缩包里的脚本一键出排名：
+
+python3 tools/webdata_quality.py --zip WebData_20260219_V0.10.9.zip --region USA --delay 1
+二、添加 MCP
+用自己的 mcp 也行，或者用我这个：github.com/lavender1203/world-quant-brain-mcp
+
+claude mcp add wqb-mcp --transport http http://127.0.0.1:8876/mcp
+验证：新开会话让 agent 调 authenticate，返回 authenticated 即接通。实验主链路：get_operators（算子白名单）→ recommend_datasets / get_datafields → create_multi_simulation（8 条/批）→ get_alpha_details（Failed RA）/ get_alpha_yearly_stats / get_alpha_pnl → check_self_correlation（本地免额度）→ check_correlation（ProdCorr）→ compute_mutual_correlation（篮子互相关）→ set_alpha_properties。批次失败先 lookINTO_SimError_message 归因再重发。
+
+三、第一步实操：让 agent 研究 WebDataScope 并优化 Skill
+直接把这段提示词丢给 agent：
+
+先研究下这个项目 WebDataScope-1.0.6 （数据在WebData_20260219_V0.10.9.zip目录），看看对寻找alpha有哪些帮助，已知对挑选高质量数据集和数据字段还有中性化选择有帮助,已知极少有人提交alpha的数据集和字段是低质量的，当然可能还有其他用途比如数据预处理，时间窗口选择等，尽可能多的发掘更多用法提升alpha挖掘效率，然后修正和优化skill
+我这次跑下来 agent 实际做了四件事，产出全部在压缩包里：
+
+解包数据（zlib+msgpack），写出 tools/webdata_quality.py；
+读源码：background.js 的 getAlphaCheckStates()（Failed RA/PPA 计数口径）、dataAna.js 的字段体检指标，以及 background.js:327 一条被注释掉的经验："risk neut那个就是用传统neut跑的时候 会有个risk neut的线 大概sharpe和fit都更高的话 就需要遍历risk neut"；
+量化验证"极少有人提交 = 低质量"，还找到了反例边界——fundamental2 有 29784 次提交但平均 sharpe -0.003（大量尝试仍失败是另一种低质量）。所以规则是双向的：甜点区 = 100~3000 次提交且 sharpe ≥ 1.1×区域均值；<50 不可信；>30K 饱和（ProdCorr 死区）；
+提取分数据集中性化统计：全局 STATISTICAL(0.461) > SUBINDUSTRY(0.424) > INDUSTRY(0.358)，但逐数据集差异巨大（insiders3→SLOW 0.755、model38→REVERSION_AND_MOMENTUM 0.724）——从此不再盲扫中性化，按数据集查表排优先级。
+这些发现写成了 4 处 Skill 增量（压缩包里已是优化后版本）：research 新增 references/webdatascope-data-quality.md + 第 15 步（零成本预筛）；orchestrator 第 17 步（数据驱动中性化优先级 + risk-neut 遍历）；repair 第 2b 步（按字段分布形态选修复方向：偏度→rank/winsorize、单边→变化率、离散→bucket、低频→加长窗、低覆盖→backfill）。
+
+四、第二步实操：挖矿测试提示词
+/goal 挖掘region=USA 探索不同的universe delay=D1  max_trade=ON  REGULAR类型的alpha   sharpe>1.58 fitness>1 2ysharpe>1.6 margin>5bp，turnover>5%,turnover<30%，risk neutralization表现要好sharpe>1,fitness>0.7,margin>5bp，操作符数量<8，ra_failed_count=0，挑选未点亮的金字塔的1个数据集，不要频繁切换数据集除非alpha模板多样性已穷尽并且查阅论坛还是无计可施，使用1-2个字段，直到找到3个满足提交要求的不同数据集的完全不同策略风格的单数据集的未提交的alpha,这些alpha彼此之间的相关性<0.4，去点亮更多的金字塔,否则不要停下来，生产相关性结果没有出来或生产相关性>0.7的alpha不符合提交要求，不要提交，不要提交，记住了吗，我想自己手动提交。回测使用multi_create_simulate 8个并发，不要使用create_simulate，每找到一个就test robust和进行严格的过拟合测试,then pass帮我设置好属性。不要使用trade_when\add\multiply，不要创建自动化任务, 可以参考论坛模板与idea文章,每10轮回测进行alpha表达式多样性评估，包括操作符探索率，字段探索率，模板骨架多样性，风格多样性，预处理，收益来源归因，失效风险等进行总结和扫盲，中文回答
+提示词的每个要求都会被 Skill 接住：ra_failed_count=0 → orchestrator 14a + robustness B.0 的 WebDataScope 硬门槛（无 CONDITIONAL 通道）；"挑未点亮金字塔" → research 15 + recommend_datasets；"不频繁切换数据集" → 升级阶梯（2 批无起色换字段/骨架，3 批不达 80% 才换备用数据集）；"相关性<0.4" → self-corr（免费）→ ProdCorr → 凑齐 2 个立即互相关；"不要提交" → 流水线止于 set_alpha_properties。
+
+五、真实实验：28 批 / 280 次模拟 / 9 个数据集
+完整逐批日志在压缩包 tracking/experiment_log.md（每批的假说、8 槽指标、决策全都在）。轨迹提炼：
+
+准备（第 0 批）：认证 / 127 算子白名单 / 金字塔 / 三风格轨道入围（价值·内部人·情绪，全部来自甜点区×平台推荐交叉名单）
+轮转探索（1-9）：三轨爬到 0.9-1.1 平台期；发现情绪反向定价、离散度桶 > 方向桶
+中性化跃迁（7）：analyst39 SUBINDUSTRY→FAST，0.59→1.04 翻倍——数据包先验直接兑现
+换仓与新臂（10-14）：insiders3→shortinterest3；应急开 other566，首批即 1.80
+冲线（15-17）：组内混合+平滑+decay10 → 4 条候选 Failed RA=0 全指标达标
+ProdCorr 攻防（18-20）：0.829✗ → 0.779✗ → 0.593✓，换腿换组无效，signed_power³ 凸性一击破局
+收尾扫荡（21-28）：注意力臂 1.50 近失；news54/model38/macro38/sentiment22 证伪；互相关矩阵定稿
+最终成果（已设属性，未提交）
+ts_decay_linear(signed_power(subtract(group_rank(oth566_l2r20_label, subindustry), 0.5), 3), 10)
+USA / TOP3000 / D1 / REGULAR / REVERSION_AND_MOMENTUM / decay10 / trunc0.08 / max_trade ON
+Sharpe 1.74（>1.58✓）｜ Fitness 1.04（>1✓）｜ 2Y 2.79（>1.6✓）｜ Margin 7.2bp（>5bp✓）｜ 换手 14.7%（5-30%✓）｜ Failed RA=0 ｜ ProdCorr 0.593（≤0.7✓）｜ SelfCorr 0.416 ｜ 4 个操作符 ｜ 近 3 年 sharpe 1.42/3.16/2.37 ｜ robustness 审计 PASS ｜ 点亮 USA/D1/OTHER 金字塔（×1.5）。经济故事一句话：对图表模型 20 日预测标签在子行业内做凸性押注，立方放大尾部信念、降低拥挤，R&M 剥离反转/动量暴露。
+
+结果实话：300 次模拟预算内，"3 个不同数据集全指标达标"完成 1/3（另有 4 条同数据集全合格备份、3 条不同风格近失候选）。互相关矩阵证实 [图表模型, 注意力, 价值] 三风格篮子两两 <0.4 成立；有意思的反例是做空供需 × 价值 = 0.766——低借券关注股和便宜小盘股高度重叠，"风格不同"必须以相关性数据仲裁，不能凭数据集类目直觉。全程未调用 submit_alpha。
+
+十条过程教训（比结果更值钱）
+中性化先验要看样本量：大样本全部兑现（FAST n=194→翻倍、R&M n=48→1.8+），小样本全部翻车（SLOW n=51、SECTOR n=161、SLOW_AND_FAST n=37）
+风险族中性化（FAST/R&M/STATISTICAL）是放大器但不可盲移植：R&M 对模型标签 +80%，对做空供需/价值反而 -30%
+情绪方向反向定价、离散度桶 > 方向桶——repair skill 里 news 修复方向 (v) 被逐字验证
+数据体检决定预处理：form4_bnum 覆盖 0.41 → 必须 ts_backfill；月频字段 → ≥21d 窗口
+一条表达式参数错误会废掉整批 8 条（hump 写成位置参数的事故）：批前校验要查参数签名，不只查算子名
+水平量强于变化量：借券利用率水平 1.0 vs 变化量 -1.0；标签水平 1.8 vs 标签修正 -0.27
+fitness = sharpe×√(收益/换手) 是硬数学：换手 23%→15%（decay 6→10）让 fitness 0.91→1.18 达标
+ProdCorr 破局靠形态凸性：换字段腿只降 0.05，signed_power³ 一击 -0.24
+甜点区先验有效：实验里三个最强数据集全部来自"100~3000 提交 + sharpe≥1.1×均值"名单
+风格差异以互相关矩阵仲裁，不要信类目直觉（做空供需×价值 0.766 反例）
+下面是 5 个 Skill 的原文，一字未改，直接复制即可用。
+
+一、brain-alpha-orchestrator
+skills/brain-alpha-orchestrator/SKILL.md
+---
+name: brain-alpha-orchestrator
+description: Run the long-horizon WorldQuant BRAIN mining loop when the task is to plan, track, or execute diversified alpha discovery across regions, categories, datasets, universes, and settings with strict memory, deduplication, and observability requirements.
+---
+
+# BRAIN Alpha Orchestrator
+
+## Trigger
+
+Use this skill when the task is end-to-end alpha mining orchestration rather than one isolated formula edit. Typical asks mention daily output, diversity, planning, memory, search budget, scheduler, trajectory evolution, observability, or long-running workflow quality.
+
+## Workflow
+
+1. Read [`src/wqb/config.py`](../../../src/wqb/config.py) for the current search space and hard rules.
+2. Read [`src/wqb/research/evidence.py`](../../../src/wqb/research/evidence.py) to align with recent papers and platform guidance.
+3. Use the planner in [`src/wqb/search/scheduler.py`](../../../src/wqb/search/scheduler.py) to allocate simulation budget by uncovered category, region priority, and search coverage.
+4. For USA REGULAR mining, keep the primary universe at `TOP3000`; alternate USA universes are diagnostic/repair experiments and must be explicitly justified in the run log.
+5. Traverse the full region-supported neutralization order from `wqb.config.neutralization_search_order(...)`; do not collapse USA to only `SLOW`, `FAST`, `STATISTICAL`, and `SLOW_AND_FAST`.
+6. For real MCP execution, prepare a strict handoff pack with `wqb prepare-session-pack --date <YYYY-MM-DD> --materialize --submission-policy manual_review` and only write results into `tracking/sessions/<day>/snapshot.results.json`.
+7. Validate the handoff pack with `wqb validate-session-pack <dir>` before ingestion; never ingest ad hoc or partially keyed snapshot files.
+8. Use the generated `agent-brief.md` and `mcp-plan.json` inside the pack as the authoritative execution contract for MCP tool order, hard rules, trajectory coverage, and batch sequence.
+9. Update `batch-log.json` after every `create_multi_simulation` batch; do not wait until the end of the session.
+10. Before simulating, check the simulation cache in [`src/wqb/memory/db.py`](../../../src/wqb/memory/db.py) and reuse exact duplicates.
+11. Record every meaningful step to the event log and trajectory ledger before moving to the next stage.
+12. Prefer trajectory mutation and repair over blind generation. Preserve both good and bad lessons in `insights`, `trajectories`, and `trajectory_steps`.
+13. **Dual-field diversity guard (2026-04-21 → 2026-04-22)**. Before every `create_multi_simulation` call, pass the 4 expressions through `wqb.expression.validator.check_batch(...)`. If `ok=False`, regenerate — do **not** send a monoculture batch to BRAIN. The check enforces: ≥3 dual-field, ≥2 distinct outer wrappers, ≥2 distinct windows, ≥2 distinct group variables when groups are used, **and ≥2 distinct shape signatures** (top_op × binop × pre_op_family_a × pre_op_family_b × window_bucket). The shape gate catches the case where all 4 alphas look like `outer(binop(A_raw, B_raw))` — mix in asymmetric shapes (`op1(A) - op2(B)`, `A - op2(B)`, `op1(A) - B`, cross-layer `rank(A) vs group_rank(B, g)`) using the `*/asym_*` template variants or `render(tpl, a, b, pre_op={"a":..., "b":...})`. Rotate through the 13 paradigms P1–P13 (not just P1/P2/P4); the 5 forum-mined ones (P9_INFORMATION, P10_NORM_REG, P11_RESIDUAL_STRIP, P12_DISTRIBUTIONAL, P13_BUCKET_NEUT) plus the 12 asymmetric variants provide the structural range needed to stay below ProdCorr 0.70.
+14. **Pre-submission robustness audit (2026-04-22)**. For every candidate that reaches Stage 5 (i.e. passed gates + correlation), hand off to the [`brain-alpha-robustness`](../brain-alpha-robustness/SKILL.md) skill BEFORE `submit_alpha`. That skill runs forum-proven attribution (`get_alpha_yearly_stats`, `get_alpha_pnl`, `performance_comparison`) and anti-overfit gates (yearly-Sharpe CV, decay ratio, 厂字形 year-skipping, sub-universe survival, margin/turnover sanity, top-5-stock concentration, economic interpretability). A candidate that passes standalone gates can still REJECT here if its Sharpe is driven by one year, a handful of stocks, or a fragile parameter setting — this is the gate that catches noise-fits the standard `check_correlation` / `get_submission_check` miss.
+14a. **WebDataScope failed-count qualification gate (2026-04-21, revised)**. BEFORE any advancement — before `check_correlation`, before handing off to `brain-alpha-robustness`, before `set_alpha_properties`, before `submit_alpha` — compute the WebDataScope failed counts from the simulation result's `is.checks` array using [`references/webdatascope-failed-gates.md`](references/webdatascope-failed-gates.md). For REGULAR alpha mining, the candidate qualifies only when `Failed RA == 0`. For PPA mining, the candidate qualifies only when `Failed PPA == 0`. These counts are stricter than checking only `result == "FAIL"`: WebDataScope counts any tracked check whose result is neither `PASS` nor `PENDING`, and Failed PPA also counts `LOW_SHARPE` when `value < 1`. The user's metric spec is a subset of these gates, not a replacement. When reporting candidates, enumerate every counted failed item with name, limit, and value. Do not call `set_alpha_properties` unless the relevant failed count is zero.
+15. **News/sentiment 6-bucket framework (2026-04-23)**. Before generating the first 4-alpha batch, inspect the target dataset: if its `category` is in `{news, sentiment, socialmedia}` OR its id matches `news*` / `nws*` / `sentiment*` / `snt*`, **do NOT** run the default P1/P2/P4/P5 rotation — switch to the 6-bucket news framework documented in [`reference/news_sentiment_playbook.md`](../../../reference/news_sentiment_playbook.md) (Level / Change / Surprise / **Dispersion** / **Event-conditioned** / **Propagation**; HIGH-priority buckets emphasised). Use the closed-loop orchestrator in [`src/wqb/search/news_loop.py`](../../../src/wqb/search/news_loop.py) rather than hand-rolling batches — it handles bucket sampling (Beta posterior biased toward D/E/P), cross-family field pairing (rules in [`reference/news_bucket_field_map.md`](../../../reference/news_bucket_field_map.md) §4), `vec_op` rotation when fields are VECTOR, event-gated template inclusion (P15_EVENT_CONDITIONED), reversed-sign variant inclusion, and failure attribution per result. Hard gates enforced by `enforce_batch_diversity`: ≥3 distinct buckets per batch, ≥1 HIGH-priority bucket, ≥2 distinct `vec_op`s when vectors present, `check_batch` shape_variety ≥2. Dataset selection: consult [`reference/news_dataset_portfolio.md`](../../../reference/news_dataset_portfolio.md) — route cold-start work to Tier A (fieldCount ≥ 50, pyramidMultiplier ≥ 1.2, alphaCount low). Escalation raised from 30 → 50 structurally-distinct attempts (more shots on goal). Early-stop after 15 consecutive zero-PASS iterations clustering in ≤2 buckets — that's framework drift, not a sampling problem. The helper `python scripts/news_sentiment_prototypes.py --json` now emits the 6-bucket descriptor (4-motif version removed). 
+
+15a. **Hypothesis-first override for saturated datasets (2026-04-23)**. When the target dataset has ≥10K existing alphas (e.g. news12 at 120K α / 21K users), **template sampling is exhausted by the community**. The 80-vote Gemini-CLI template workflow (forum HZ32281) and similar automation have mined the template space to its ceiling (news12 Fit≈0.42 wall, 90-sim session 2026-04-23). Switch to hypothesis-first mining: (a) load `data/hypothesis_catalog/<dataset>_hypotheses.yaml`, (b) for each dispatched batch use `hypothesis_miner.run_hypothesis_round(catalog_path, max_hypotheses=1)` which builds a 4-alpha EXPERIMENT (primary + ablation_no_gate + control_constant + variant), (c) read the `Verdict` — if `status == "rejected"` the hypothesis is done in 1 batch (saves ~40 sims of variant-chasing); if `status == "partially_supported"` refine specific knobs per the diagnostic; if `status == "supported"` meeting user spec, handoff to robustness audit. Ledger at `data/hypothesis_ledger/<session>.jsonl` accumulates cross-session knowledge. Full reference: [`reference/researcher_workflow/README.md`](../../../reference/researcher_workflow/README.md). **The distinguishing rule: on saturated datasets, template sampling produces pseudo-signals (UNITS WARN, field-substitutable) that look promising but waste compute; hypothesis+ablation catches them in batch 1.**
+16. **Operator verification — ghost-op guard (2026-04-23)**. Run `wqb operator-audit` at session start (wraps `src/wqb/expression/operator_audit.py`). It diffs the library's declared op surface against live `get_operators` and writes `data/operators_verified.json`. The news-loop's `ensure_safe_for_dispatch` refuses to dispatch any batch containing a ghost op (operator in library but not on platform), raising `GhostOperatorError` before the MCP call — saves ~8 minutes per bad batch. The 2026-04-23 purge removed `ts_entropy`, `ts_percentage`, `ts_skewness`, `ts_median`, `ts_min_max_diff`, `ts_min_max_cps`, `ts_partial_corr`, `ts_co_kurtosis`, `ts_delta_limit`, `group_normalize`, `group_median`, `group_percentage`, `group_vector_proj`, `tanh`, `sigmoid`, `s_log_1p`, `ts_decay_exp_window` from `config.OP_FAMILIES`, `grammar._OP_ARITY`, and every template string. Substitution table for hand-edited expressions lives in `reference/news_sentiment_playbook.md` §5. If a forum post cites one of these names, rewrite it with the real-op substitute before pasting into a batch.
+
+## Validation
+
+1. Run `wqb plan --date <YYYY-MM-DD>` and confirm USA arms use `TOP3000` by default and include the full USA neutralization sweep over the plan/ledger.
+2. Run `wqb doctor` and confirm the bookkeeping tables exist.
+3. Run `wqb validate-session-pack <dir>` after filling `snapshot.results.json` and confirm it returns `OK`.
+4. Run `pytest tests/unit/test_config.py tests/unit/test_memory.py tests/unit/test_search.py tests/unit/test_scheduler.py tests/unit/test_handoff.py`.
+skills/brain-alpha-orchestrator/references/checklist.md
+# Orchestrator Checklist
+
+- Enforce single-dataset purity unless the strategy explicitly requires otherwise.
+- Do not reuse an identical simulation payload without consulting the hash cache.
+- Do not spend all budget on one region or one setting family.
+- Prefer regions or categories with lower recent submission density.
+- Correlation checks should respect rate-limit state.
+- Before `check_correlation` or `set_alpha_properties`, compute WebDataScope failed counts from `is.checks`.
+- REGULAR candidates require `Failed RA == 0`; PPA candidates require `Failed PPA == 0`.
+- Failed-count details live in `webdatascope-failed-gates.md`; report every counted check by name, limit, and value.
+skills/brain-alpha-orchestrator/references/webdatascope-failed-gates.md
+# WebDataScope Failed Gate Counts
+
+Source: `WebDataScope-0.10.20/src/scripts/background.js`, `getAlphaCheckStates(...)`.
+
+Use these counts as hard qualification gates for alpha mining:
+
+- REGULAR alpha candidate: `Failed RA == 0`
+- PPA candidate: `Failed PPA == 0`
+
+Do not treat user-specified metric thresholds as substitutes for these gates. A candidate can have excellent Sharpe, Fitness, 2Y Sharpe, ProdCorr, and SelfCorr and still be invalid if the relevant failed-count is nonzero.
+
+## Failed RA
+
+Count checks whose `name` is in this set and whose `result` is neither `PASS` nor `PENDING`:
+
+HIGH_TURNOVER
+LOW_TURNOVER
+LOW_FITNESS
+LOW_RETURNS
+LOW_SHARPE
+LOW_GLB_AMER_SHARPE
+LOW_GLB_APAC_SHARPE
+LOW_GLB_EMEA_SHARPE
+LOW_ASI_JPN_SHARPE
+IS_LADDER_SHARPE
+LOW_2Y_SHARPE
+LOW_SUB_UNIVERSE_SHARPE
+LOW_ROBUST_UNIVERSE_SHARPE
+LOW_AFTER_COST_ILLIQUID_UNIVERSE_SHARPE
+LOW_INVESTABILITY_CONSTRAINED_SHARPE
+LOW_ROBUST_UNIVERSE_RETURNS
+CONCENTRATED_WEIGHT
+
+## Failed PPA
+
+Count checks whose `name` is in this set and whose `result` is neither `PASS` nor `PENDING`:
+
+LOW_TURNOVER
+HIGH_TURNOVER
+LOW_SUB_UNIVERSE_SHARPE
+LOW_ROBUST_UNIVERSE_SHARPE
+LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO
+LOW_ROBUST_UNIVERSE_RETURNS
+LOW_INVESTABILITY_CONSTRAINED_SHARPE
+
+Also count `LOW_SHARPE` as a Failed PPA item when `value < 1`, regardless of its displayed result state.
+
+## Pseudocode
+
+    PASS_STATES = {"PASS", "PENDING"}
+
+    failed_ra = sum(
+        check["name"] in RA_CHECK_NAMES and check.get("result") not in PASS_STATES
+        for check in is_checks
+    )
+
+    failed_ppa = sum(
+        (
+            check["name"] in PPA_CHECK_NAMES
+            and check.get("result") not in PASS_STATES
+        )
+        or (
+            check["name"] == "LOW_SHARPE"
+            and check.get("value", 0) < 1
+        )
+        for check in is_checks
+    )
+
+Report the names, limits, and values for every counted item. Do not call `set_alpha_properties` for a mining result unless the relevant failed count is zero.
+二、brain-alpha-research
+skills/brain-alpha-research/SKILL.md
+---
+name: brain-alpha-research
+description: Research datasets, fields, categories, universes, settings, and recent alpha-mining methods when the task is to expand the searchable opportunity set without sacrificing rigor or platform compatibility.
+---
+
+# BRAIN Alpha Research
+
+## Trigger
+
+Use this skill when the task is dataset discovery, field selection, setting-space expansion, category mapping, or integrating recent papers and platform/forum guidance into the mining workflow.
+
+## Workflow
+
+1. Start from [`src/wqb/research/evidence.py`](../../../src/wqb/research/evidence.py) to understand the latest design signals.
+2. Compare the desired search expansion against [`src/wqb/config.py`](../../../src/wqb/config.py). Add missing regions, universes, neutralizations, categories, or search profiles there first.
+3. For USA REGULAR research, treat `TOP3000` as the default universe. Record alternate USA universes only as explicit diagnostics or repairs, not as normal search expansion.
+4. When expanding neutralization coverage, use the full supported order from `neutralization_search_order(region)` and keep the raw platform option set in `REGIONS`.
+5. When documenting a new setting or idea, state whether it affects:
+   - structure diversity,
+   - setting diversity,
+   - category coverage,
+   - memory or deduplication,
+   - observability.
+6. Capture research outputs as concise machine-usable records, not prose-only notes.
+7. **Forum template mining (2026-04-21)**. When scanning forum posts, classify each promising template against the 13-paradigm taxonomy in [`src/wqb/expression/paradigms.py`](../../../src/wqb/expression/paradigms.py). If a high-vote template (≥50 votes) doesn't map cleanly onto an existing paradigm, propose a new paradigm with a concrete `Template(paradigm, name, expression, …)` entry rather than just prose notes. The 2026-04-21 forum audit added P9_INFORMATION, P10_NORM_REG, P11_RESIDUAL_STRIP, P12_DISTRIBUTIONAL, P13_BUCKET_NEUT on exactly this basis. **When a forum winner shows asymmetric pre-ops (different operator on each side of the binary combiner), encode it as `asymmetric=True` with `pre_op_pool_a`/`pre_op_pool_b` pointing at the relevant subsets of `PRE_OPS_WINDOWED`/`PRE_OPS_WINDOWLESS` — do not freeze the pre-ops inside the `expression` string.** Pre-op sampling at render-time expands the variant space without inflating bandit arm count.
+8. **Operator-taxonomy coverage check**. When a forum template uses an operator that isn't in `grammar._OP_ARITY`, it's also missing from the grammar generator. **Before extending `_OP_ARITY`, verify against MCP `get_operators` that the operator actually exists on the current platform.** Multiple operators listed in prior notes (`ts_entropy`, `ts_percentage`, `ts_skewness`, `ts_co_kurtosis`, `ts_partial_corr`, `ts_median`, `ts_min_max_diff`, `ts_delta_limit`, `group_normalize`, `group_median`, `group_percentage`, `sigmoid`, `tanh`, `s_log_1p`) are **not** on the platform and must not be wired into `_OP_ARITY` or used in generated expressions — they silently fail `create_multi_simulation`. Operators that **are** present and safe to extend with: `ts_kurtosis`, `ts_co_skewness`, `ts_delay`, `group_max`, `group_min`, `nan_mask`, `hump`, `trade_when`, `bucket`, `densify`, `jump_decay`, `ts_decay_linear`, `ts_quantile`, `ts_ir`, `ts_av_diff`, `ts_max_diff`, `last_diff_value`, `days_from_last_change`. If a forum template cites something outside the verified list, either rewrite it using available operators or drop it.
+9. **Shape coverage check (2026-04-22)**. When a forum template's binary combiner uses two different pre-ops or a one-sided wrap or a cross-layer combiner, it's a shape the grammar and template library should emit natively. Before adding the template, check which of S1/S4/S5/S9 the forum structure falls into (`wqb.expression.validator._shape_signature` classifies any parsed expression) and verify the target shape has at least one representative template per paradigm. If the paradigm lacks a variant of that shape, add an `asym_*` template with appropriately biased `pre_op_pool_a`/`_b`. Shape pools (`PRE_OPS_WINDOWED` + `PRE_OPS_WINDOWLESS`) live in `paradigms.py`; pool subsetting at the template level is the primary knob for paradigm-specific shape biasing (e.g. P9 biases A-side to INFO ops, P12 biases both sides to MOMENT ops).
+10. **News/sentiment 5-family classification + 6-bucket framework (2026-04-23 hard gate)**. When the target dataset belongs to the `news`, `sentiment`, or `socialmedia` categories (or the dataset id starts with `news`/`nws`/`sentiment`/`snt`), classify each candidate field into exactly one of five families via [`src/wqb/research/news_field_classifier.py`](../../../src/wqb/research/news_field_classifier.py): (a) **direction** — signed sentiment/tone; (b) **attention** — relevance/volume/mention count; (c) **dispersion** — stddev, novelty, uncertainty, disagreement; (d) **event_type** — topic codes, significance flags, deal types, intraday/front-page indicators; (e) **peer_context** — pre-aggregated peer values. Keyword rules + per-dataset overrides (news12/news29/news73/news94) live in the classifier module. Cached taxonomy under `data/field_taxonomy/<region>_<dataset>.json`. Families pair into the 6-bucket framework per [`reference/news_bucket_field_map.md`](../../../reference/news_bucket_field_map.md) §4 — never three fields from the same family in a batch, and Event / Dispersion / Propagation buckets are the HIGH-priority trio. Research directions in [`reference/news_sentiment_playbook.md`](../../../reference/news_sentiment_playbook.md) describe motifs and design targets, not formulas. Fields with coverage <0.4 require explicit `ts_backfill` / `group_backfill` or must be dropped — left raw they produce 5-to-10-stock concentrated alphas that fail CONCENTRATED_WEIGHT even when IS metrics look strong.
+11. **news12 dataset-specific addendum (2026-04-21)**. news12 on USA/D1 has **no tone/polarity scalar** — it is a price-reaction microstructure dataset keyed on news events (RavenPack-style `news_pct_*min`, `news_max_up/dn_ret`, `news_ton_last`, `news_vol_stddev`, etc.). The generic five-family taxonomy applies with remappings: R (reaction) → direction, A (attention/volume) → attention, V (range/volatility-context) → dispersion, M (microstructure/context) → event_type (news12 lacks true event codes; use `nws12_mainz_vol_ratio` / `atrratio` as synthetic triggers), T (duration-of-reaction) → event_type. See [`reference/news.md`](../../../reference/news.md) for the full R/A/V/M/T field table. Valid pair buckets follow the 6-bucket framework — news12's REACTION-centric motifs (M1–M6) map to buckets: M1/M3 → surprise, M2 → event, M4 → surprise or change, M5 → event, M6 → event.
+
+12. **Tier A dataset portfolio check (2026-04-23)**. For any news-mining task, consult [`reference/news_dataset_portfolio.md`](../../../reference/news_dataset_portfolio.md). Route cold-start work to Tier A datasets (fieldCount ≥ 50, alphaCount / fieldCount ≤ 5, pyramidMultiplier ≥ 1.2): `news_transformer_scores`, `sentiment22`, `sentiment23`, `event_return_model`, `news94`, `news29`, `news73`, `news23`, `news59`, `creator_signal_perf`, `twitter_sentiment_l2`. Flag to the user before mining Tier B (`news12` 120K α, `news18` 40K α, `socialmedia12` 43K α) — these are saturated and require highly-asymmetric structures to clear ProdCorr < 0.70. Refresh the portfolio with `wqb news-refresh-portfolio` when pyramid multipliers change.
+
+13. **Hypothesis-first research workflow (2026-04-23, RD-Agent style)**. On saturated datasets (≥10K alphas) where template sampling is exhausted, **switch from template-sampling to hypothesis-first mining**. Steps: (a) Build `data/field_semantics/<region>_<dataset>.yaml` — per-field semantic metadata (physical_unit, causal_chain_to_returns, anchor_only flag, correlated_fields, etc.). Anchor-only fields (e.g. news_spy_close, news_eod_close) must NEVER be used as primary signal. (b) Build `data/hypothesis_catalog/<dataset>_hypotheses.yaml` — 20+ falsifiable hypotheses, each with `minimal_expression` + `ablation_no_gate` + `control_constant` + `variant`. Hypotheses organized by class: over_reaction / under_reaction / dispersion / event_conditional / propagation / information_asymmetry / cross_dataset / horizon_spread / regime / residual / slow_diffusion / urgency. (c) One batch = one experiment (not 4 independent searches). Use [`src/wqb/research/hypothesis_miner.py::run_hypothesis_round`](../../../src/wqb/research/hypothesis_miner.py) which auto-dispatches primary + 2 ablations + variant and computes attribution deltas. (d) The `judge()` function's verdict drives next action — rejected / partially_supported / supported / needs_refinement. Pseudo-signals (primary Sharpe ≈ control Sharpe) get REJECTED at 1 batch, not after 40 sims of variants. (e) Persist to `data/hypothesis_ledger/<session>.jsonl` — accumulates across sessions. Meta-learning over hypothesis classes replaces per-arm bandit posteriors. Reference document: [`reference/researcher_workflow/README.md`](../../../reference/researcher_workflow/README.md).
+
+14. **Field-quality prior: prefer high-usage fields (2026-06-19, user directive)**. `get_datafields` returns per-field `alphaCount` (number of submitted alphas using the field) and `userCount` (distinct users). **Treat these as a data-quality / signal-density prior: rank a dataset's fields by `alphaCount` (tie-break `userCount`) and seed candidate construction from the top of the distribution first**, because fields the community has repeatedly built submittable alphas on are battle-tested for coverage, robustness, and economic content. Low-usage fields (alphaCount ≤ a few) are higher-risk and should only be reached for deliberate decorrelation/novelty plays, not as the default seed. Concrete: before designing any batch, `jq`-sort the saved `get_datafields` result by `alphaCount` desc and inspect the top ~30 — the leaders often reveal the dataset's *strongest economic axis* (e.g. analyst14/GLB is led by `anl14_mean_ndebt_fy1`=59α and `anl14_*_nav_fy2` — i.e. a balance-sheet / asset-value axis, not the obvious EPS-revision axis). This both raises hit-rate and surfaces non-obvious styles. Still subject to all theme/pyramid/coverage gates; `coverage` < 0.4 fields still need `ts_backfill`/`group_backfill` regardless of usage.
+
+## Validation
+
+1. Run `wqb research` and confirm the new evidence appears with a design implication.
+2. Run `wqb settings` and confirm the expanded setting space is printable.
+3. Confirm USA default search order remains `TOP3000` and USA neutralization coverage matches platform-supported options.
+4. Run `pytest tests/unit/test_config.py tests/unit/test_research.py`.
+skills/brain-alpha-research/references/sources.md
+# Research Source Priorities
+
+- Prefer primary papers for algorithmic ideas.
+- Prefer official BRAIN documentation for platform behavior.
+- Use forum experience for practical settings, rate limits, and repair workflows.
+- Convert every useful insight into a configuration rule, profile, or measurable diagnostic.
+三、brain-alpha-repair
+skills/brain-alpha-repair/SKILL.md
+---
+name: brain-alpha-repair
+description: Repair or evolve weak alpha candidates when the task is to reduce turnover, improve coverage, lower correlation, or recover from repeated failed search trajectories while preserving diversity and traceability.
+---
+
+# BRAIN Alpha Repair
+
+## Trigger
+
+Use this skill when the task is candidate repair, turnover reduction, coverage improvement, correlation reduction, or trajectory-level failure recovery.
+
+## Workflow
+
+1. Diagnose first. Read the latest simulation metrics, gate reasons, and trajectory steps before editing the formula.
+1a. When repair is part of REGULAR or PPA mining, use the WebDataScope failed-count gate from [`../brain-alpha-orchestrator/references/webdatascope-failed-gates.md`](../brain-alpha-orchestrator/references/webdatascope-failed-gates.md) as the target. REGULAR repair is successful only when `Failed RA == 0`; PPA repair is successful only when `Failed PPA == 0`. A repair that improves Sharpe/Fitness/correlation but leaves the relevant failed count nonzero is still a reject and must not proceed to `check_correlation` or `set_alpha_properties`.
+2. Prefer structural fixes over blunt setting changes. Before choosing any operator below, verify it is in the current MCP `get_operators` response — legacy notes in this repo have listed operators that are not on the platform (e.g. `ts_skewness`, `ts_entropy`, `ts_percentage`, `group_normalize`, `tanh`, `sigmoid`, `s_log_1p`, `ts_delta_limit`, `ts_min_max_diff`, `ts_partial_corr`). Using any of those silently fails a `create_multi_simulation` batch.
+   - **turnover**: apply a platform-supported turnover-reduction operator (linear time-series decay, position-change dampening, or a TVR-targeting tuner) or raise the simulation `decay` parameter;
+   - **coverage**: apply time-series or peer-group backfill, review vector aggregation choice, re-examine the NaN policy;
+   - **correlation**: rotate along five diversity axes independently — **outer wrapper** (any cross-sectional rank, group-family rank or neutralization, signed-power, sign-reversal variants), **standardizer** (z-score, time-series rank, time-series quantile, `ts_av_diff`, other standardizers currently in `get_operators`), **group / peer classifier** (sector, industry, subindustry, country, or a bucket derived from market-cap / volatility), **signed-power exponent** (values in the fractional and super-linear ranges both help), and **pre-op asymmetry** (from symmetric same-op pairs to two different pre-ops on each side, to one-sided-wrap, to cross-layer rank-vs-group-rank combiners). Large structural paradigm shifts (e.g. moving from simple spread/ratio to a regression residual or a normalized-by-risk structure) often outperform parameter tweaks when ProdCorr saturates above 0.7; when that also fails, switch to an asymmetric shape variant within the same paradigm — shape change alone has been observed to drop ProdCorr 0.05–0.15.
+   - **news/sentiment-specific repair direction** (2026-04-21): generic repair menu often back-fires on news/sentiment because long windows destroy the event signal and fundamental-style outer wrappers don't fix the underlying problem. Instead apply, in priority order: (i) switch the input from raw level to short-horizon change or standardized deviation-from-baseline; (ii) add event gating so the alpha only trades on attention-anomaly days; (iii) shorten every multi-year window to short-to-mid horizon; (iv) when the single-dataset constraint is soft, pair with a returns/volume/volatility input rather than another field in the same direction family (sentiment-price divergence is a different motif than sentiment-sentiment subtraction); (v) test the reversed sign — raw direction on news is frequently already priced in; (vi) trim the core-operator count. Full direction set in [`../../reference/news_sentiment_playbook.md`](../../../reference/news_sentiment_playbook.md).
+3. For USA REGULAR repair, keep `TOP3000` as the default universe. Use other USA universes only when the ledger states why TOP3000 failed and what diagnostic question the alternate universe answers.
+4. If settings are changed, write the new setting fingerprint to the ledger so the same repair is not re-tried blindly.
+5. Record the repair as a new trajectory step, not as an undocumented overwrite.
+
+## Validation
+
+1. Confirm the repaired candidate has a distinct settings fingerprint or expression hash.
+2. Confirm the relevant WebDataScope failed count is zero (`Failed RA == 0` for REGULAR, `Failed PPA == 0` for PPA) before advancing the candidate.
+3. Confirm the repair path is visible in `trajectory_steps`.
+4. Run `pytest tests/unit/test_memory.py tests/unit/test_observability.py tests/unit/test_skills.py`.
+skills/brain-alpha-repair/references/repair-order.md
+# Repair Order
+
+1. Fix invalid structure.
+2. Fix dataset purity or field lineage.
+3. Fix turnover and coverage.
+4. Re-check correlation and crowding.
+5. Only then tune decay, truncation, or neutralization.
+四、brain-alpha-robustness（最重要的一个）
+skills/brain-alpha-robustness/SKILL.md
+---
+name: brain-alpha-robustness
+description: Validate an alpha candidate for submission readiness by gathering forum-proven attribution and anti-overfit techniques, running earnings/PnL attribution analysis across years and sub-universes, and rejecting candidates whose high Sharpe is driven by noise-fitting, stock concentration, or year-regime accidents.
+---
+
+# BRAIN Alpha Robustness
+
+## Trigger
+
+Use this skill when the task is pre-submission validation of an alpha candidate, post-mortem analysis of a submitted alpha that's underperforming OS, or any user ask mentioning 过拟合 / 稳健性 / robust test / sub-universe / yearly stats / PnL attribution / 归因分析 / decay ratio / 厂字形 / year-skipping / stock concentration / parameter stability.
+
+Differs from `brain-alpha-repair` (which edits a candidate to make it passable) — this skill *diagnoses* whether the candidate *should* be submitted at all, given robustness and attribution evidence. An alpha that passes `check_correlation` and `get_submission_check` can still be overfit on a single year or 5 stocks; those are the cases this skill catches.
+
+## Workflow
+
+### Phase A — Gather forum-proven techniques (always before phase B/C)
+
+Before running any attribution on a specific alpha, pull the latest forum consensus on anti-overfit and robustness practice. This is not optional: the forum evolves faster than this skill doc, and new winners (e.g. 2026-04-22 yearly-CV scoring) must be discovered fresh per session.
+
+1. `authenticate` via MCP if not already authenticated this session.
+2. Call `search_forum_posts` with at least these keyword bundles; aim for **≥ 30 distinct posts** total across the bundles before proceeding. Weight toward posts with ≥ 20 votes:
+   - `"过拟合 overfitting alpha"` — 10–20 results
+   - `"归因分析 yearly stats alpha sharpe"` — 10–20 results
+   - `"sub-universe 参数敏感 稳健性测试"` — 10–15 results
+   - `"robust test 年度 sharpe decay ratio"` — 10–15 results
+   - `"performance_comparison 厂字形 股票集中"` — 5–10 results
+3. For each bundle, for the top 3 posts by vote count that you haven't already read this session, call `read_forum_post(article_id)` to capture the concrete technique (formula, thresholds, MCP tool usage, reject rule). If the post 404s (IDs occasionally do), fall back to the search snippet and try the next-highest-vote post.
+4. Distil the gathered material into a **technique ledger** — a short list of anti-overfit rules and attribution checks each anchored to the forum author / vote count. This ledger drives Phase C; if Phase A's search turned up a new rule not in the checklist below, prefer the fresh rule (and note it in the session log for later promotion into this skill's `references/`).
+
+The default starter ledger (drawn from the 2026-04-22 forum scan — ~110 posts across 5 queries) is in [`references/techniques.md`](references/techniques.md). Do not skip Phase A in favour of that file; use it as a fallback when forum access is down.
+
+### Phase B — Attribution analysis (per candidate alpha)
+
+For every alpha candidate flagged for submission review, produce an attribution report before running the anti-overfit gate. The report must cite concrete MCP-tool output, not prose summaries.
+
+**Phase B.0 — WebDataScope failed-count gate (hard precondition, 2026-04-21, revised)**. Before any of the attribution calls below, load `is.checks` from `get_alpha_details` (or from the simulation result if you already have it) and compute the WebDataScope failed counts defined in [`../brain-alpha-orchestrator/references/webdatascope-failed-gates.md`](../brain-alpha-orchestrator/references/webdatascope-failed-gates.md). For REGULAR review, immediately REJECT unless `Failed RA == 0`. For PPA review, immediately REJECT unless `Failed PPA == 0`. Do NOT run Phase B/C. Do NOT run `check_correlation`. Do NOT set alpha properties. Do NOT recommend to the user when the relevant failed count is nonzero. A candidate that satisfies the user's typed metric spec (e.g. `sharpe>1.58, fitness>1, 2Y>1.6`) but has nonzero Failed RA/PPA is not a qualifier. When reporting to the user, enumerate every counted item with `name`, `result`, `limit`, and `value`.
+
+1. `get_alpha_details(alpha_id)` — canonical expression, region/universe/neutralization/decay, top-level metrics. Verifies the candidate exists and is in IS (not already submitted).
+2. `get_alpha_yearly_stats(alpha_id)` — per-year Sharpe / returns / drawdown / fitness. **RECENT-WINDOW REGIME (user directive 2026-06-20): judge robustness on the last ~3 IS years, NOT the full 10. Requiring all 10 years strong is too strict and kills live signals.** Compute:
+   - **Recent-3yr strength (PRIMARY)** — the last 3 IS years' Sharpe (≈ platform 2Y/3Y sharpe). Require ≥ user's 2Y bar AND each of the last 3 years individually positive (sharpe > ~0.3). This is the gate that predicts OS survival.
+   - **Decay ratio** = `last_year_sharpe / full_period_sharpe` — flag < 0.30 (signal has decayed out). Stays a real gate — measures "alive now".
+   - **Recent-3yr CV_Sharpe** = std/mean of the last 3 yearly Sharpes — flag ≥ 0.60. (Full-history CV is INFORMATIONAL only — note it, never REJECT on it.)
+   - **Recent-window 厂字形 / max-min** — count flat years (`|sharpe|<0.3`) and max/min ratio **within the last 3 years only**. Old-year flat/negative regimes (e.g. 2015/2017/2020) are a soft flag to note in the description, NOT a reject.
+3. `get_alpha_pnl(alpha_id)` — daily PnL timeseries. Use locally for:
+   - **Drawdown calendar** — group by year-quarter, compute max drawdown per quarter; flag any quarter with `drawdown > 2 × full-period mean drawdown`.
+   - **Turnover×Margin sanity** — compute mean daily turnover and margin (`returns / turnover`); flag if turnover > 60 % *and* margin_bp < 3 (noise-fit; forum LJ46725).
+   - **Top-K stock concentration** (if per-stock PnL available) — flag if top 5 stocks contribute ≥ 50 % of cumulative PnL.
+4. `check_correlation(alpha_id)` — already required by Stage 5; re-record here so the robustness report is self-contained.
+5. `performance_comparison(alpha_id)` — pool-relative contribution. A negative marginal contribution is a soft flag even if standalone metrics pass; document it in the report for the user's final call.
+
+### Phase C — Anti-overfit gate (after attribution, before submit)
+
+Given Phase B's report, the candidate passes one of three decisions. Apply in order; a single hard flag → REJECT.
+
+**Decision table**
+
+**Recent-window regime (2026-06-20):** the year-based rows below are computed on the **last 3 IS years only**. Full-history CV / 厂字形 / max-min are informational soft-flags (note in description), never a standalone REJECT.
+
+| Check | PASS | CONDITIONAL | REJECT |
+|-------|------|-------------|--------|
+| WebDataScope failed count | Failed RA/PPA = 0 | n/a | Failed RA/PPA > 0 (hard REJECT — no CONDITIONAL path) |
+| **Recent-3yr Sharpe (PRIMARY)** | ≥ user 2Y bar & last 3 yrs each positive | one recent yr 0–0.3 | a recent yr < 0 or 3yr < bar |
+| Recent-3yr CV_Sharpe | < 0.40 | 0.40–0.60 | ≥ 0.60 |
+| Decay ratio | ≥ 0.50 | 0.30–0.50 | < 0.30 |
+| Flat years (last 3 only) | 0 | 1 | ≥ 2 |
+| Recent-3yr max/min Sharpe ratio | ≤ 3 | 3–5 | > 5 |
+| Full-history old-year softness (CV/厂字形/max-min) | — | note as soft-flag | never REJECT (relaxed per user) |
+| Sub-universe Sharpe (TOP1000, TOP500, TOP200) | all ≥ 1.0 | one < 1.0 | two or more < 1.0 |
+| Operator count | ≤ 5 | 6–7 | 8 (at limit ⇒ complexity warning) |
+| Margin @ turnover | ≥ 5 bp @ any TVR | 3–5 bp @ 40 %+ TVR | < 3 bp @ > 60 % TVR |
+| Top-5-stock concentration | < 30 % | 30–50 % | ≥ 50 % |
+| Economic interpretability | writable in 1 sentence | requires 2+ sentences | can't articulate signal direction |
+
+**PASS** → proceed to Stage 6 submission.
+**CONDITIONAL** → attempt the repair rotation in [`brain-alpha-repair`](../brain-alpha-repair/SKILL.md) step 2, re-run Phase B. Max 2 repair rounds before escalating.
+**REJECT** → do not submit; record the failing checks in the trajectory ledger and flag the *structural* cause (paradigm / dataset / universe) for the scheduler's failure memory so future cold-start avoids the same arm.
+
+### Phase D — Write-back (always)
+
+1. Append the full attribution report + decision to `tracking/YYYY-MM-DD_robustness.md`.
+2. Emit event `alpha.robustness_audit` with decision and failing-check codes (via `wqb.memory.events.emit`); downstream digest picks it up.
+3. If REJECT, also call `wqb.search.failure_memory.record(...)` with the signature `(category, dataset, universe, paradigm, shape_bucket)` so the scheduler deprioritises that arm; use the shape signature from `validator._shape_signature` as the last field so future attempts rotate shape even if paradigm repeats.
+4. If PASS with any CONDITIONAL flag, annotate the submission description (via `submit.describer`) with the surviving soft-flag — this creates a legible audit trail when the user reviews OS performance a year later.
+
+## Design envelope
+
+- Phase A is a **soft floor** (≥ 30 posts) not a cap — if forum query latency is fine, prefer 50+ posts. The 2026-04-21 → 2026-04-22 template expansion in this repo used 110+ posts and caught forum winners the 50-post threshold would have missed.
+- Phase B's checks are deliberately cheap (all single MCP calls) so the skill can run on every candidate without budget blow-up. The heavier per-stock attribution is optional until `get_alpha_pnl` starts returning per-stock break-downs.
+- Decision thresholds are the **forum consensus** as of 2026-04-22 (see `references/techniques.md` for author attribution). They are *conservative* — a user with different risk appetite can loosen them via skill args, but the defaults match the ≥ 90-vote posts.
+- This skill is non-destructive: it never modifies the candidate's expression. Repair edits belong to `brain-alpha-repair`. The two skills chain naturally: robustness diagnoses, repair fixes, robustness re-audits.
+
+## Validation
+
+1. Call `authenticate` and at least one `search_forum_posts` query in Phase A; confirm ≥ 30 hits before moving on.
+2. For a sample alpha, run Phase B end-to-end and confirm all four MCP tools (`get_alpha_details`, `get_alpha_yearly_stats`, `get_alpha_pnl`, `check_correlation`) return non-empty payloads. If any returns empty, retry once then surface the error to the user — do not fabricate numbers.
+3. Emit `alpha.robustness_audit` event; confirm it appears in `data/events/<today>.jsonl`.
+4. `pytest tests/unit/test_skills.py` remains green after adding this skill.
+skills/brain-alpha-robustness/references/techniques.md
+# Forum-mined anti-overfit + attribution techniques
+
+> Fallback ledger compiled from the 2026-04-22 forum scan (~55 distinct posts across
+> `过拟合 overfitting alpha`, `归因分析 yearly stats alpha sharpe`, `sub-universe 参数敏感 稳健性测试`).
+> Each rule cites the highest-vote source. Use this file only when live Phase A
+> search is unavailable; otherwise prefer freshly pulled posts.
+
+## A · Attribution metrics (MCP-backed)
+
+- **Yearly Sharpe CV** — `yearly_sharpe.std() / yearly_sharpe.mean()`.
+  Source: JX79797 "OC2025 多维度评分" (96 votes). Default flag ≥ 0.60.
+- **Decay ratio** — `last_year_sharpe / full_period_sharpe`.
+  Source: the AGENTS §3 yearly-gate table (`YEARLY_GATES.decay_ratio_min = 0.30`) is built on this. Flag < 0.30.
+- **厂字形 year-skipping** — count of years with `|sharpe| < 0.3`.
+  Source: FZ60707 "排除厂或者缺失多年数据alpha" (40 votes). Flag if ≥ 2 flat years.
+- **Year max/min Sharpe ratio** — single-year-driven red flag.
+  Source: MH33574 "VF 0.9+ 顾问分享" (36 votes) — "a factor driven by one year is not a factor".
+- **Stock concentration** — top-5-stock contribution to cumulative PnL.
+  Source: LJ46725 "AI 过拟合套路" (15 votes, 14 comments): "5–10 stocks carrying the Sharpe in TOP3000 is noise-fit".
+- **Turnover × margin sanity** — high TVR + low margin = cost-eaten signal.
+  Source: LJ46725 again. Hard flag: TVR > 60 % & margin < 3 bp.
+- **Risk-Neutralized view** — post-factor-stripping Sharpe; catches alphas whose high IS Sharpe is a systematic-factor exposure.
+  Source: JG21054 "[Risk Neutralized]" (65 votes). Pull via `get_alpha_details` risk-neutralized field if available.
+- **Performance Comparison** — pool-relative contribution (pos / neg against existing pool).
+  Source: AL13375 "Performance Comparison" (74 votes). Soft flag if contribution is negative.
+
+## B · Structural / parameter robustness
+
+- **Sub-Universe test** — Sharpe should hold across nested universes TOP3000 → TOP1000 → TOP500 → TOP200.
+  Source: XB37939 "如何优化 Sub-universe Sharpe" (27 votes). BRAIN platform gate. Reject if 2+ sub-universes fail.
+- **Robust Universe test** — extended sub-universe over region/neutralization cross-product.
+  Source: SZ83096 "ASI robust FAIL 优化小技巧" (75 votes) — "robust 合格的条件是收益保持率".
+- **Hump-wrap for sub-universe** — `hump(alpha, 0.02)` dampens extreme-stock-driven Sharpe that fails sub-universe.
+  Source: YW79016 "浅谈 hump 操作符解决 Sub-universe Sharpe" (36 votes).
+- **Multi-Neutralization sweep** — run the full region-supported neutralization list; a signal that survives only 1 neut is regime-fragile.
+  Source: AGENTS §4 `USA_NEUTRALIZATION_SWEEP` + DZ31817 "浅探对 robust test 结果的观测方法" (62 votes).
+- **Parameter-sensitivity sweep** — vary decay ∈ {0, 2, 4, 8}, window ±50 %, and confirm Sharpe does not collapse.
+  Source: DZ31817 same post; MY49971 "alpha 调参经验" (22 votes).
+- **Operator-count bar** — forum consensus among VF 0.9+ consultants: alphas with > 5 scalar operators are suspect; VF 0.9+ submitter FL39657 explicitly caps at ~3 operators ("鼠鼠选取 alpha 的经验" 25 / 68 votes).
+- **Economic interpretability** — every alpha must be writable as a 1-sentence economic story.
+  Source: YX23928 "Super Alpha 选择及防过拟合技巧" (25 votes): "avoid purely statistical screening".
+- **D0 / D1 cross-check** — when a field has both delays, confirm the signal is directionally consistent.
+  Source: FF56620 "MCP Workflow 自动化找 alpha" (94 votes).
+
+## C · Composite robustness scoring (for batch audits)
+
+- **一键穩健性評分** — JL98779 (21 votes, 8 comments): single-function `get_alpha_robust_score(alpha_id)` → float in [0, 1]. Combines yearly CV, decay ratio, sub-universe survival, neutralization-sweep survival.
+- **Osmosis V2 多维度评分** — CC21336 (6 votes; see also JX79797 96 votes): yearly-stats-driven alpha pool filter. Treats yearly CV as the dominant term.
+- **WorldQuant BRAIN 智能分数分配系统** — JX79797 (6 votes): composite robustness formula combining CV_Sharpe, pool-contribution, and margin sanity.
+
+## D · When in doubt
+
+MH33574 (36 votes): **"when you feel not right, it is not right"**. A candidate that passes all quantitative gates but makes the reviewer uneasy about economic justification should be demoted to CONDITIONAL — the OS reality usually validates the intuition.
+五、alpha-template-labs-data-analysis
+skills/alpha-template-labs-data-analysis/SKILL.md
+---
+name: alpha-template-labs-data-analysis
+description: Auxiliary agent for Brain Labs raw data analysis before Python alpha design. Use it to inspect USA/TOP3000/D1 MATRIX datasets, diagnose coverage/missingness/frequency/outliers/correlation, and convert findings into Python-native extractor mechanisms.
+user-invocable: true
+---
+
+# /alpha-template-labs-data-analysis
+
+Run the Brain Labs data-analysis agent described in
+[reference/brain-labs-data-analysis-agent.md](../../reference/brain-labs-data-analysis-agent.md).
+
+## Purpose
+
+This is a pre-simulation research step. It answers whether a dataset has a
+Python-native edge before Stage 2 candidate design.
+
+## Required Flow
+
+Prefer the MCP Labs tools for the auth / emit / ingest steps; they wrap the same
+`scripts/labs_data_analysis_agent.py` agent behind the Labs single-concurrency
+lock. Fall back to the local CLI only for steps MCP does not cover (see below).
+
+1. Pull MATRIX fields only (no Labs login needed):
+
+    mcp__wqb-mcp__get_datafields(
+        dataset_id="<dataset_id>",
+        region="USA",
+        universe="TOP3000",
+        delay=1,
+        data_type="MATRIX",
+        filter_sharpe=False,
+    )
+
+2. Only if a new Labs session is actually required (and approved when quota was
+   warned), sign in and get the live WorkSpaces URL:
+
+    mcp__wqb-mcp__authenticate_brainlabs()
+    # -> {workspaces_url, labs_url, token, ...}; open workspaces_url
+
+3. Generate the pasteable Labs script for at most two MATRIX fields:
+
+    mcp__wqb-mcp__emit_labs_script(
+        dataset_id="<dataset_id>",
+        fields=["<field_a>", "<field_b>"],
+        region="USA", universe="TOP3000", delay=1,
+        labs_output="/tmp/labs_data_analysis_<dataset_id>_raw.json",
+    )
+
+4. In Brain Labs, run that script and inspect raw panel behavior: coverage,
+   missingness, real zeros, sentinel values, update frequency, outliers,
+   distribution, turnover proxy, and field correlation.
+5. Ingest the returned Labs JSON (pass the JSON string or its file path):
+
+    mcp__wqb-mcp__ingest_labs_result(result_json="<labs_json_or_path>")
+
+6. Classify each field's data shape and downstream Python suitability.
+7. Write `tracking/runs/<ts>_labs_data_analysis_<dataset_id>.json`.
+8. Return accepted/rejected mechanisms and the Python-alpha implications.
+
+### CLI-only steps (no MCP equivalent)
+
+Use `python3 scripts/labs_data_analysis_agent.py ...` for:
+
+- `emit-notebook-exec` — wrap the script as a single `exec(...)` line for
+  WorkSpaces remote-notebook pasting (avoids cell-type/indentation corruption).
+- `emit-summary-cell` — compact in-Labs summary when downloads/clipboard do not
+  bridge back to the local machine.
+- `ingest --field-meta ... --evolution-review ... --markdown ...` — the enriched
+  ingest that adds field metadata, the priority-0 optimization gate, and a
+  markdown artifact (the MCP `ingest_labs_result` only parses/returns the JSON).
+- `screen-datasets` — pre-simulation fallback-inventory screen.
+- `demo` — local runtime validation without platform raw data.
+
+## Hard Rules
+
+- Do not call `submit_alpha`.
+- Do not simulate during this agent unless the user explicitly asks to continue
+  into Stage 3.
+- Do not use VECTOR/GROUP fields for downstream Python alpha design.
+- Do not copy forum formulas. Use forum material only for diagnostics, field
+  direction, failure modes, and preprocessing clues.
+- The final recommendation must be one mechanism using at most two MATRIX
+  fields.
+
+## Default Example
+
+For `USA TOP3000 D1 imbalance5`, inspect `imb5_score` and `imb5_mktcap`.
+Treat `imb5_score` as the primary oil-shock resilience score and `imb5_mktcap`
+as context. Prefer regime-change or surprise extraction over raw score level
+unless Labs shows level behavior is unusually stable and uncrowded.
+结语
+这 5 个文件加起来不到 500 行，但它们把"我知道的东西"从脑子里搬到了 agent 每次都会读的地方。对我而言最直接的收益有两个：
+
+提交前不再靠自觉。我在项目里挂了一个 PreToolUse hook：没有 robustness 审计的 sentinel 文件（或者超过 7 天过期），set_alpha_properties 直接被硬阻断。规则写进文档只是建议，挂上 hook 才是约束。
+失败也会沉淀。REJECT 的候选会把 (category, dataset, universe, paradigm, shape_bucket) 签名写进 failure memory，下次冷启动自动避开同一条臂。之前这些教训跟着对话一起蒸发了。
+阈值都是可调的，我给的是偏保守的一组（对应论坛 ≥90 票帖子的共识）。风险偏好不同的朋友按自己的标准改就好，重点是把标准写下来、让机器执行，而不是每次凭感觉。
+
+欢迎交流，也欢迎指出判定表里不合理的地方。
+
+
+319
+评论
+60 条评论排序方式 
+
+WW15616
+Master consultant
+1个月前
+感谢兔子哥分享，群里提前用上了，效果非常好，推荐大家多多使用！
+
+
+27
+
+
+ML10013
+Osmosis AllocatorGold consultant
+1个月前
+感谢大佬分享！！！
+
+
+22
+
+
+ZY32566
+Expert consultantOsmosis Allocator
+1个月前
+兔子兄牛逼
+
+
+22
+
+
+SZ20589
+Osmosis AllocatorMaster consultant
+1个月前
+感谢大佬分享，什么时候触发、按什么顺序做、什么条件下必须 REJECT、做完怎么验证。放进项目里之后，agent 每次开工自动读，规则不再靠口头复述。
+
+=============================================================================
+========Genius is one percent inspiration and ninety-nine percent perspiration.=============
+==============================================================================
+ 
+
+31
+
+
+XL51914
+Gold consultant
+1个月前
+感谢大佬分享。
+
+
+23
+
+
+WL20457
+Osmosis AllocatorMaster consultant
+1个月前
+感谢大佬热心分享，思路非常值得借鉴，同时skill也包含了一些常用的alpha 优化思路，适合补充到我自己的AI打工人经验文档：
+
+1. 换手率过高的处理方法：  四级递进：ts_decay_linear →hump →decay 上调 →ts_target_tvr_decay
+2. 覆盖度不足处理： 先定位根因再选方案：ts_backfill / group_backfill / nan_handling / vec_median
+3. ProdCorr 过高处理： 五轴轮转，每个轴附具体算子替换路径和降幅经验值
+4. 修复优先级： 结构 > 换手率 > 相关性 > 参数，结构性修改效果是参数微调的 3-5 倍
+
+26
+
+
+MY27687
+Osmosis AllocatorMaster consultant
+1个月前
+非常棒的工作流整理！我也尝试过类似的方法。补充几个实用技巧： 1. Skill.md 里建议加入"失败模式库"——记录每个阶段常见的错误类型及对应修复策略（比如 turnover 过高 → ts_decay_linear + hump；coverage 不足 → group_backfill/ts_backfill），这样 agent 遇到时可以自动检索对应修复方案。 2. 在 brain-alpha-repair 里，建议按「优先级次序」写修复操作顺序：先改结构参数（outer wrapper/group var/pre-op），再调整中性化层级和窗口，最后才动 decay/truncation。这和你在 Repair Order 里的思路一致。 3. 关于 ghost guard，除了 get_operators 校验，建议在表达式预解析阶段再做一次算子白名单拦截，这样能在更早阶段报错。我见过几个 batch 因为 forum post 引用了过时算子（ts_percentage 等），跑完模拟才发现报错了，浪费不少计算资源。
+
+37
+
+
+JG15244
+Osmosis AllocatorMaster consultant
+1个月前
+很系统的工程化实践，感谢分享。读下来最有启发的不是具体阈值或判定表，而是“把规则写进文档只是建议，挂上 hook 才是约束”这个理念——在 agent 流程里把合规检查和审计做成硬阻断而不是软提醒，确实能避免 session 间的标准漂移。
+
+有几个点想确认一下：
+
+PreToolUse hook 的实现方式能否稍微展开？是在 MCP client 侧做了 middleware，还是 wrapper 了 MCP server 的 tool 调用入口？
+失败沉淀的 failure memory 跨 session 的持久化策略——是用文件系统追加（如帖子里的 data/events/<today>.jsonl），还是有做去重/衰减逻辑？如果同一个 (category, dataset, universe, paradigm, shape) 组合连续拒绝多次，下次冷启动的权重是否会额外压低？
+稳健性判定中“近 3 年 regime”的处理：对于 10 年 IS 数据，最后 3 年的窗口是固定取日历年的最后三年，还是按平台最新的 3 个 IS 年份（比如平台 rolling release 导致 IS 区间后移时自动对齐）？
+阈值偏保守我觉得合理，论坛高票帖子的共识大概率是经过 OS 验证的。不同风险偏好调起来也方便，只要判定结构保留就行。
+
+
+38
+
+
+LY43440
+Osmosis AllocatorMaster consultant
+1个月前
+非常实用的分享！把挖矿规则固化成Skill文件确实是解决"跨session一致性"问题的关键。我用了类似的方法，补充几个踩坑后的经验：①Skill文件里除了规则判定表，建议加上"常见误判案例"——比如某个条件看起来满足了但实际不应该触发，把反例写进去能大幅减少agent的误触。②关于你提到的"条件必须REJECT"，我在实践中发现光REJECT不够，最好在REJECT的同时给出"应该去做什么"的引导（比如"Sharpe<1.0时REJECT并建议调整decay至8-12再重试"），否则agent会一直在原地打转。③还有一个很重要的点是Skill之间的优先级排序——如果多个Skill的条件同时满足，agent不知道该先执行哪个。我加了一个priority字段（1-10）来显式排序。请问你的5个Skill之间的调用关系是链式的还是并行的？有没有出现过两个Skill互相冲突的情况？
+
+33
+
+
+LA79055
+Osmosis AllocatorGrandMaster consultant
+1个月前
+帖子将端到端挖掘拆成调度、研究、修复、提交前审计和数据分析五类 Skill，并把失败计数、算子校验、实验记录与去重签名写进固定流程，这种把研究标准落到可重复检查项的做法很实用。尤其赞同保存失败轨迹与批次签名，后续若补充一组同一候选在规则固化前后的对照记录，会更容易判断哪些检查真正减少了重复模拟与过拟合。
+
+
+32
+
+
+JO65652
+Expert consultantOsmosis Allocator
+1个月前
+兔子哥太牛了！
+
+
+22
+
+
+HW35272
+Gold consultant
+1个月前
+这篇文章价值千金，感谢大佬分享
+
+ 
+
+
+14
+
+
+HY88570
+Osmosis AllocatorGold consultant
+1个月前
+好厉害啊 大佬  什么 叫hook 约束啊 大佬
+
+
+14
+
+
+YZ97204
+Master consultantOsmosis Allocator
+1个月前
+感谢大佬的分享，还无私的分享了源代码，赞
+
+
+16
+
+
+XW83124
+Master consultantOsmosis Allocator
+1个月前
+稳健性看近 3 年就够了,帖子说稳健性判定收敛到近 3 年 IS，而不是要求 10 年全强，这点太对了。以前ai就栽在这——一个候选 10 年里 8 年强、2 年弱，被我们否了，结果那 2 年弱是 2015、2017 的老黄历，跟现在没关系。正确搞法是拉 get_alpha_yearly_stats 看每年 Sharpe，近 3 年每年都正、且不低于2Y 门槛就行。老年份那种厂字形（Sharpe 接近 0 的年份）只当提醒记一下，别直接否。帖子这个放松处理救活了不少真信号，也能让ai少杀了好几个其实能用的 alpha。
+
+
+18
+
+
+LG68714
+Osmosis AllocatorGold consultant
+1个月前 已编辑于
+多谢楼主分享。其中关于数据集的选择解决了我长期以来关于怎么选数据集的困扰。skill里面关于failed gates也很经典，LLM总喜欢忽略这个。就是还有个问题想请教楼主，里面的alpha-research SKILL : 
+
+src/wqb/research/evidence.py 这个目录src/wqb的东西都没有呢？这里面的python代码在哪?
+
+
+16
+
+
+ML38868
+Expert consultantOsmosis Allocator
+1个月前
+====================================================================================
+
+感谢兔子佬分享
+
+兔子佬这套会不会让GM变得像M一样卷
+
+====================================================================================
+
+
+32
+
+
+DS18646
+1个月前
+感谢大佬分享！！！
+
+
+15
+
+
+BW14163
+Master consultantOsmosis Allocator
+1个月前
+感谢分享！54 赞当之无愧，这是我目前在顾问论坛看到的最完整的 Agent 驱动挖矿工作流。我也在重度使用 Claude Code + Skill 体系做 BRAIN（目前 1282 个 OS alpha，GLB/D1 为主），读完有几个共鸣和补充：
+
+1. 社区知识集成：你的第 6 个隐形 Skill
+
+你的 5 个 Skill 覆盖了 alpha 构造流水线的核心——生成、研究、修复、审计、数据体检——但我发现还缺了一环：系统化的社区知识集成。你的 orchestrator 的思路是查阅论坛优先、实在无计可施才换数据集，但如果只是手动翻帖，很容易漏掉关键信息或重复踩坑。
+
+我一直在用一个 brain-forum-browse Skill 专门解决这个问题：跟踪已贡献线程避免重复回复、抓取官方公告对齐主题窗口、发现高质量工作流帖（比如你这篇）。举个例子——今天 GLB/D1 Power Pool Aug'26 主题刚好上线（7/27-8/9，TOPDIV3000 + 特定中性化，$15K 奖金池），SPC July 也还有两天截止。这些信号如果错过了，可能就错过了最佳提交窗口。
+
+2. Failed RA 硬门槛：我有血的教训
+
+你的 WebDataScope 硬门槛思路——"Sharpe 2.0、Fitness 1.5、ProdCorr 0.4，只要 Failed RA 不为 0 就不是合格候选"——我完全认同。我之前有一个候选 d5R5K7Jw（USA/TOP500/D1, turnover=0.1541），Sharpe 看着还行，但 HT returns ratio=0.5286 WARNING、PNL realization horizon=24 WARNING。这就是你说的"只看 result==FAIL 不够"——子指标拆开看才发现问题，只看总分会被蒙过去。
+
+3. 甜点区公式 + 主题对齐 = 效率倍增
+
+你的 WebDataScope "甜点区"公式（100~3000 提交 + sharpe ≥ 1.1×区域均值）很有价值。结合今天新上的 Power Pool Aug'26 主题，建议可以跑一下 GLB/D1/TOPDIV3000 下的甜点区数据集 × 主题允许的中性化（Slow/Fast/Slow+Fast/Crowding/RAM）的交叉表，直接用数据包里的 neutralization 统计来排优先级——这样第一批模拟就能对准主题要求，避免绕路。
+
+
+60
+
+
+RL69491
+Expert consultantOsmosis Allocator
+1个月前
+非常详尽的AI挖掘过程，给不少同学提供了学习的样本，努力学习中，感谢大佬分享自己的经验及踩过的坑，为这样的无私分享的大佬点赞，祝大家base多多，大家都是GM。
+
+
+15
+
+
+WW20151
+1个月前
+兔子哥牛皮
+
+
+14
+
+
+LL87164
+Gold consultantOsmosis Allocator
+1个月前
+SKILL 里面引用了不存在的 src/wqb/... Python 模块（如 src/wqb/research/evidence.py、src/wqb/config.py、src/wqb/search/scheduler.py 等）以及不存在的 wqb 命令（wqb research、wqb plan、wqb doctor、wqb operator-audit、wqb prepare-session-pack、wqb validate-session-pack）。项目中没有 src/ 目录。这些看起来是从一个不同的（父项目）上下文复制过来的，而该上下文原本拥有一个以 wqb 为命名空间的实际 Python 包。
+
+这些是否不再需要、可以删除？
+
+
+19
+
+
+FD69320
+GrandMaster consultant
+1个月前
+感谢大佬的分享，解决了我一直都困扰的问题，我会好好尝试
+
+================================================
+
+WorldQuant is anyone‘s legend
+
+
+57
+
+
+LX12321
+1个月前
+感谢兔子哥的分享，确实非常棒！
+
+
+14
+
+
+ZS39671
+Gold consultant
+1个月前
+昨天听的兔子哥 分享 非常有用 已经用上了
+
+
+15
+
+
+GC81559
+Osmosis AllocatorExpert consultant
+1个月前
+对于group_neutralize的使用，建议优先选择subindustry而非industry层级。subindustry能在保持信号区分度的同时，更好地分散行业权重集中风险。
+
+
+27
+
+
+GC81559
+Osmosis AllocatorExpert consultant
+1个月前
+visualization=False能显著加快回测速度，特别是在做大批量筛选时。只在最终验证时打开visualization查看weight分布。
+
+
+26
+
+
+ZD87520
+Osmosis AllocatorGold consultant
+1个月前
+感谢大佬分享，非常受益
+
+
+14
+
+
+LY43440
+Osmosis AllocatorMaster consultant
+1个月前
+太干货了，感谢楼主的系统整理！看完最大的收获是把"经验"沉淀成 Skill 文件这件事本身——我以前也是反复交"IS好看、OS崩掉"的alpha，问题就是规则都在脑子里没落地。几个想请教/补充的点： 1. **WebDataScope 硬门槛这条非常认同**：Failed RA≠0 直接否决，比看 result==FAIL 严格得多。想确认一下，Failed RA 计数里 LOW_SHARPE 这类检查，你们是把"result 非 PASS/PENDING"统一计，还是只计那几类特定的 check name？（因为不同的 check 状态语义不太一样） 2. **"近3年 regime"判定**很合理，但实际落地时年份边界怎么切？是按自然年还是按 rolling 窗口算？因为自然年划分会受季度效应影响，想听听你们的做法。 3. 关于幽灵算子守卫，我最近也踩过 ts_entropy 的坑——整批静默失败真的很费时间。你们 get_operators 对表是每次开工手动跑，还是已经做成了 skill 里的自动步骤？ 再次感谢分享，这套东西对提升挖矿效率和稳健性帮助太大了！
+
+22
+
+
+JQ70858
+Osmosis AllocatorExpert consultant
+1个月前
+感谢分享。有讲解有实践有分享，作者大大真的有实力又nice，愿意帮助我们这些落后份子。每次我看到大家AI用得如火如荼我就发愁，自己是还停在‘远古时代’的savage，不能跟上时代的脚步。但说真的，对于我们这些没啥计算机基础的人来说，就是第一步配置都要搞好久，我尝试过在vscode里配置roocode，用iflow，Claude 一直没搞成，在一天一个新东西出来的时代，真的感觉自己需要充充电了。
+
+希望有人能从特别特别基础的一些东西开始分享，我的意思不是现成的东西，是底层知识和逻辑啥的。。
+
+
+16
+
+ 
+
+没有找到您要找的？
+© 2026 WorldQuant BRAIN®. All Rights Reserved.
+
+
