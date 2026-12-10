@@ -17,7 +17,7 @@ from wq_research_v2.field_rotation_registry import FieldRotationRegistry
 from wq_research_v2.job_os_manager import (
     JobOSManager, MAX_QUEUE_DAYS, ManagedJob, QueueCapacityError, job_os_batch_size, literal_sql_prefix, read_job_spec,
 )
-from wq_research_v2.job_os_refinement import next_refinement
+from wq_research_v2.job_os_refinement import ABLATION_METRICS, next_refinement
 from wq_research_v2.quota_tracker import NY_TZ
 from wq_research_v2.route1_dual_ring import evaluate_stage12_template_status, is_blind_stage12_task
 from wq_research_v2.seed_pruner import prune_similar_seeds
@@ -57,6 +57,7 @@ class JobCallbackEngine:
         field_scoreboard_markdown: Path | None = None,
         field_categories: Callable[[str, str], Mapping[str, str]] | None = None,
         comparison_enabled: bool = False,
+        seen_payload: Callable[[str], bool] | None = None,
     ) -> None:
         self.manager = manager
         self.report_dir = report_dir
@@ -66,6 +67,7 @@ class JobCallbackEngine:
                                           else self.ledger_path.parent / "FIELD_SCOREBOARD_BY_REGION.md")
         self.field_categories = field_categories
         self.comparison_enabled = comparison_enabled
+        self.seen_payload = seen_payload
         self.validator = ExprValidator()
         self.ra_thresholds = load_d1_thresholds()["regular_d1"]
 
@@ -112,15 +114,22 @@ class JobCallbackEngine:
         stage2_sharpe_min = region_profile["stage2_quick_sharpe_min"]
         stage1, stage2, stage3, near_line = [], [], [], []
         for row in rows:
-            if row["status"] not in COMPLETED or (number(row["sharpe"]) or 0) < 0.80:
+            if row["status"] not in COMPLETED:
                 continue
-            stage1.append(row)
-            if row["sharpe"] >= stage2_sharpe_min:
-                stage2.append(row)
-            evidence = self._candidate_evidence(row, profiles, spec_items.get(row["task_id"]), field_datasets)
+            item = spec_items.get(row["task_id"], {})
+            passes_stage1 = (number(row["sharpe"]) or 0) >= 0.80
+            if passes_stage1:
+                stage1.append(row)
+                if row["sharpe"] >= stage2_sharpe_min:
+                    stage2.append(row)
+            elif not (item.get("refinement") or {}).get("ablation"):
+                continue
+            evidence = self._candidate_evidence(row, profiles, item, field_datasets)
             if evidence is None:
                 continue
             row.update(evidence)
+            if not passes_stage1:
+                continue
             hard = ra_hard(row["checks"], atom=(row.get("alpha_type") == "ATOM"), region=job.region)
             effective = row["pyramid_effective"]
             if effective is not None and effective >= 1 and hard.state == "PASS":
@@ -181,14 +190,34 @@ class JobCallbackEngine:
             for row in rows:
                 spec = spec_items.get(row["task_id"], {})
                 previous = spec.get("refinement")
-                if not previous or previous.get("strategy") == "LEGACY" or "settings" not in row:
+                if not previous or previous.get("strategy") == "LEGACY":
                     continue
-                refinement, reason = next_refinement(row, previous)
-                refinement_decisions.append({"alpha_id": row["alpha_id"], "round": previous["round"], "reason": reason})
+                ablation = previous.get("ablation")
+                if "settings" in row:
+                    refinement, reason = next_refinement(
+                        row, previous, ablation_validator=self.validator, seen_payload=self.seen_payload,
+                    )
+                elif ablation:
+                    refinement, reason = None, row["status"]
+                else:
+                    continue
+                decision = {"alpha_id": row["alpha_id"], "round": previous["round"], "reason": reason}
+                if ablation:
+                    decision["ablation"] = {
+                        **ablation, "expression": row["expression"], "target": previous["target"],
+                        "status": row["status"], "checks": row.get("checks"),
+                        "metrics": {key: row.get(key) for key in ABLATION_METRICS},
+                    }
+                    if refinement is not None:
+                        decision["next_reference_alpha_id"] = refinement.get("baseline_alpha_id", row["alpha_id"])
+                refinement_decisions.append(decision)
                 if refinement is not None:
                     if previous.get("comparison_arm"):
                         refinement["comparison_arm"] = previous["comparison_arm"]
-                    plans.append((row, {**refinement["baseline_settings"], refinement["setting"]: refinement["value"]}, refinement))
+                    settings = dict(refinement["baseline_settings"])
+                    if refinement["setting"] != "expression":
+                        settings[refinement["setting"]] = refinement["value"]
+                    plans.append((row, settings, refinement))
             if plans:
                 try:
                     child = self._enqueue_full(job, plans, daily_hard_cap, suffix="REF")
@@ -384,13 +413,16 @@ class JobCallbackEngine:
                 continue
             base = {**settings, "simulationMode": "FULL", "maxTrade": "ON", "visualization": False}
             group_key = (seed["dataset_id"], json.dumps(base, sort_keys=True))
-            if self.validator.validate(seed["expression"], base).valid:
+            expression = (refinement["value"] if refinement.get("setting") == "expression"
+                          else refinement.get("expression", seed["expression"]))
+            if self.validator.validate(expression, base).valid:
                 groups[group_key].append({
-                    "expression": seed["expression"], "refinement": refinement,
+                    "expression": expression, "refinement": refinement,
                     "source_side": seed["source_side"], "template_id": seed["template_id"],
                     "primary_field_id": seed["primary_field_id"], "categories": seed["categories"],
                     "category_count": seed["category_count"],
-                    "parent_baseline_alpha_id": seed["alpha_id"], "parent_quick_task_id": refinement["seed_task_id"],
+                    "parent_baseline_alpha_id": refinement.get("baseline_alpha_id", seed["alpha_id"]),
+                    "parent_quick_task_id": refinement["seed_task_id"],
                     "parent_family_id": seed["parent_family_id"], "single_changed_axis": refinement.get("setting", "simulationMode"),
                 })
         planned_total = sum(len(items) for items in groups.values())

@@ -2460,6 +2460,7 @@ def run_job_os_loop(
     callbacks = JobCallbackEngine(
         manager, root / "job_reports", inbox_dir=root / "normal_inbox",
         field_categories=lambda region, universe: field_categories(root, region, universe),
+        seen_payload=ledger.has_completed_fingerprint,
     )
     positions: dict[str, int] = {}
     totals = {"batches_executed": 0, "total_completed": 0, "total_unobserved": 0, "jobs_completed": 0}

@@ -13,7 +13,7 @@ from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.sim_runner import SimRunner
 
 
-def _record_job(tmp_path: Path, mode: str, cases: list[tuple], *, spec_categories=()):
+def _record_job(tmp_path: Path, mode: str, cases: list[tuple], *, spec_categories=(), refinement=None):
     path = tmp_path / "ledger.db"
     ledger = LedgerStore(path)
     manager = JobOSManager(path)
@@ -22,6 +22,8 @@ def _record_job(tmp_path: Path, mode: str, cases: list[tuple], *, spec_categorie
                 "maxTrade": "ON", "simulationMode": mode, "visualization": False}
     items = [{"expression": expr, **({"categories": spec_categories[index]} if index < len(spec_categories) else {})}
              for index, (_, expr, *_rest) in enumerate(cases)]
+    if refinement:
+        items[0]["refinement"] = refinement
     spec_path = tmp_path / f"{batch_id}.json"
     spec_path.write_text(json.dumps({"batch_id": batch_id, "region": "EUR", "universe": "TOP1200", "simulation_mode": mode,
                                      "settings": settings, "items": items}), encoding="utf-8")
@@ -60,6 +62,26 @@ def _checks(*, effective=1, fail=None):
 
 def _categories(_region, _universe):
     return {"field_a": "fundamental", "field_b": "analyst", "field_c": "news"}
+
+
+def test_full_callback_writes_controlled_operator_ablation(tmp_path):
+    checks = _checks(fail="LOW_FITNESS")
+    next(check for check in checks if check["name"] == "LOW_FITNESS").update(value=0.8, limit=1.0)
+    manager, parent = _record_job(tmp_path, "FULL", [
+        ("BASE", "rank(winsorize(ts_mean(field_a, 10), std=3))", 1.7, checks, "COMPLETED_FULL"),
+    ], refinement={"round": 1, "seed_task_id": "quick-seed"})
+    root = tmp_path / "reports"
+    report = JobCallbackEngine(manager, root, field_categories=_categories).on_job_completed(parent)
+    child = manager.get_job(report["children"][0])
+    spec = load_normal_spec(Path(child.spec_paths[0]), ["EUR"], 8)
+    original = manager.read_job_spec(parent, parent.spec_paths[0])
+    assert spec["settings"] == original["settings"]
+    item = spec["items"][0]
+    assert item["expression"] == "rank(winsorize(field_a, std=3))"
+    assert item["single_changed_axis"] == "expression"
+    assert item["parent_baseline_alpha_id"] == "BASE"
+    assert item["parent_quick_task_id"] == "quick-seed"
+    assert item["categories"] == ["fundamental"]
 
 
 def test_comparison_balances_seed_arms_and_counts_only_verified_new_useful(tmp_path):
