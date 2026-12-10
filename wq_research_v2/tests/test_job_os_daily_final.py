@@ -103,13 +103,13 @@ def screening(tmp_path, monkeypatch):
                               sharpe=1.0, date_submitted=None, dates=days, pnls=np.cumsum(rng.normal(size=500)).tolist())
     transport = Transport()
 
-    def add(aid, margin, *, pc=.69, day=DAY, effective=1, batch="JOB-1", return_seed=31):
+    def add(aid, margin, *, pc=.69, day=DAY, effective=1, batch="JOB-1", return_seed=31, settings=SETTINGS):
         checks = [*CHECKS[:-1], {**CHECKS[-1], "effective": effective}]
         ledger.upsert_sim_task({
             "task_id": aid, "batch_id": batch, "region": "EUR", "universe": "TOP1200", "delay": 1,
             "queue_type": "NORMAL", "source_side": "ADMIN_ORIGINAL", "simulation_mode": "FULL",
             "status": "COMPLETED_FULL", "payload_fingerprint": aid, "canonical_dedup_key": aid,
-            "expression": "rank(field_one)", "settings_json": json.dumps(SETTINGS), "checks_json": json.dumps(checks),
+            "expression": "rank(field_one)", "settings_json": json.dumps(settings), "checks_json": json.dumps(checks),
             "alpha_id": aid, "margin": margin, "completed_at_utc": f"{day}T18:20:00+00:00",
         })
         with closing(LocalSCEngine(cache_path)) as cache:
@@ -182,7 +182,7 @@ def test_local_precheck_closes_only_proven_blocks_and_honors_deadline(screening)
 
 def test_daily_final_reuses_fresh_managed_pc_but_still_runs_normal_check(screening):
     add, run, client, _, ledger = screening
-    add("refreshed", .004)
+    add("refreshed", .004, settings={**SETTINGS, "testPeriod": "P0Y0M"})
     with closing(ScreenStore(ledger.db_path)) as store, store.db:
         store.db.execute("INSERT INTO screen_reads VALUES (?,?,?,?,?,?,?,?,?)", (
             "refreshed", "pc", "OK", '{"max": 0.61}', "jobos-pc:request", 1, 200,
@@ -279,10 +279,12 @@ def test_unobserved_check_is_single_attempt_and_missing_material_settings_preven
     client.empty_checks.add("empty_check")
     add("incomplete_settings", .002)
     client.details["incomplete_settings"]["settings"] = {key: value for key, value in SETTINGS.items() if key != "maxTrade"}
-    assert run()["states"] == {"PENDING_CHECK": 1, "PENDING_INPUT": 1}
-    assert run()["states"] == {"PENDING_CHECK": 1, "PENDING_INPUT": 1}
+    add("omitted_nonzero_period", .001, settings={**SETTINGS, "testPeriod": "P1Y0M"})
+    assert run()["states"] == {"PENDING_CHECK": 1, "PENDING_INPUT": 2}
+    assert run()["states"] == {"PENDING_CHECK": 1, "PENDING_INPUT": 2}
     assert client.calls.count(("GET", "/alphas/empty_check/check")) == 1
     assert ("GET", "/alphas/incomplete_settings/correlations/prod") not in client.calls
+    assert ("GET", "/alphas/omitted_nonzero_period/correlations/prod") not in client.calls
     assert all(event[0] != "PATCH" for event in client.calls)
 
 

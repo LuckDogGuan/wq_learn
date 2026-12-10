@@ -201,7 +201,8 @@ def _store(db, day: str, aid: str, state: str, evidence: dict) -> None:
 
 
 def _same_alpha(properties: dict, aid: str, source: dict, expression: str) -> bool:
-    settings = properties.get("settings") or {}
+    # BRAIN omits testPeriod from detail when the simulation uses a zero test period.
+    settings = {"testPeriod": "P0Y0M", **(properties.get("settings") or {})}
     code = (properties.get("regular") or {}).get("code")
     return (
         properties.get("id") == aid and properties.get("status") == "UNSUBMITTED"
