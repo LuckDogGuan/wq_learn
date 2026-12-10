@@ -5,9 +5,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from numbers import Real
 
+from wq_research_v2.config_loader import load_d1_thresholds
 from wq_research_v2.ra_evaluator import BLOCKING_WARNING_CHECKS
 
-RULE_VERSION = "d1-screen-v3"
+RULE_VERSION = "d1-screen-v4"
 SC_LIMIT = 0.65
 PC_LIMIT = 0.70
 PAIR_LIMIT = 0.68
@@ -24,8 +25,19 @@ PPA_CLASS = "POWER_POOL:POWER_POOL_ELIGIBLE"
 QUALITY_REQUIRED = {"LOW_SHARPE", "LOW_FITNESS", "LOW_TURNOVER", "HIGH_TURNOVER", "CONCENTRATED_WEIGHT", "LOW_SUB_UNIVERSE_SHARPE"}
 PPA_REQUIRED = {"LOW_SHARPE", "LOW_TURNOVER", "HIGH_TURNOVER", "LOW_SUB_UNIVERSE_SHARPE"}
 ROBUST_REQUIRED = {"LOW_ROBUST_UNIVERSE_SHARPE", "LOW_ROBUST_UNIVERSE_RETURNS"}
-REGION_REQUIRED = {"ASI": ROBUST_REQUIRED | {"LOW_ASI_JPN_SHARPE"}, "CHN": ROBUST_REQUIRED | {"LOW_RETURNS"}}
-ADVISORY = {"MATCHES_COMPETITION", "MATCHES_THEMES", "MATCHES_PYRAMID", "OSMOSIS_ALLOCATION"}
+GLB_REQUIRED = {"LOW_GLB_AMER_SHARPE", "LOW_GLB_APAC_SHARPE", "LOW_GLB_EMEA_SHARPE"}
+CHECK_ALIASES = {"LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO": "LOW_ROBUST_UNIVERSE_SHARPE"}
+REGION_REQUIRED = {
+    "ASI": ROBUST_REQUIRED | {"LOW_ASI_JPN_SHARPE"},
+    "CHN": ROBUST_REQUIRED | {"LOW_RETURNS"},
+    "GLB": GLB_REQUIRED,
+}
+ADVISORY = {
+    "MATCHES_COMPETITION", "MATCHES_THEMES", "MATCHES_PYRAMID", "OSMOSIS_ALLOCATION",
+    "CLUSTER_TEST", "POOL_ORTHOGONAL", "MATCHES_CLASSIFICATION", "REVERSION_COMPONENT", "UNITS",
+}
+PRE_CHECK_PENDING_CHECKS = {"DATA_DIVERSITY"}
+HIGH_TURNOVER_CHECK_PREFIX = "HT_"
 CORRELATION = {"SELF_CORRELATION", "PROD_CORRELATION", "POWER_POOL_CORRELATION"}
 PPA_CHECKS = {"POWER_POOL_SUBMISSION", "POWER_POOL_CORRELATION"}
 ATOM_CHECKS = {"ATOM_SUBMISSION", "SINGLE_DATA_SET_SUBMISSION"}
@@ -62,22 +74,112 @@ def classes(detail: dict) -> set[str]:
     return {item["id"] for item in (detail.get("classifications") or []) if isinstance(item, dict) and item.get("id")}
 
 
-def ra_hard(checks: list[dict], *, atom: bool, region: str) -> Decision:
-    required = QUALITY_REQUIRED | ({"LOW_2Y_SHARPE"} if atom else {"IS_LADDER_SHARPE"})
+def canonical_check_name(name: str) -> str:
+    return CHECK_ALIASES.get(name, name)
+
+
+def infer_alpha_type(
+    checks: list[dict] | None = None,
+    *,
+    detail: dict | None = None,
+    datasets: dict[str, str] | None = None,
+    operators: list[str] | tuple[str, ...] | set[str] | None = None,
+    fields: list[str] | tuple[str, ...] | set[str] | None = None,
+) -> str:
+    """Infer whether a D1 Regular alpha is single-dataset ``ATOM`` or multi-dataset ``RA``.
+
+    Priority:
+      1) Authoritative platform classification ``DATA_USAGE:SINGLE_DATA_SET``.
+      2) Mutually exclusive platform stability check signature (``LOW_2Y_SHARPE`` vs ``IS_LADDER_SHARPE``).
+      3) Structural expression/dataset fallback (non-group fields from 1 dataset & no ``inst_pnl``/``convert``).
+    """
+    if isinstance(detail, dict) and ATOM_CLASS in classes(detail):
+        return "ATOM"
+    names = {row.get("name") for row in (checks or []) if isinstance(row, dict) and row.get("name")}
+    has_2y = "LOW_2Y_SHARPE" in names
+    has_ladder = "IS_LADDER_SHARPE" in names
+    if has_2y and not has_ladder:
+        return "ATOM"
+    if has_ladder and not has_2y:
+        return "RA"
+    if operators and (set(operators) & {"inst_pnl", "convert"}):
+        return "RA"
+    if datasets:
+        candidate_fields = sorted((set(fields) if fields is not None else set(datasets)) - ATOM_GROUPS)
+        if candidate_fields:
+            mapped = [datasets.get(field) for field in candidate_fields]
+            known = {val for val in mapped if val}
+            if len(known) == 1 and all(val for val in mapped):
+                return "ATOM"
+            if len(known) > 1:
+                return "RA"
+    return "RA"
+
+
+def get_d1_profile(region: str, alpha_type: str = "RA", universe: str = "") -> dict:
+    """Return merged D1 thresholds, required checks, and parameter constraints for (region, alpha_type, universe)."""
+    cfg = load_d1_thresholds()
+    reg = str(region or "USA").strip().upper()
+    uni = str(universe or "").strip().upper()
+    atype = "ATOM" if str(alpha_type or "RA").strip().upper() == "ATOM" else "RA"
+    region_profiles = cfg.get("region_profiles") or {}
+    base = dict(region_profiles.get(reg) or region_profiles.get("EUR") or {})
+    type_profiles = cfg.get("alpha_type_profiles") or {}
+    tprof = dict(type_profiles.get(atype) or {})
+    margin_floor = float((cfg.get("regional_margin_floor_decimal") or {}).get(reg, 0.0010))
+    forbidden_by_uni = base.get("forbidden_neutralizations_by_universe") or {}
+    forbidden_neuts = tuple(forbidden_by_uni.get(uni, ()))
+    required = set(QUALITY_REQUIRED) | {tprof.get("stability_check", "LOW_2Y_SHARPE" if atype == "ATOM" else "IS_LADDER_SHARPE")}
+    required |= set(base.get("required_checks") or ()) | REGION_REQUIRED.get(reg, set())
+    return {
+        "region": reg,
+        "universe": uni or base.get("default_universe", ""),
+        "alpha_type": atype,
+        "is_atom": atype == "ATOM",
+        "sharpe_min": float(base.get("sharpe_min", 1.58)),
+        "fitness_min": float(base.get("fitness_min", 1.0)),
+        "returns_min": base.get("returns_min"),
+        "turnover_min": float(base.get("turnover_min", 0.01)),
+        "turnover_max": float(base.get("turnover_max", 0.70)),
+        "margin_floor_decimal": margin_floor,
+        "stage2_quick_sharpe_min": float(base.get("stage2_quick_sharpe_min", 1.25)),
+        "max_batch_size": int(base.get("max_batch_size", 4 if reg == "GLB" else 8)),
+        "require_max_trade": bool(base.get("require_max_trade", False)),
+        "forbid_hump": bool(base.get("forbid_hump", False)),
+        "allow_blind_sign_flip": bool(base.get("allow_blind_sign_flip", reg != "CHN")),
+        "stability_check": tprof.get("stability_check", "LOW_2Y_SHARPE" if atype == "ATOM" else "IS_LADDER_SHARPE"),
+        "required_checks": frozenset(required),
+        "forbidden_neutralizations": forbidden_neuts,
+        "preferred_neutralizations": tuple(base.get("preferred_neutralizations") or ("SUBINDUSTRY", "SECTOR", "MARKET")),
+        "ready_tags": tuple(tprof.get("ready_tags") or (("Useful", "ATOM_Useful", "RA_READY") if atype == "ATOM" else ("Useful", "RA_READY"))),
+    }
+
+
+def ra_hard(checks: list[dict], *, atom: bool | None = None, region: str) -> Decision:
+    reg = str(region or "").strip().upper()
+    is_atom = (infer_alpha_type(checks) == "ATOM") if atom is None else bool(atom)
+    required = QUALITY_REQUIRED | ({"LOW_2Y_SHARPE"} if is_atom else {"IS_LADDER_SHARPE"})
     omitted = ADVISORY | CORRELATION | PPA_CHECKS | ATOM_CHECKS | {"REGULAR_SUBMISSION"}
-    omitted |= {"IS_LADDER_SHARPE"} if atom else {"LOW_2Y_SHARPE"}
-    required |= REGION_REQUIRED.get(region, set())
+    omitted |= {"IS_LADDER_SHARPE"} if is_atom else {"LOW_2Y_SHARPE"}
+    required |= REGION_REQUIRED.get(reg, set())
     return quality_checks(checks, required, omitted)
 
 
 def quality_checks(checks: list[dict], required: set[str], omitted: set[str]) -> Decision:
-    applicable = [row for row in checks if row["name"] not in omitted]
-    observed = {row["name"] for row in applicable}
+    canonical_required = {canonical_check_name(name) for name in required}
+    canonical_blocking = canonical_required | {canonical_check_name(name) for name in BLOCKING_WARNING_CHECKS}
+    applicable = [
+        row for row in checks
+        if row["name"] not in omitted and not row["name"].startswith(HIGH_TURNOVER_CHECK_PREFIX)
+    ]
+    observed = {canonical_check_name(row["name"]) for row in applicable}
     failures = [row for row in applicable if row.get("result") == "FAIL" or (
-        row.get("result") == "WARNING" and row["name"] in (required | BLOCKING_WARNING_CHECKS)
+        row.get("result") == "WARNING" and canonical_check_name(row["name"]) in canonical_blocking
     )]
-    missing = sorted(required - observed) + [
-        row["name"] for row in applicable if row.get("result") not in {"PASS", "FAIL", "WARNING"}
+    missing = sorted(canonical_required - observed) + [
+        row["name"] for row in applicable
+        if row.get("result") not in {"PASS", "FAIL", "WARNING"}
+        and not (row["name"] in PRE_CHECK_PENDING_CHECKS and row.get("result") == "PENDING")
     ]
     evidence = {"checks": applicable, "failures": failures, "missing": missing}
     if failures:
@@ -121,21 +223,27 @@ def correlation(value, limit: float, evidence: dict) -> Decision:
     return Decision("PASS", "CORRELATION_BELOW_LIMIT", evidence)
 
 
-def ra_final(checks: list[dict], hard: Decision, sc: Decision, pc: Decision) -> Decision:
-    evidence = {"sc": sc.evidence.get("value"), "pc": pc.evidence.get("value"), "checks": checks}
+def ra_final(checks: list[dict], hard: Decision, sc: Decision, pc: Decision, *, atom: bool = False) -> Decision:
+    evidence = {"sc": sc.evidence.get("value"), "pc": pc.evidence.get("value"), "checks": checks,
+                "alpha_type": "ATOM" if atom else "RA"}
     if hard.state != "PASS":
         return Decision("OPTIMIZE_HARD" if hard.state == "FAIL" else "PENDING_HARD", hard.reason, evidence)
     if sc.state != "PASS":
         return Decision("SC_FAILED" if sc.state == "FAIL" else "PENDING_SC", sc.reason, evidence)
     if pc.state == "PENDING":
         return Decision("PENDING_PC", pc.reason, evidence)
-    rows = {row["name"]: row for row in checks if row["name"] in CORRELATION | {"REGULAR_SUBMISSION"}}
+    rows = {row["name"]: row for row in checks if row["name"] in CORRELATION | ATOM_CHECKS | {"REGULAR_SUBMISSION"}}
     if rows.get("SELF_CORRELATION", {}).get("result") == "FAIL":
         return Decision("SC_FAILED", "OFFICIAL_SELF_CORRELATION_FAIL", evidence)
     if rows.get("SELF_CORRELATION", {}).get("result") != "PASS":
         return Decision("PENDING_FINAL", "OFFICIAL_SC_UNCONFIRMED", evidence)
     prod = rows.get("PROD_CORRELATION", {}).get("result")
-    regular = rows.get("REGULAR_SUBMISSION", {}).get("result")
+    atom_results = [rows[name].get("result") for name in sorted(ATOM_CHECKS) if name in rows]
+    regular = (
+        "PASS" if (atom and (rows.get("REGULAR_SUBMISSION", {}).get("result") == "PASS" or "PASS" in atom_results))
+        else ("FAIL" if (atom and "FAIL" in atom_results and rows.get("REGULAR_SUBMISSION", {}).get("result") != "PASS")
+              else rows.get("REGULAR_SUBMISSION", {}).get("result"))
+    )
     if pc.state == "FAIL" and ((prod == "PASS" and regular == "PASS") or (
         prod == "FAIL" and regular == "PASS"
         and rows.get("POWER_POOL_CORRELATION", {}).get("result") not in {"FAIL", "PENDING", "ERROR"}
@@ -149,7 +257,7 @@ def ra_final(checks: list[dict], hard: Decision, sc: Decision, pc: Decision) -> 
         return Decision("FINAL_BLOCKED", "OFFICIAL_REGULAR_OR_PROD_FAILED", evidence)
     if pc.state != "PASS" or prod != "PASS" or regular != "PASS":
         return Decision("PENDING_FINAL", "OFFICIAL_RA_FINAL_UNCONFIRMED", evidence)
-    return Decision("POOL_CHECK", "RA_FINAL_PASSED", evidence)
+    return Decision("POOL_CHECK", "ATOM_FINAL_PASSED" if atom else "RA_FINAL_PASSED", evidence)
 
 
 def atom_precheck(structure: Structure, datasets: dict[str, str], detail: dict, checks: list[dict]) -> Decision:

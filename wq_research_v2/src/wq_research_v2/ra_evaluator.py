@@ -18,7 +18,39 @@ import pandas as pd
 
 from wq_research_v2.config_loader import load_d1_thresholds
 
-BLOCKING_WARNING_CHECKS = {"CONCENTRATED_WEIGHT", "LOW_2Y_SHARPE", "IS_LADDER_SHARPE", "LOW_SUB_UNIVERSE_SHARPE"}
+BLOCKING_WARNING_CHECKS = {
+    "CONCENTRATED_WEIGHT",
+    "LOW_2Y_SHARPE",
+    "IS_LADDER_SHARPE",
+    "LOW_SUB_UNIVERSE_SHARPE",
+    "LOW_ASI_JPN_SHARPE",
+    "LOW_ROBUST_UNIVERSE_SHARPE",
+    "LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO",
+    "LOW_ROBUST_UNIVERSE_RETURNS",
+    "LOW_GLB_AMER_SHARPE",
+    "LOW_GLB_APAC_SHARPE",
+    "LOW_GLB_EMEA_SHARPE",
+    "LOW_RETURNS",
+}
+NON_BLOCKING_EVAL_CHECKS = {
+    "SELF_CORRELATION",
+    "PROD_CORRELATION",
+    "POWER_POOL_CORRELATION",
+    "MATCHES_COMPETITION",
+    "MATCHES_THEMES",
+    "MATCHES_PYRAMID",
+    "MATCHES_CLASSIFICATION",
+    "OSMOSIS_ALLOCATION",
+    "CLUSTER_TEST",
+    "POOL_ORTHOGONAL",
+    "REVERSION_COMPONENT",
+    "UNITS",
+    "DATA_DIVERSITY",
+    "REGULAR_SUBMISSION",
+    "POWER_POOL_SUBMISSION",
+    "ATOM_SUBMISSION",
+    "SINGLE_DATA_SET_SUBMISSION",
+}
 
 
 def margin_to_bps(margin_decimal: Optional[float]) -> Optional[float]:
@@ -134,6 +166,7 @@ class GateEvaluation:
     tier2_passed: bool
     failed_checks: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    alpha_type: str = "RA"
 
 
 class D1RAEvaluator:
@@ -164,12 +197,22 @@ class D1RAEvaluator:
         pc_status: Optional[str] = None,
         check_status: Optional[str] = None,
         is_ppa: bool = False,
+        alpha_type: Optional[str] = None,
         reverse_sharpe: Optional[float] = None,
     ) -> GateEvaluation:
         if delay != 1:
             raise ValueError(f"D1-Only violation: delay={delay}")
 
         reg = region.upper()
+        check_names = {str(chk.get("name", "")) for chk in (is_checks or []) if isinstance(chk, dict)}
+        if alpha_type is not None:
+            resolved_type = "ATOM" if str(alpha_type).strip().upper() == "ATOM" else "RA"
+        elif "LOW_2Y_SHARPE" in check_names and "IS_LADDER_SHARPE" not in check_names:
+            resolved_type = "ATOM"
+        else:
+            resolved_type = "RA"
+        if is_ppa:
+            resolved_type = "PPA"
         m_bp = margin_to_bps(margin)
         m_floor = float(self.margin_floors.get(reg, 0.0010))
         meets_margin = (margin is not None) and (float(margin) >= m_floor)
@@ -178,11 +221,11 @@ class D1RAEvaluator:
 
         # Gate 0: Flat-PnL / zero-position kill
         if (long_count is not None and short_count is not None) and (long_count + short_count == 0):
-            return GateEvaluation(alpha_id, reg, 1, "GATE0_REJECTED_FLAT", m_bp, meets_margin, False, False, False, ["ZERO_POSITIONS"], ["Zero long+short positions"])
+            return GateEvaluation(alpha_id, reg, 1, "GATE0_REJECTED_FLAT", m_bp, meets_margin, False, False, False, ["ZERO_POSITIONS"], ["Zero long+short positions"], resolved_type)
         if active_years is not None and active_years < int(self.gates["gate0_min_active_years"]):
-            return GateEvaluation(alpha_id, reg, 1, "GATE0_REJECTED_FLAT", m_bp, meets_margin, False, False, False, ["FLAT_ACTIVE_YEARS"], [f"Active years {active_years} < 8"])
+            return GateEvaluation(alpha_id, reg, 1, "GATE0_REJECTED_FLAT", m_bp, meets_margin, False, False, False, ["FLAT_ACTIVE_YEARS"], [f"Active years {active_years} < 8"], resolved_type)
         if max_flat_streak_days is not None and max_flat_streak_days >= int(self.gates["gate0_max_flat_pnl_streak_days"]):
-            return GateEvaluation(alpha_id, reg, 1, "GATE0_REJECTED_FLAT", m_bp, meets_margin, False, False, False, ["FLAT_PNL_STREAK"], [f"Flat PnL streak {max_flat_streak_days} >= 200 days"])
+            return GateEvaluation(alpha_id, reg, 1, "GATE0_REJECTED_FLAT", m_bp, meets_margin, False, False, False, ["FLAT_PNL_STREAK"], [f"Flat PnL streak {max_flat_streak_days} >= 200 days"], resolved_type)
 
         sh = float(sharpe) if sharpe is not None and math.isfinite(float(sharpe)) else None
         fit = float(fitness) if fitness is not None and math.isfinite(float(fitness)) else None
@@ -222,7 +265,7 @@ class D1RAEvaluator:
         if sh is None or sh <= gate1_gt:
             if needs_flip and reg != "CHN":
                 notes.append(f"Auto sign-flip trigger: Sharpe {sh:.2f} < -1.20 -> test reverse(expr)")
-            return GateEvaluation(alpha_id, reg, 1, "BELOW_GATE1", m_bp, meets_margin, needs_flip, False, False, ["SHARPE_LE_0.8"], notes)
+            return GateEvaluation(alpha_id, reg, 1, "BELOW_GATE1", m_bp, meets_margin, needs_flip, False, False, ["SHARPE_LE_0.8"], notes, resolved_type)
 
         # Tier-1 official D1 minimum checks
         if is_ppa:
@@ -248,11 +291,16 @@ class D1RAEvaluator:
             if tvr is None or not (float(nc["turnover_gt"]) < tvr < float(nc["turnover_lt"])):
                 failed.append("TURNOVER")
 
-        # Inspect platform is.checks (independent of SC/PC)
+        # Inspect platform is.checks (independent of SC/PC; strictly differentiate ATOM vs RA stability check)
+        omitted_stability = "IS_LADDER_SHARPE" if resolved_type == "ATOM" else "LOW_2Y_SHARPE"
         for chk in (is_checks or []):
             name = str(chk.get("name", ""))
             res = str(chk.get("result", "")).upper()
-            if name in ("SELF_CORRELATION", "PROD_CORRELATION", "POWER_POOL_CORRELATION"):
+            if (
+                name in NON_BLOCKING_EVAL_CHECKS
+                or name.startswith("HT_")
+                or (not is_ppa and name == omitted_stability)
+            ):
                 continue
             if res == "FAIL":
                 failed.append(name)
@@ -265,7 +313,7 @@ class D1RAEvaluator:
         tier1_pass = len(failed) == 0
         if not tier1_pass:
             gate = "GATE2_IMPROVING" if (ret is None or ret > 0) else "GATE1_POOL_SH08"
-            return GateEvaluation(alpha_id, reg, 1, gate, m_bp, meets_margin, False, False, False, failed, notes)
+            return GateEvaluation(alpha_id, reg, 1, gate, m_bp, meets_margin, False, False, False, failed, notes, resolved_type)
 
         # Tier-2: SC + remote PC + read-only submission check
         sc_ok = sc_state in ("SC_READY_PASS", "NO_PEERS_IN_REGION")
@@ -273,7 +321,7 @@ class D1RAEvaluator:
         chk_ok = check_status in (None, "PASS")
         tier2_pass = sc_ok and pc_ok and chk_ok
         final_gate = "GATE4_CANDIDATE_FOR_MANUAL_REVIEW" if tier2_pass else "GATE3_TIER1_PASS"
-        return GateEvaluation(alpha_id, reg, 1, final_gate, m_bp, meets_margin, False, True, tier2_pass, [], notes)
+        return GateEvaluation(alpha_id, reg, 1, final_gate, m_bp, meets_margin, False, True, tier2_pass, [], notes, resolved_type)
 
 
 def diagnose_double2_fitness_levers(
