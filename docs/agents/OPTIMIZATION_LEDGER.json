@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-12-10T08:20:00+08:00",
+  "updated_at": "2026-12-10T19:22:00+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -491,6 +491,14 @@
       "verdict": "[有效 · group_zscore(..., country) 撬动 EMEA 至 0.92 + 再出 2 条双2 3.4x ATOM] 1) 新增 2 条双2 (Sh>2.0 & Fit>2.0) + 3.4x 主题 + 1.2x 金字塔 + 2Y>=2.15 单集 ATOM：JjoderW2 (RAM, Sh=2.37, Fit=2.05, TO=13.91%, Mgn=14.92bp, 2Y=2.18, EMEA=0.33) 与 d5YQWvzE (RAM, Sh=2.20, Fit=2.00, TO=13.73%, Mgn=16.50bp, 2Y=2.15, EMEA=0.37)；2) 内层切换 group_zscore(..., country) 把 EMEA 推至历史新高：zqgW3gEG (COUNTRY, Sh=1.91, Fit=1.86, TO=12.13%, Mgn=19.56bp, 2Y=2.20, AMER=1.25, APAC=1.97, EMEA=0.92，仅差 0.08 过线)、ZYgoQNz1 (RAM, Sh=2.15, Fit=1.83, TO=14.08%, Mgn=14.48bp, 2Y=2.48, EMEA=0.86，较同档 subindustry +0.53)、xAVnr5Wl (RAM+signed_power 0.5, Sh=2.24, Fit=1.74, EMEA=0.84)、88VLRVxq (COUNTRY+group_neutralize country, Sh=1.99, Fit=2.01, Mgn=21.41bp, EMEA=0.82)；3) S3-GLB-DLRFR-EMEA-V2-20261210（18 FULL，GLB/TOPDIV3000，priority=1，handoff=NEXT_BATCH）已收广州 PENDING 回执。",
       "metric_delta": "同字段 probability_label0_2quantile_60day_ohlcv_img 在 GLB/TOPDIV3000 上 EMEA 单调演进：SUBINDUSTRY(0.26) -> COUNTRY+subindustry(0.67) -> COUNTRY+sector(0.75) -> COUNTRY+group_neutralize(country)(0.82) -> COUNTRY+group_zscore(country)(0.92, +0.66)；RAM 档 subindustry(0.33) -> group_zscore(country)(0.86, +0.53)。",
       "reusable_rule": "1) GLB/TOPDIV3000 上内层按国家做方差标准化（group_zscore(..., country)）显著优于仅减均值（group_neutralize(..., country), +0.10 EMEA）与细分组（subindustry/country*sector），因不同国家原始截面方差差异显著，单位方差化可防止小方差欧洲国家被压权；2) 距 EMEA=1.00 仅差 0.08 时，优先围绕 COUNTRY 与 REVERSION_AND_MOMENTUM 双高完成率档位单轴扫 group_rank(..., country)、winsorize(std=3)、ts_mean(5/10)、ts_decay_linear(5/20) 与 setting decay=5。"
+    },
+    {
+      "case_id": "EFF-61",
+      "region_dataset": "[V][C] ASI/MINVOL1M fundamental44+imbalance5 双穿 Robust & PC 破冰 (omRgx305 / YP8gVVEA / 2r9Ngg65 PC=0.50-0.55) + S3-ASI-OMRG-D2-MGN10-20261210 入队，2026-12-10 19:21 CST",
+      "controlled_change": "复盘 2026-12-10 13:29-15:30 CST 完工的 3 批 ASI/MINVOL1M S34 FULL（28/28 100% 完成：S3-ASI-IMB5-ATOM-D2-20261210 16/16、S3-ASI-IMB5-D2-SPRINT-20261210 8/8、S3-ASI-FND44IMB5-D2-SPRINT-20261210 4/4）及其广州 job_os_daily_final SC/PC 实测，并针对 omRgx305 距双2(Fit=1.77->2.00) 与 Margin>=10bp(8.70bp->10bp) 主卡点，构造 2x8=16 FULL 作业 S3-ASI-OMRG-D2-MGN10-20261210（-001 围绕 omRgx305 单轴扫 ts_zscore(252/504)、d=0/5、signed_power(1.5/2.0)、SECTOR/sector；-002 含 W252+d0/d5、ts_rank(126)、对偶 max-rank 低 SC 变体及 4 条正交高 Margin 低 PC 2.0x 塔 pair：model39/model25/risk60 x imb5(126)），经本地 ExprValidator 与广州实时 daemon_ra_runner._validate_normal_spec + sim_tasks 去重 0 错后由 wq_os_ctl.py 标准入口入队。",
+      "verdict": "[有效 · ts_zscore(imb5_score, 126/66) + min(rank, rank) 双破 Robust 硬线与 PC 拥挤壁垒] 1) ASI/MINVOL1M 首次产出 3 条 0-FAIL + PC_PASS_STRICT (PC=0.5041-0.5509, >=0.60 桶为 0) + 低 SC (0.138-0.187) + 2.0x Tower (ASI/D1/IMBALANCE + ASI/D1/FUNDAMENTAL) 候选待今晚 20:00 CST 广州日终终检：omRgx305 (COUNTRY d3 tr0.08, Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, Lad=2.16/2.02, JPN=1.58, Rob=2.68/2.59, RobRet=4.48%/4.26%, SC=0.138, PC=0.5509, PRECHECK_USEFUL)、YP8gVVEA (Sh=2.67, Fit=1.56, TO=12.42%, Mgn=6.90bp, SC=0.170, PC=0.5266, PRECHECK_USEFUL)、2r9Ngg65 (Sh=2.44, Fit=1.35, TO=12.34%, Mgn=6.22bp, SC=0.187, PC=0.5041, CLUSTER_RESERVE)；2) S3-ASI-OMRG-D2-MGN10-20261210（16 FULL，ASI/MINVOL1M，priority=1，handoff=NEXT_BATCH）已收广州 PENDING 回执。",
+      "metric_delta": "对比同家族原版 vRZvWeb3 (raw imb5_score, Sh=3.00/Fit=2.01/Mgn=14.4bp, Robust 2.60/2.70 FAIL) 与纯单集 ATOM 1YOzxz8z/N1LRZppo (PC=0.814)，omRgx305 将 imb5 支路升级为 ts_zscore(ts_backfill(imb5_score, 21), 126) 后：Robust 比例由 86.7% 升至 93.1% (+0.09 冗余 PASS)、PC 由 0.814 直降至 0.5509 (-0.263, alphas_ge_060=0)，同时内层 group=industry 优于 country*industry (+0.21 Sh, +0.21 Fit, +1.80bp)。",
+      "reusable_rule": "1) ASI/MINVOL1M 上用 ts_zscore(ts_backfill(imb5_score, 21), 126/252) 剥离低流动漂移后再与第二高覆盖类别（fnd44/model39/model25/risk60）做 min(rank, rank)，可同步解决 Robust 比例不达标与单集 imb5 PC 拥挤；2) 当 TO 已低于 12.5% 拐点（如 omRgx305 TO=10.88%）时，优先沿 |Returns| 分子轴（长窗 ts_zscore 252/504、d=0、signed_power 1.5/2.0、宽分组/宽中性化 sector/SECTOR）或温和降 TO(d=5) 冲击双2 + Margin>=10bp。"
     }
   ],
   "ineffective_cases": [
@@ -1008,6 +1016,14 @@
       "verdict": "[无效/Robust 比例卡点与 GLB FULL 通道异常] 1) S3-R4-ASI-FND44IMB5 虽跑出 1 条双2（pwxKzQWb COUNTRY Sh=3.11/Fit=2.12/TO=10.72%/Mgn=10.80bp）及多条 Sh=2.6–3.0，但 14/16 均卡死在 LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO（最高 j2orwgQo STATISTICAL 2.57/2.58 仍差 0.01），而唯一通过 Robust 的两条（VkZ3lKMG group_backfill 与 YP8gkAdv SLOW_AND_FAST）IS_LADDER_SHARPE 跌至 0.89/0.77；0/16 过 RA 硬检；2) 自动派生的 1 条/批 S3-THEME-16-GLB-de4bf3f8f24d3007f7-S34（2/2）同样返回 Sim FAIL: No alpha ID，证实自 2026-12-09T19:28Z 起 GLB/TOPDIV3000 FULL 连续 33/33（含 6 批/4 批/单条/自动派生）均遇平台 FAIL。",
       "metric_delta": "S3-R4-ASI-FND44IMB5 16/16 FULL: RA_PASS=0/16（pwxKzQWb Robust 2.71/2.80 & RobRet 0.0509/0.0521；9q876RQ1 2.69/2.74；O0RxmjGY 2.68/2.71；j2orwgQo 2.57/2.58；VkZ3lKMG Lad=0.89；YP8gkAdv Lad=0.77）；S3-THEME-16-GLB-de4bf3f8f24d3007f7-S34: 0/2 COMPLETED_FULL (Sim FAIL: No alpha ID)。",
       "reusable_rule": "1) 暂停向 GLB/TOPDIV3000 人工投递 FULL 作业，待广州自动派生金丝雀确认平台 GLB FULL 恢复后再重开 3.4x 双2 冲刺；2) ASI/MINVOL1M 停止对 fnd44_factor_benford × imb5_score 跨集重复扫中性化，转向已在 FULL 实证 0-FAIL + Robust 94.4% PASS + SC=0.035 (SC_READY_PASS) 的纯单集 imbalance5 ATOM（0mxzkZeq 降换手抬 Fit/Mgn + 未跑 FULL 的 leEQboQ2/pwx8YwMj/1YOJkYOK/KPvklP5x 晋级精修）。"
+    },
+    {
+      "case_id": "INEFF-64",
+      "region_dataset": "[V][C] ASI/MINVOL1M 纯单集 imbalance5 ATOM 全线 PC 拥挤止损 (0.781-0.819) + risk60 市值/流动性门控 Robust 仍 FAIL + GLB 批8 45% 资源报错观测，2026-12-10 19:21 CST",
+      "controlled_change": "复核 S3-ASI-IMB5-ATOM-D2-20261210 (16/16 FULL)、S3-ASI-IMB5-D2-SPRINT-20261210-001 (4/4 FULL)、S3-R4-ASI-RSK60-MULTI-20261210 (12 FULL) 的广州日终 PC 实测与近 3 小时 (08:00Z-11:12Z) GLB/TOPDIV3000 运行健康度。",
+      "verdict": "[无效/纯 imb5 ATOM 拥挤止损与 GLB 批8 暂缓] 1) 全部 8 条 0-FAIL 纯单集 imbalance5 ATOM（0mxzkZeq PC=0.7809、d5YROZ1J 0.7915、JjovxGQn 0.7941、qMO6WN0O 0.7952、N1LRZppo 0.8135、O0Rx3p9R 0.8142、1YOzxz8z 0.8143、P0xOVppJ 0.8186）均落入 PC_ABANDON_CROWDED_OR_FAR（ge070=7-10，060-070=69-102），纯单集 imb5_score 调 decay/COUNTRY/126 窗无法将 PC 压至 0.70 以下；2) S3-R4-ASI-RSK60-MULTI 8/8 完结项全数卡在 LOW_ROBUST_UNIVERSE_SHARPE（最高 A1e7XjYW adv20>0.45 达 1.92/1.78/59.6bp，Robust 仍 1.67/1.73 FAIL），纯 adv20/cap 门控无法单独过 Robust；3) 近 3 小时 GLB/TOPDIV3000 batch=8 QUICK 仍有 284/628 (45.2%) 命中 Sim ERROR: Your simulation probably took too much resource.，GLB FULL 仅 1 条/批跑通（KPvGR5rp/ZYgEzM5d），暂缓向 GLB 投递 8 条批 FULL。",
+      "metric_delta": "纯 imb5 ATOM PC 区间 [0.7809, 0.8186] (8/8 FAIL >=0.70)；S3-R4-ASI-RSK60 RA_PASS=0/12 (4 条 CROWDING/RAM/FAST/SF 因服务重启落入 RESULTS_UNOBSERVED)；近 3h GLB QUICK 资源报错率 284/628=45.2%。",
+      "reusable_rule": "1) 严禁继续对纯单集 imb5_score ATOM 单轴调 decay/tr/中性化企图降 PC，必须改用两类 min(rank, rank)（已实证降 PC -0.26 至 0.50-0.55）；2) GLB/TOPDIV3000 在 batch=8 资源报错率回落或确认批大小恢复稳定前，不在常规轮硬投 8 条批 GLB FULL。"
     }
   ]
 }

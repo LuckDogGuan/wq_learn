@@ -1,0 +1,29 @@
+{
+  "job_id": "S3-ASI-OMRG-D2-MGN10-20261210",
+  "name": "ASI omRgx305 Double-2 Margin>=10bp Upgrade and Orthogonal Low-PC Tower Pairs",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "stage_band": "S34",
+  "sim_mode": "FULL",
+  "batch_prefix": "S3-ASI-OMRG-D2-MGN10-20261210-",
+  "planned_items": 16,
+  "priority": 1,
+  "parent_job_id": null,
+  "auto_derive_s3": true,
+  "spec_paths": [
+    "/root/worldquont/data/job_os/normal_inbox/S3-ASI-OMRG-D2-MGN10-20261210-001.json",
+    "/root/worldquont/data/job_os/normal_inbox/S3-ASI-OMRG-D2-MGN10-20261210-002.json"
+  ],
+  "spec_hashes": [
+    "05478a8e4d8ae49a29c4b62c91e4fbf6f47b2993828b882bf6aa403b21ad56ec",
+    "3ad14469d4c4c072f744964aef850df017b30e80bbb5f5337b56aa54c6f5fa56"
+  ],
+  "alpha_ids": [],
+  "state": "PENDING",
+  "created_at": "2026-12-10T11:21:27.540978+00:00",
+  "updated_at": "2026-12-10T11:21:27.540978+00:00",
+  "started_at": null,
+  "finished_at": null,
+  "handoff": "NEXT_BATCH",
+  "auto_pc": false
+}

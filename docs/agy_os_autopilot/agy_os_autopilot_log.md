@@ -114,3 +114,23 @@
   - **设计**（[PLAN.md](specs/20261210_asi_imb5_atom_d2/PLAN.md)，16/16 通过本地 `ExprValidator` + 广州实盘 `load_normal_spec` + `DUPS=0`，全 `maxTrade="ON"`、零 `hump`、零 `+`/`*`/`trade_when`）：`-001`（8 FULL，`SUBINDUSTRY`：`0mxzkZeq` 单轴 `d=5/10` 沿 `0.125` 拐点冲双2+`Mgn>=10bp` 及前置 `ts_decay_linear(5)`；`leEQboQ2` 直晋 FULL + `d=5/10`；`pwx8YwMj` 直晋 FULL + `tr=0.08`）；`-002`（8 FULL：`1YOJkYOK` 直晋 FULL + `w=5->10` + `group_zscore` 桥接 + `COUNTRY`；`0mxzkZeq`/`pwx8YwMj` 单轴 `COUNTRY`、`leEQboQ2` `COUNTRY+d=5`、`KPvklP5x` `d=5`）。
 - `[TRACK:agy_os_autopilot_v1]` **下轮观察点**：下次定时巡检读回 `S3-ASI-IMB5-ATOM-D2-20261210` 16 条 FULL（重点验收 **双2 + `Mgn>=10bp` + `TO<=18%` + `0-FAIL` 单集 ATOM**），并同步核查 `EUR/TOP1200` 两类近线候选 `0mGZXnR2`（`news59+risk70`, `Fit=0.98/1.00`, `Lad=2.15 PASS`）与 GLB FULL 平台通道是否恢复。
 
+
+---
+
+## 2026-12-10 19:22 CST · 常规巡检 + ASI `omRgx305` 双破 Robust/PC 实证 (`EFF-61`) & 纯 `imb5` ATOM 拥挤止损 (`INEFF-64`) + 双2/10bp 升级与正交低 PC 簇入队 (`S3-ASI-OMRG-D2-MGN10-20261210`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 队列与分类盘点**（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `34.73h`，下轮满 `36h` 将自动升为最高优先级模板轮动）：
+  - 运行态 `RUNNING`（`paused=false, max_slots=4, GLB_cap=2, 其他=4, mix=on, batch=8, GLB_batch=8, daily_final_enabled=true`），今日已用 **`1,090/4,800`**（`stage12=1,048, stage34=42, official_activity=737, api_remaining=4,921, dispatch_remaining=3,710`）；队列余量 **`22,869` 条**（`remaining_days=6.31d, runway_days=4.76d, refill_needed=false`：GLB `11,069` / EUR `6,220` / USA `4,768` / ASI `811`），暂无需 S12 补队。
+  - **可交库存与日终队列**：`inventory --category ready = 0`、`improve = 6,712`、`tower = 751`，**`pc-review = 4`**（含 3 条今日新破冰 `ASI/MINVOL1M` 2.0× 塔 `PC_PASS_STRICT` 候选 + 1 条旧 EUR `WjYxmdWd` `PC=0.7295`），全部在 `job_os_daily_final` 排队等待今晚 `20:00 CST` 广州日终正式确认。
+- `[TRACK:agy_os_autopilot_v1]` **今日实测归因与唯一主卡点定位（`EFF-61` / `INEFF-64`）**：
+  - **重大突破（`EFF-61` · 3 条 `0-FAIL + PC=0.50–0.55 + SC=0.14–0.19 + 2.0× Tower`）**：今日 3 批 ASI S34 FULL 达成 **28/28 (100%) 零报错完工**；将 `imb5_score` 升级为 `ts_zscore(..., 126/66)` 再与 `fnd44_factor_benford` 做 `min(rank, rank)` 后，**同时突破 Robust 比例线（`+0.09` 冗余）与 PC 拥挤壁垒（`-0.26`，`>=0.60` 桶为 `0`）**：
+    - **`omRgx305`**（`COUNTRY d=3 tr=0.08`, `fundamental44+imbalance5`, `2.0×`）：**`Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, Lad=2.16/2.02, JPN=1.58, Rob=2.68/2.59, SC=0.138, PC=0.5509`**（`PRECHECK_USEFUL` 已同步）；
+    - **`YP8gVVEA`**（`COUNTRY d=3 tr=0.08`, `2.0×`）：**`Sh=2.67, Fit=1.56, TO=12.42%, Mgn=6.90bp, SC=0.170, PC=0.5266`**（`PRECHECK_USEFUL` 已同步）；
+    - **`2r9Ngg65`**（`tail 0.25/0.75`, `2.0×`）：**`Sh=2.44, Fit=1.35, TO=12.34%, Mgn=6.22bp, SC=0.187, PC=0.5041`**（`CLUSTER_RESERVE`）。
+  - **排雷与通道健康（`INEFF-64`）**：① 8 条 0-FAIL 纯单集 `imbalance5` ATOM（`0mxzkZeq`, `1YOzxz8z`, `JjovxGQn`, `qMO6WN0O`, `d5YROZ1J`, `O0Rx3p9R`, `P0xOVppJ`, `N1LRZppo`）实测 **`PC = 0.7809–0.8186`（`PC_ABANDON_CROWDED_OR_FAR`）**，果断停止纯单集 `imb5` 调参；② `S3-R4-ASI-RSK60` 8/8 完结项全卡 Robust（最高 `A1e7XjYW` `1.92/1.78/59.6bp` 仍 `1.67/1.73 FAIL`）；③ 近 3 小时 `GLB/TOPDIV3000` `batch=8` QUICK 仍有 `284/628 (45.2%)` 命中 `Sim ERROR: Your simulation probably took too much resource.`（GLB FULL 仅 1 条/批跑通 `KPvGR5rp`/`ZYgEzM5d`），故本轮暂不投 8 条批 GLB FULL。
+- `[TRACK:agy_os_autopilot_v1]` **标准入口已入队（1 项，2×8=16 FULL，`priority=1`, `handoff=NEXT_BATCH`）**：
+  - **Job ID**：`S3-ASI-OMRG-D2-MGN10-20261210` | **地区/池**：`ASI/MINVOL1M` | **状态**：`PENDING`（`2026-12-10T11:21:27.540978Z` 广州收执）
+  - **设计**（[PLAN.md](specs/20261210_asi_omrg_d2_mgn10/PLAN.md)，16/16 通过本地 `ExprValidator` + 广州实盘 `daemon_ra_runner._validate_normal_spec` + `sim_tasks` `dups=0` 预检，全 `maxTrade="ON"`、零 `hump`、零 `+`/`*`/`trade_when`、每条严格 `<=2` 类）：
+    - `-001`（8 FULL）：围绕 `omRgx305` 沿 `Fitness = Sharpe * sqrt(|Returns| / max(TO, 0.125))` 拐点单轴攻克 **双2（`Fit>2.00`）+ `Mgn>=10bp`**（`ts_zscore(252/504)`、`d=0/5`、`signed_power(1.5/2.0)`、`SECTOR` 中性化、`sector` 分组）；
+    - `-002`（8 FULL）：4 条高胜率变体（`W252+d0/d5`、`ts_rank(126)`、低 SC 对偶 `reverse(min(rank(reverse(A)), rank(reverse(B))))`）+ 4 条正交低 PC 高 Margin 2.0× 塔 pair（`model39` 17.7bp / `model25` 51.6bp / `risk60` 59.6bp × `imb5(126)`）。
+- `[TRACK:agy_os_autopilot_v1]` **下轮观察点**：① 核对今晚 `20:00 CST` 广州日终终检对 `omRgx305`/`YP8gVVEA`/`2r9Ngg65` 的正式 `READY` 收口；② 读回 `S3-ASI-OMRG-D2-MGN10-20261210` 16 条 FULL 验收双2 + `>=10bp` 簇升级与第二正交低 PC 簇；③ 下轮将满 `36.0h` 触发最高优先级模板审计轮动，并复查 GLB `batch=8` 资源报错率是否回落。

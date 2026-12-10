@@ -1,0 +1,164 @@
+{
+  "batch_id": "S3-ASI-OMRG-D2-MGN10-20261210-002",
+  "queue_type": "NORMAL",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "delay": 1,
+  "dataset_id": "fundamental44",
+  "simulation_mode": "FULL",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "ASI",
+    "universe": "MINVOL1M",
+    "delay": 1,
+    "decay": 3,
+    "neutralization": "COUNTRY",
+    "truncation": 0.08,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "OMRG_W252_D0",
+      "expression": "min(rank(group_zscore(ts_backfill(fnd44_factor_benford, 21), industry)), rank(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 252), industry)))",
+      "dataset_id": "fundamental44+imbalance5",
+      "primary_field_id": "fnd44_factor_benford",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "w252_and_decay_0",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "fundamental",
+        "imbalance"
+      ]
+    },
+    {
+      "template_id": "OMRG_W252_D5",
+      "expression": "min(rank(group_zscore(ts_backfill(fnd44_factor_benford, 21), industry)), rank(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 252), industry)))",
+      "dataset_id": "fundamental44+imbalance5",
+      "primary_field_id": "fnd44_factor_benford",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "w252_and_decay_5",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 5,
+        "truncation": 0.08
+      },
+      "categories": [
+        "fundamental",
+        "imbalance"
+      ]
+    },
+    {
+      "template_id": "OMRG_TSR126",
+      "expression": "min(rank(group_zscore(ts_backfill(fnd44_factor_benford, 21), industry)), rank(group_zscore(ts_rank(ts_backfill(imb5_score, 21), 126), industry)))",
+      "dataset_id": "fundamental44+imbalance5",
+      "primary_field_id": "fnd44_factor_benford",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "ts_zscore_to_ts_rank_126",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 3,
+        "truncation": 0.08
+      },
+      "categories": [
+        "fundamental",
+        "imbalance"
+      ]
+    },
+    {
+      "template_id": "OMRG_DUAL_MAXRANK",
+      "expression": "reverse(min(rank(reverse(group_zscore(ts_backfill(fnd44_factor_benford, 21), industry))), rank(reverse(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 126), industry)))))",
+      "dataset_id": "fundamental44+imbalance5",
+      "primary_field_id": "fnd44_factor_benford",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "dual_max_rank_low_sc",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 3,
+        "truncation": 0.08
+      },
+      "categories": [
+        "fundamental",
+        "imbalance"
+      ]
+    },
+    {
+      "template_id": "ORTHO_M39_REG_IMB126",
+      "expression": "min(rank(group_zscore(ts_backfill(region_value_momentum_rank_float, 21), industry)), rank(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 126), industry)))",
+      "dataset_id": "model39+imbalance5",
+      "primary_field_id": "region_value_momentum_rank_float",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "ortho_pair_model39_region_x_imb126",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 3,
+        "truncation": 0.08
+      },
+      "categories": [
+        "model",
+        "imbalance"
+      ]
+    },
+    {
+      "template_id": "ORTHO_M39_IND_IMB126",
+      "expression": "min(rank(group_zscore(ts_backfill(industry_value_momentum_rank_float, 21), industry)), rank(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 126), industry)))",
+      "dataset_id": "model39+imbalance5",
+      "primary_field_id": "industry_value_momentum_rank_float",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "ortho_pair_model39_ind_x_imb126",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 3,
+        "truncation": 0.08
+      },
+      "categories": [
+        "model",
+        "imbalance"
+      ]
+    },
+    {
+      "template_id": "ORTHO_M25_EV_IMB126",
+      "expression": "min(rank(group_zscore(ts_backfill(ev_to_ebitda_relative_score, 21), industry)), rank(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 126), industry)))",
+      "dataset_id": "model25+imbalance5",
+      "primary_field_id": "ev_to_ebitda_relative_score",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "ortho_pair_model25_ev_x_imb126",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 3,
+        "truncation": 0.08
+      },
+      "categories": [
+        "model",
+        "imbalance"
+      ]
+    },
+    {
+      "template_id": "ORTHO_RSK60_IMB126",
+      "expression": "min(rank(reverse(group_zscore(ts_decay_linear(ts_backfill(vec_avg(lending_fee_bid_rate), 21), 10), industry))), rank(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 126), industry)))",
+      "dataset_id": "risk60+imbalance5",
+      "primary_field_id": "lending_fee_bid_rate",
+      "parent_baseline_alpha_id": "omRgx305",
+      "single_changed_axis": "ortho_pair_risk60_x_imb126",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 3,
+        "truncation": 0.08
+      },
+      "categories": [
+        "risk",
+        "imbalance"
+      ]
+    }
+  ]
+}
