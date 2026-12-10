@@ -14,9 +14,12 @@ Strictly obeys Decision #3:
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
-from wq_research_v2.expr_validator import ExprValidator
+from wq_research_v2.expr_validator import (
+    BinOpNode, CallNode, ExprValidator, IdentNode, LiteralNode, UnaryOpNode, _Parser, tokenize,
+)
 
 DECAY_STRESS_SEQUENCE = (0, 1, 3, 5, 10, 20)
 NEUT_STRESS_SEQUENCE = (
@@ -30,6 +33,86 @@ NEUT_STRESS_SEQUENCE = (
     "SUBINDUSTRY",
     "REVERSION_AND_MOMENTUM",
 )
+
+
+def build_operator_ablations(
+    expression: str, settings: dict, *, max_removed: int = 2, validator: ExprValidator | None = None,
+) -> list[dict]:
+    """Generate controlled FASTEXPR variants that retain the base set of fields."""
+    validator = validator or ExprValidator()
+    baseline = validator.validate(expression, settings)
+    if not baseline.valid or not baseline.fields_used:
+        return []
+    root = _Parser(tokenize(expression)).parse()
+    fields = set(baseline.fields_used)
+    seen = {baseline.normalized_expr}
+    trials = [(root, ())]
+    items = []
+    for _ in range(max_removed):
+        next_trials = []
+        for node, removed in trials:
+            edits = sorted(_remove_one(node), key=lambda edit: edit[1] in {"ts_backfill", "group_backfill"})
+            for variant, name in edits:
+                candidate = _render(variant)
+                report = validator.validate(candidate, settings)
+                if not report.valid or set(report.fields_used) != fields or report.normalized_expr in seen:
+                    continue
+                seen.add(report.normalized_expr)
+                operators = (*removed, name)
+                next_trials.append((variant, operators))
+                items.append({"expression": candidate, "removed_operators": list(operators)})
+        trials = next_trials
+    return items
+
+
+def _remove_one(node):
+    if isinstance(node, CallNode):
+        if node.name.startswith("vec_") or node.name in {"group_cartesian_product", "densify", "convert", "inst_pnl"}:
+            return
+        # Group keys and conditional predicates are not signal operands.
+        indices = range(len(node.args))
+        if node.name.startswith("group_"):
+            indices = indices[:1]
+        elif node.name == "if_else":
+            indices = indices[1:]
+        for index in indices:
+            for child, name in _remove_one(node.args[index]):
+                yield replace(node, args=[*node.args[:index], child, *node.args[index + 1:]]), name
+        if (node.name != "if_else" and node.args and not isinstance(node.args[0], LiteralNode)
+                and all(_is_parameter(arg) for arg in (*node.args[1:], *node.kwargs.values()))):
+            yield node.args[0], node.name
+    elif isinstance(node, BinOpNode):
+        for child, name in _remove_one(node.left):
+            yield replace(node, left=child), name
+        for child, name in _remove_one(node.right):
+            yield replace(node, right=child), name
+        if node.op in {"-", "/"} and not isinstance(node.left, LiteralNode) and _is_parameter(node.right):
+            yield node.left, node.op
+    elif isinstance(node, UnaryOpNode):
+        for child, name in _remove_one(node.operand):
+            yield replace(node, operand=child), name
+        if node.op == "-" and not isinstance(node.operand, LiteralNode):
+            yield node.operand, "unary -"
+
+
+def _is_parameter(node):
+    return isinstance(node, (IdentNode, LiteralNode)) or (
+        isinstance(node, UnaryOpNode) and isinstance(node.operand, LiteralNode)
+    )
+
+
+def _render(node):
+    if isinstance(node, CallNode):
+        args = [_render(arg) for arg in node.args]
+        args.extend(f"{name}={_render(value)}" for name, value in node.kwargs.items())
+        return f"{node.name}({', '.join(args)})"
+    if isinstance(node, BinOpNode):
+        return f"({_render(node.left)} {node.op} {_render(node.right)})"
+    if isinstance(node, UnaryOpNode):
+        return f"{node.op}{_render(node.operand)}"
+    if isinstance(node, IdentNode):
+        return node.name
+    return repr(node.value)
 
 
 def build_sign_flip_expression(expr: str) -> str:

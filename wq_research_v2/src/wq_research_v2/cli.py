@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from wq_research_v2.ablation_engine import build_dual_branch_ablation
+from wq_research_v2.ablation_engine import build_dual_branch_ablation, build_operator_ablations
 from wq_research_v2.alpha_screen_cli import add_parser as add_alpha_screen_parser, screen_command
 from wq_research_v2.alphaforge_v4 import (
     attribute_ppa_first_routing,
@@ -231,10 +231,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_tag.add_argument("--confirm-apply", action="store_true", help="Explicit confirmation required to send PATCH")
 
     # ablate
-    p_ab = sub.add_parser("ablate", help="Generate Decision #3 compliant dual-branch min(rank,rank) ablation")
-    p_ab.add_argument("action", choices=["dual"])
+    p_ab = sub.add_parser("ablate", help="Preview dual-branch or operator-removal FASTEXPR ablations")
+    p_ab.add_argument("action", choices=["dual", "simplify"])
     p_ab.add_argument("--expr-a", required=True)
-    p_ab.add_argument("--expr-b", required=True)
+    p_ab.add_argument("--expr-b")
     p_ab.add_argument("--region", default="DEU")
     p_ab.add_argument("--universe", default="TOP500")
 
@@ -377,10 +377,16 @@ def main(argv: Optional[list[str]] = None) -> int:
             ledger.close()
 
     if args.cmd == "ablate":
-        items = build_dual_branch_ablation(
-            args.expr_a, args.expr_b, region=args.region, universe=args.universe,
-            base_settings={"neutralization": "INDUSTRY", "decay": 0},
-        )
+        base = {"neutralization": "INDUSTRY", "decay": 0}
+        if args.action == "simplify":
+            settings = {**base, "region": args.region, "universe": args.universe, "delay": 1}
+            items = build_operator_ablations(args.expr_a, settings)
+        else:
+            if args.expr_b is None:
+                raise SystemExit("--expr-b is required for dual ablation")
+            items = build_dual_branch_ablation(
+                args.expr_a, args.expr_b, region=args.region, universe=args.universe, base_settings=base,
+            )
         print(json.dumps(items, indent=2, ensure_ascii=False))
         return 0
 
