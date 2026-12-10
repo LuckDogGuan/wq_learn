@@ -13,11 +13,12 @@ from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.sim_runner import SimRunner
 
 
-def _record_job(tmp_path: Path, mode: str, cases: list[tuple], *, spec_categories=(), refinement=None):
+def _record_job(tmp_path: Path, mode: str, cases: list[tuple], *, spec_categories=(), refinement=None,
+                job_id="PARENT", batch_prefix="JOB_100%-"):
     path = tmp_path / "ledger.db"
     ledger = LedgerStore(path)
     manager = JobOSManager(path)
-    batch_id = "JOB_100%-001"
+    batch_id = f"{batch_prefix}001"
     settings = {"region": "EUR", "universe": "TOP1200", "delay": 1, "decay": 0, "neutralization": "SUBINDUSTRY",
                 "maxTrade": "ON", "simulationMode": mode, "visualization": False}
     items = [{"expression": expr, **({"categories": spec_categories[index]} if index < len(spec_categories) else {})}
@@ -27,8 +28,8 @@ def _record_job(tmp_path: Path, mode: str, cases: list[tuple], *, spec_categorie
     spec_path = tmp_path / f"{batch_id}.json"
     spec_path.write_text(json.dumps({"batch_id": batch_id, "region": "EUR", "universe": "TOP1200", "simulation_mode": mode,
                                      "settings": settings, "items": items}), encoding="utf-8")
-    job = manager.enqueue_job("PARENT", "Parent", "EUR", "TOP1200", "S12" if mode == "QUICK" else "S34",
-                              mode, "JOB_100%-", len(items), priority=17, spec_paths=[spec_path])
+    job = manager.enqueue_job(job_id, "Parent", "EUR", "TOP1200", "S12" if mode == "QUICK" else "S34",
+                              mode, batch_prefix, len(items), priority=17, spec_paths=[spec_path])
     for bid in (batch_id, "JOBA100X-001", "job_100%-001"):
         ledger.create_batch(bid, hypothesis_id=None, queue_type="NORMAL", source_side="ADMIN_ORIGINAL",
                             region="EUR", universe="TOP1200", delay=1, simulation_mode=mode, slots_required=2)
@@ -69,10 +70,14 @@ def test_full_callback_writes_controlled_operator_ablation(tmp_path):
     next(check for check in checks if check["name"] == "LOW_FITNESS").update(value=0.8, limit=1.0)
     manager, parent = _record_job(tmp_path, "FULL", [
         ("BASE", "rank(winsorize(ts_mean(field_a, 10), std=3))", 1.7, checks, "COMPLETED_FULL"),
-    ], refinement={"round": 1, "seed_task_id": "quick-seed"})
+    ], refinement={"round": 1, "seed_task_id": "quick-seed"},
+       job_id="THEME-SEED-S34", batch_prefix="S3-THEME-SEED-S34-")
     root = tmp_path / "reports"
     report = JobCallbackEngine(manager, root, field_categories=_categories).on_job_completed(parent)
     child = manager.get_job(report["children"][0])
+    assert child.job_id == "THEME-SEED-S34-REF"
+    assert child.parent_job_id == parent.job_id
+    assert not child.batch_prefix.startswith(parent.batch_prefix)
     spec = load_normal_spec(Path(child.spec_paths[0]), ["EUR"], 8)
     original = manager.read_job_spec(parent, parent.spec_paths[0])
     assert spec["settings"] == original["settings"]

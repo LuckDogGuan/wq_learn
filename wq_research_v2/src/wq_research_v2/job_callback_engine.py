@@ -406,7 +406,9 @@ class JobCallbackEngine:
         child_id = f"{job.job_id}-{suffix}"
         if self._existing_child(job, child_id):
             return child_id
-        prefix = f"S3-{child_id}-"
+        # Refinement IDs extend their parent's ID, but batch prefixes must not overlap.
+        prefix = (f"S3-{child_id}-" if suffix == "S34"
+                  else f"S3-REF-{hashlib.sha256(child_id.encode()).hexdigest()[:20]}-")
         groups = defaultdict(list)
         for seed, settings, refinement in plans:
             if not seed["dataset_id"]:
