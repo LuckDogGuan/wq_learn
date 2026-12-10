@@ -312,7 +312,7 @@
       "default_batch_size": 8,
       "region_batch_sizes": {"GLB": 4},
       "hard_caps_by_region": {"GLB": 4},
-      "glb_cap_rationale": "2026-12-10 实证 (INEFF-61): GLB/TOPDIV3000 内批升至 6 后 S3-GLB-DLRFR-EMEA-V2-20261210 18/18 全部报 Missing child alpha_id (status=FAIL) 落入 RESULTS_UNOBSERVED；已在 runtime_control.py (MAX_BATCH_SIZE_BY_REGION={'GLB': 4}) 与 wq_os_ctl.py set-batch 硬锁定 GLB<=4，严禁再次上调。",
+      "glb_cap_rationale": "2026-12-10 台账证据 (INEFF-61): GLB/TOPDIV3000 的六条批次作业 S3-GLB-DLRFR-EMEA-V2-20261210 有 18/18 报 Missing child alpha_id (status=FAIL)。更换指纹后的四条批次也出现同类失败，具体根因仍需平台错误证据。runtime_control.py 与 wq_os_ctl.py 硬锁 GLB 每批最多 4 条。",
       "cli": "python scripts/ops/wq_os_ctl.py --ssh guangzhou set-batch --size 8 --region GLB:4"
     },
     "auto_exclusive_pc_policy": {

@@ -1,5 +1,7 @@
 # Route ⑦ 入队计划：`S3-GLB-DLRFR-EMEA-V2-20261210`
 
+> **2026-12-10 实盘复核**：本目录保留当时 6 条/批的实验规格。广州台账记录该作业 18/18 `RESULTS_UNOBSERVED`。原式直接拆成 4 条/批仍命中已有指纹，`S3-R2-GLB-DLRFR-EMEA-B4-20261210` 12/12 `DEDUP_SKIPPED`。后续 `S3-R3-GLB-DLRFR-EMEA-B4-20261210` 将 `truncation` 单轴调整到 `0.08`，实际发出 3 批、每批 4 条。BRAIN API 确认 3 个父任务均为 `ERROR`、12 个子任务均为 `FAIL`，台账保留 12 条 `RESULTS_UNOBSERVED`。每批上限保持 4 条，平台响应未提供更具体的失败原因。见 [运行配置](../../../../goal/run_config.json)。
+
 - **创建时间（CST）**：2026-12-10 08:16 CST
 - **坐标与主题**：`GLB / TOPDIV3000 / D1`（2026-12-07 至 2027-01-03 活跃最高优先主题；`MATCHES_THEMES = 3.4×` + `MATCHES_PYRAMID = 1.2×`，单数据集 ATOM `dl_riskfree_returns`，`category=["other"]`）
 - **上轮实测验收（`S3-GLB-DLRFR-EMEA-20261209`，12/18 COMPLETED_FULL）与唯一主卡点**：

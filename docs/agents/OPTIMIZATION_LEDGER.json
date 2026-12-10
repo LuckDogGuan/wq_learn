@@ -987,11 +987,19 @@
     },
     {
       "case_id": "INEFF-61",
-      "region_dataset": "[V][C] GLB/TOPDIV3000 内批升至 6 导致 S3-GLB-DLRFR-EMEA-V2-20261210 18/18 全数 FAIL (RESULTS_UNOBSERVED)，2026-12-10 10:15 CST",
+      "region_dataset": "[V][C] GLB/TOPDIV3000 六条内批 18/18、四条内批 12/12 未取得 Alpha，2026-12-10",
       "controlled_change": "广州运行时 region_batch_sizes.GLB 被调至 6 后，08:19 入队的 3×6=18 条 FULL 精修单（COUNTRY + REVERSION_AND_MOMENTUM，均已过本地与远端校验）以每批 6 条提交 Multi-Sim。",
-      "verdict": "[无效/GLB 内批超限硬阻断] 18/18 全部在 08:21 秒级报 Missing child alpha_id (status=FAIL) 落入 RESULTS_UNOBSERVED，0 条产出且白耗重排时间。已在 runtime_control.py (MAX_BATCH_SIZE_BY_REGION={'GLB': 4}) 与 scripts/ops/wq_os_ctl.py (set-batch) 中写入代码级硬护栏：GLB 内批上限永久锁死 <= 4，并同步写入 goal/run_config.json 防止后续自动巡检或人工误调回 6/8。",
-      "metric_delta": "GLB FULL batch=6 完成率 0/18 (100% RESULTS_UNOBSERVED) -> 强制回调并硬锁 GLB=4。",
+      "verdict": "[无效] 六条批全部记录 Missing child alpha_id (status=FAIL)。更换指纹后，四条批的三个父任务也均返回 ERROR，十二个子任务均返回 FAIL。平台响应未给出具体根因，四条上限继续由 runtime_control.py 与 scripts/ops/wq_os_ctl.py 执行。",
+      "metric_delta": "六条批 0/18 COMPLETED_FULL，四条批 0/12 COMPLETED_FULL。以已完成的 zqgW3gEG 为母本，保留 COUNTRY 和 truncation=0.06，只改 decay=2 的单条复测 S3-FIX-GLB-ONE-20261210 也返回 FAIL，无 Alpha 结果。",
       "reusable_rule": "GLB 任意 S12/S34 任务的内层 Multi-Sim 批大小永久锁定 <= 4（代码级硬拦截 >4），绝不再以追求吞吐为由上调 GLB 内批；如需提速，通过多地区混跑快区（EUR/USA/ASI/GBR batch=8）吃满 4,800 日额。"
+    },
+    {
+      "case_id": "INEFF-62",
+      "region_dataset": "[V][C] ASI/MINVOL1M/D1，2026-12-10 单轴 Robust 精修",
+      "controlled_change": "S3-FIX-ASI-ROBUST-20261210。对 pwxKO2ao（risk 单类别 ATOM）分别测试 truncation 0.06 到 0.04、decay 0 到 3。对同一 fundamental + imbalance 表达式的三个母本 j2orQwbE、xAVdaz8n、blJd3PZZ 分别沿用原中性化做相同方向的单轴测试。",
+      "verdict": "[无效] risk ATOM 两条均回收，Robust Sharpe 仍失败，并新增 Robust Returns 失败。[待观测] fundamental + imbalance 的六条在平台进度 0.35 停滞，单次对账仍无 Alpha，保留 RESULTS_UNOBSERVED。",
+      "metric_delta": "pwxKO2ao Robust Sharpe 1.40/1.58。mLdV2ML5 是 1.40/1.57，Robust Returns 0.0819/0.0877。1YOzVQYK 是 1.39/1.59，Robust Returns 0.0819/0.0881。",
+      "reusable_rule": "在该 ASI risk60 母本上停止重复这两档；fundamental + imbalance 批次保留未观测，后续依据平台终态和不同指纹单独核对。"
     }
   ]
 }
