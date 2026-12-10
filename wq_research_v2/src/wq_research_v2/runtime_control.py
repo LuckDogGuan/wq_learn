@@ -16,8 +16,9 @@ from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED, max_threads
 DEFAULT_CONTROL_PATH = DATA_DIR / "job_os" / "runtime_control.json"
 PLATFORM_LOCK_FILENAME = "platform_worker.lock.db"
 ALLOWED_BATCH_SIZES = (4, 6, 8)
-# GLB/TOPDIV3000 Multi-Sim with >4 children triggers resource/child-FAIL (e.g. 2026-12-10 S3-GLB-DLRFR-EMEA-V2 18/18).
-MAX_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": 4}
+# Operator iron rule: GLB runs solo (never mixed) with max 2 outer slots and fixed 8 inner slots.
+FIXED_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": 8}
+MAX_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": 8}
 
 
 class WorkerPoolBusyError(ValueError):
@@ -108,7 +109,8 @@ class RuntimeSnapshot:
     rollout_phase: int = 3
     multi_region_mix: bool = False
     batch_size: int = 8
-    region_batch_sizes: dict[str, int] = field(default_factory=lambda: {"GLB": 4})
+    region_batch_sizes: dict[str, int] = field(default_factory=lambda: dict(FIXED_BATCH_SIZE_BY_REGION))
+    pc_skip_hours_cst: tuple[int, int] = (13, 15)
 
     def __post_init__(self) -> None:
         if (type(self.paused) is not bool or type(self.daily_final_enabled) is not bool
@@ -137,10 +139,24 @@ class RuntimeSnapshot:
             reg = region.strip().upper()
             cap = MAX_BATCH_SIZE_BY_REGION.get(reg)
             rbs[reg] = min(size, cap) if cap is not None else size
+        for reg, fixed in FIXED_BATCH_SIZE_BY_REGION.items():
+            rbs[reg] = fixed
         object.__setattr__(self, "region_batch_sizes", rbs)
+        raw_skip = self.pc_skip_hours_cst
+        if (
+            not isinstance(raw_skip, (list, tuple))
+            or len(raw_skip) != 2
+            or any(type(v) is not int for v in raw_skip)
+            or not (0 <= raw_skip[0] <= 23 and 0 <= raw_skip[1] <= 24)
+        ):
+            raise ValueError("pc_skip_hours_cst must be a 2-int range [start_hour, end_hour] in CST")
+        object.__setattr__(self, "pc_skip_hours_cst", (int(raw_skip[0]), int(raw_skip[1])))
 
     def effective_batch_size(self, region: str) -> int:
         reg = str(region or "").strip().upper()
+        fixed = FIXED_BATCH_SIZE_BY_REGION.get(reg)
+        if fixed is not None:
+            return fixed
         size = self.region_batch_sizes.get(reg, self.batch_size)
         cap = MAX_BATCH_SIZE_BY_REGION.get(reg)
         return min(size, cap) if cap is not None else size

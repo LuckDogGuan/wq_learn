@@ -46,8 +46,8 @@ def test_p0_preflight_blocks_premature_alpha0_and_enforces_caps() -> None:
         requested_threads=5,
     )
     assert allowed.allowed is True
-    assert allowed.effective_threads == 3  # GLB hard cap <= 3
-    assert resolve_region_thread_cap("GLB", 8) == (3, True)
+    assert allowed.effective_threads == 2  # GLB hard cap <= 2
+    assert resolve_region_thread_cap("GLB", 8) == (2, True)
     assert resolve_region_thread_cap("EUR", 8) == (4, True)
 
 

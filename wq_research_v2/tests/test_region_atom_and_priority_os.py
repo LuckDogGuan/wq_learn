@@ -219,11 +219,18 @@ def test_os_priority_isolation_and_auto_resume_without_freezing(tmp_path: Path) 
     assert pc is None
     assert {j.job_id for j in urgent_group} == {"S3-GLB", "S3-ASI", "S3-GBR"}
     picked = mgr.pick_runnable_jobs_for_mix(usage, budget, order, max_slots=4, only=tuple(j.job_id for j in urgent_group))
-    # GLB(2) + GBR(1) + ASI(1) = 4 slots; zero low-priority S12 mixed in
-    assert {j.job_id for j in picked} == {"S3-GLB", "S3-GBR", "S3-ASI"}
+    # GLB runs solo (never mixed with fast regions); zero low-priority S12 mixed in
+    assert [j.job_id for j in picked] == ["S3-GLB"]
 
-    # Complete all urgent S34 jobs -> low-priority S12 jobs were NEVER frozen and automatically resume!
-    for j in (glb_s34, asi_s34, gbr_s34):
+    # Once GLB completes, the remaining fast urgent S34 jobs (GBR + ASI) mix together cleanly without low-priority S12
+    mgr.start_job(glb_s34.job_id)
+    mgr.complete_job(glb_s34.job_id)
+    _, urgent_fast, _ = mgr.priority_focus_group(usage, budget, order, (), max_slots=4)
+    picked_fast = mgr.pick_runnable_jobs_for_mix(usage, budget, order, max_slots=4, only=tuple(j.job_id for j in urgent_fast))
+    assert {j.job_id for j in picked_fast} == {"S3-GBR", "S3-ASI"}
+
+    # Complete remaining urgent S34 jobs -> low-priority S12 jobs were NEVER frozen and automatically resume!
+    for j in (asi_s34, gbr_s34):
         mgr.start_job(j.job_id)
         mgr.complete_job(j.job_id)
     assert mgr.get_job(eur_s12.job_id).state == "PENDING"
@@ -444,12 +451,15 @@ def test_pc_skip_window_13_to_17_cst_and_midnight_unfreeze(tmp_path: Path) -> No
     from wq_research_v2.job_os_daily_final import is_pc_skip_window
 
     cst = ZoneInfo("Asia/Shanghai")
+    # Default 13:00-15:00 CST (covers mandatory 13:00-14:00 rollover spike + 1h cooldown)
     assert is_pc_skip_window(datetime(2026, 12, 10, 12, 59, tzinfo=cst)) is False
     assert is_pc_skip_window(datetime(2026, 12, 10, 13, 0, tzinfo=cst)) is True
-    assert is_pc_skip_window(datetime(2026, 12, 10, 15, 30, tzinfo=cst)) is True
-    assert is_pc_skip_window(datetime(2026, 12, 10, 16, 59, tzinfo=cst)) is True
-    assert is_pc_skip_window(datetime(2026, 12, 10, 17, 0, tzinfo=cst)) is False
+    assert is_pc_skip_window(datetime(2026, 12, 10, 14, 30, tzinfo=cst)) is True
+    assert is_pc_skip_window(datetime(2026, 12, 10, 15, 0, tzinfo=cst)) is False
     assert is_pc_skip_window(datetime(2026, 12, 11, 0, 0, tzinfo=cst)) is False
+    # Custom configurable 13:00-17:00 CST window
+    assert is_pc_skip_window(datetime(2026, 12, 10, 16, 59, tzinfo=cst), hours=(13, 17)) is True
+    assert is_pc_skip_window(datetime(2026, 12, 10, 17, 0, tzinfo=cst), hours=(13, 17)) is False
 
     mgr = JobOSManager(tmp_path / "queue.db")
     job = mgr.enqueue_job(

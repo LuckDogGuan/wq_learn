@@ -2524,16 +2524,17 @@ def _unfreeze_frozen_pc_jobs_after_midnight(
     manager: Any,
     *,
     now_utc: datetime | None = None,
+    skip_hours: tuple[int, int] = (13, 15),
 ) -> list[str]:
     """Automatically unfreeze FROZEN EXCLUSIVE_PC jobs after crossing 00:00 CST midnight.
 
     Never deletes failed/timed-out PC jobs; leaves them FROZEN until the next CST day
-    (00:00 CST) and never unfreezes during the 13:00–17:00 CST skip window.
+    (00:00 CST) and never unfreezes during the configured afternoon skip window.
     """
     from wq_research_v2.job_os_daily_final import CST, is_pc_skip_window
 
     current_utc = now_utc or datetime.now(UTC)
-    if is_pc_skip_window(current_utc):
+    if is_pc_skip_window(current_utc, hours=skip_hours):
         return []
     now_cst = current_utc.astimezone(CST)
     unfrozen: list[str] = []
@@ -2663,8 +2664,9 @@ def run_job_os_loop(
             excluded=rotation_waiting, max_slots=control.max_slots,
         )
         if pc is not None:
-            if is_pc_skip_window():
-                defer_pc(pc.job_id, "DEFERRED_PC_SKIP_WINDOW", "13:00-17:00 CST")
+            skip_hours = getattr(control, "pc_skip_hours_cst", (13, 15))
+            if is_pc_skip_window(hours=skip_hours):
+                defer_pc(pc.job_id, "DEFERRED_PC_SKIP_WINDOW", f"{skip_hours[0]:02d}:00-{skip_hours[1]:02d}:00 CST")
                 pc = None
             elif pc_retry[0] == pc.job_id and time.monotonic() < pc_retry[1]:
                 pc = None
@@ -2916,7 +2918,9 @@ def run_job_os_loop(
             focus = None
             previous_handoff = priority_handoff
             if not control.paused:
-                _unfreeze_frozen_pc_jobs_after_midnight(manager)
+                _unfreeze_frozen_pc_jobs_after_midnight(
+                    manager, skip_hours=getattr(control, "pc_skip_hours_cst", (13, 15)),
+                )
                 focus, pc_job, priority_handoff = priority_scope(usage, control, allow_drain_probe=True)
                 if pc_job is not None:
                     from wq_research_v2.job_os_exclusive_pc import run_managed_pc
@@ -3048,6 +3052,8 @@ def run_job_os_loop(
                 mix_jobs = manager.pick_runnable_jobs_for_mix(
                     usage, budget, region_order, max_slots=control.max_slots, excluded=dispatch_excluded, only=focus,
                 )
+                if any(j.region == "GLB" for j in mix_jobs):
+                    mix_jobs = [mix_jobs[0]] if mix_jobs[0].region == "GLB" else [j for j in mix_jobs if j.region != "GLB"]
             else:
                 mix_jobs = []
 
@@ -3097,11 +3103,7 @@ def run_job_os_loop(
                                     interleaved.append(entry)
                                     batch_to_job[entry["batch_id"]] = mjob
 
-                        has_glb = any(item[0].region == "GLB" for item in per_job_meta)
-                        has_fast = any(item[0].region != "GLB" for item in per_job_meta)
                         eff_caps = dict(control.region_caps)
-                        if has_glb and has_fast:
-                            eff_caps["GLB"] = min(eff_caps.get("GLB", 1), 1)
                         runner.semaphore.set_limits(control.max_slots, max_per_region=4, region_caps=eff_caps)
                         active_job_id = per_job_meta[0][0].job_id
                         active_region = per_job_meta[0][0].region
@@ -3115,8 +3117,6 @@ def run_job_os_loop(
                             except (OSError, ValueError, TypeError):
                                 return True, None
                             m_caps = dict(latest.region_caps)
-                            if has_glb and has_fast:
-                                m_caps["GLB"] = min(m_caps.get("GLB", 1), 1)
                             runner.semaphore.set_limits(latest.max_slots, max_per_region=4, region_caps=m_caps)
                             if (
                                 latest.paused

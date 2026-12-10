@@ -353,7 +353,7 @@ def test_mixed_wave_stops_before_refilling_slots_for_next_batch_priority(tmp_pat
 
 
 @pytest.mark.parametrize(("handoff", "regions"), [
-    ("AUTO", {"GLB", "EUR", "USA"}),
+    ("AUTO", {"GLB"}),
     ("NEXT_BATCH", {"GLB"}),
 ])
 def test_theme_priority_mixes_unless_handoff_is_explicit(tmp_path, monkeypatch, handoff, regions):

@@ -22,14 +22,14 @@ from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date
 
 
-MAX_THREADS_GLB = 3
+MAX_THREADS_GLB = 2
 MAX_THREADS_OTHER_REGION = 4
 JOB_OS_COMPLETION_UNCONFIRMED = "JobOS: platform completion unconfirmed"
 TERMINAL_SIMULATION_STATUSES = {"COMPLETE", "WARNING", "ERROR", "FAIL"}
 
 
 def max_threads_for_region(region: Optional[str]) -> int:
-    """Hard per-region concurrent thread ceiling: GLB <= 3 threads, all other regions <= 4 threads."""
+    """Hard per-region concurrent thread ceiling: GLB <= 2 threads, all other regions <= 4 threads."""
     if str(region or "").strip().upper() == "GLB":
         return MAX_THREADS_GLB
     return MAX_THREADS_OTHER_REGION
@@ -40,7 +40,7 @@ class WeightedSlotSemaphore:
 
     Enforces:
     - Global concurrent slot cap (`max_slots`, e.g. 4; GLB atomically consumes weight=2)
-    - Hard per-region thread cap: GLB <= 3 concurrent threads, all other regions <= 4 concurrent threads
+    - Hard per-region thread cap: GLB <= 2 concurrent threads, all other regions <= 4 concurrent threads
     - Optional tighter per-region caps (`max_per_region` / `region_caps`)
     """
 

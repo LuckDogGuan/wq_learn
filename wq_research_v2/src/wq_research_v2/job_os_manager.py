@@ -25,7 +25,7 @@ class QueueCapacityError(ValueError):
 
 
 def job_os_batch_size(region: str, universe: str) -> int:
-    return 4 if region == "GLB" else 8
+    return 8
 
 
 SCHEMA = """
@@ -532,10 +532,11 @@ class JobOSManager:
         self, daily_usage: dict, budget_cfg: DailyStageBudget,
         region_order=DEFAULT_REGION_ORDER, *, max_slots: int = 4, excluded=(), only=None,
     ) -> list[ManagedJob]:
-        """Select up to `max_slots` weighted distinct-region runnable jobs for concurrent mixing.
+        """Select up to `max_slots` distinct-region runnable jobs for concurrent mixing.
 
-        Allows slow GLB (weight=2) to co-run alongside fast companion regions (weight=1 each)
-        so daily 4,800 quota completes without starving behind slow GLB waves.
+        GLB always runs solo (never mixed with other regions; max 2 outer slots x 8 inner slots).
+        When GLB is top-priority/next scheduled, returns `[glb_job]` so the daemon runs it solo.
+        When a non-GLB region leads, returns up to `max_slots` non-GLB regions strictly excluding GLB.
         """
         all_jobs = [
             job for job in self.list_jobs()
@@ -563,29 +564,34 @@ class JobOSManager:
             urgent_s34 = [job for job in urgent_jobs if job.stage_band == "S34"]
             urgent_explicit = [job for job in urgent_jobs if job.stage_band == "S34" or job.handoff != "AUTO"]
             urgent_pool = urgent_s34 if urgent_s34 else (urgent_explicit if urgent_explicit else urgent_jobs)
+            if urgent_pool[0].region == "GLB":
+                return [urgent_pool[0]]
             for job in urgent_pool:
-                weight = 2 if job.region == "GLB" else 1
-                if job.region in used_regions or used_weight + weight > max_slots:
+                if job.region == "GLB":
+                    continue
+                if job.region in used_regions or used_weight + 1 > max_slots:
                     continue
                 selected.append(job)
                 used_regions.add(job.region)
-                used_weight += weight
+                used_weight += 1
                 if used_weight >= max_slots:
                     return selected
             if urgent_explicit and selected:
                 return selected
-            # If >=2 distinct urgent non-GLB regions exist (e.g. EUR+GBR S3 sprints), let them share all 4 slots first
-            if len(selected) >= 2 and all(j.region != "GLB" for j in selected):
+            if len(selected) >= 2:
                 return selected
+        if not selected and eligible[0].region == "GLB":
+            return [eligible[0]]
         for job in eligible:
-            weight = 2 if job.region == "GLB" else 1
+            if job.region == "GLB":
+                continue
             if job.region in used_regions:
                 continue
-            if used_weight + weight > max_slots:
+            if used_weight + 1 > max_slots:
                 continue
             selected.append(job)
             used_regions.add(job.region)
-            used_weight += weight
+            used_weight += 1
             if used_weight >= max_slots:
                 break
         return selected

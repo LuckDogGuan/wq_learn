@@ -57,7 +57,7 @@ def test_refill_threshold_and_geographic_gate(tmp_path):
         assert {manager.get_job(job_id).region for job_id in next_tranche["jobs"]} == {"GBR"}
 
 
-def test_refill_glb_top3000_writes_independently_tracked_batches_of_four(tmp_path):
+def test_refill_glb_top3000_writes_independently_tracked_batches_of_eight(tmp_path):
     root = tmp_path / "job_os"
     metadata = root / "metadata"
     metadata.mkdir(parents=True)
@@ -70,10 +70,10 @@ def test_refill_glb_top3000_writes_independently_tracked_batches_of_four(tmp_pat
 
     with closing(LedgerStore(db)) as ledger:
         manager = JobOSManager(db)
-        refill_queue(manager, root, GLB_REGION_ORDER, ledger, 8, target_days=4, low_waterline_days=1.0, max_runway_days=5.0)
+        refill_queue(manager, root, GLB_REGION_ORDER, ledger, 16, target_days=4, low_waterline_days=1.0, max_runway_days=5.0)
         glb, = (job for job in manager.list_jobs() if job.region == "GLB")
         specs = [manager.read_job_spec(glb, path) for path in glb.spec_paths]
-        assert [len(spec["items"]) for spec in specs] == [4, 4]
+        assert [len(spec["items"]) for spec in specs] == [8, 8]
         assert len({spec["batch_id"] for spec in specs}) == 2
 
 
@@ -116,7 +116,7 @@ def test_theme_first_multiplier_priority_and_8_to_10_day_runway(tmp_path):
         for tj in theme_jobs:
             for sp in tj.spec_paths:
                 spec = manager.read_job_spec(tj, sp)
-                assert len(spec["items"]) <= 4
+                assert len(spec["items"]) <= 8
                 for it in spec["items"]:
                     assert it["dataset_id"] not in {"techindi_model", "finnews_nlp_scores"}
         # Above 3-day low waterline (runway=72 >= 24) and theme_runway=48 >= 16 -> no refill
@@ -224,7 +224,7 @@ def test_decreasing_slots_drains_inflight_and_does_not_oversubscribe():
     for _ in range(4):
         assert semaphore.try_acquire(region="EUR")
     semaphore.set_limits(2, region_caps={"GLB": 4})
-    assert semaphore.available == -2 and semaphore.region_caps["GLB"] == 3
+    assert semaphore.available == -2 and semaphore.region_caps["GLB"] == 2
     for _ in range(2):
         semaphore.release(region="EUR")
         assert not semaphore.try_acquire(region="EUR")

@@ -23,8 +23,9 @@ from wq_research_v2.config_loader import DATA_DIR, LEDGER_DB_PATH
 from wq_research_v2.job_os_manager import PRIORITY_HANDOFF_MODES, JobOSManager
 from wq_research_v2.quota_tracker import current_est_platform_date
 from wq_research_v2.runtime_control import (
-    ALLOWED_BATCH_SIZES, DEFAULT_CONTROL_PATH, MAX_BATCH_SIZE_BY_REGION, PLATFORM_LOCK_FILENAME,
-    RuntimeControl, exclusive_platform_worker, platform_drain_blockers, platform_worker_lock,
+    ALLOWED_BATCH_SIZES, DEFAULT_CONTROL_PATH, FIXED_BATCH_SIZE_BY_REGION, MAX_BATCH_SIZE_BY_REGION,
+    PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker, platform_drain_blockers,
+    platform_worker_lock,
 )
 from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
 
@@ -186,15 +187,19 @@ def _set_runtime(control, args) -> dict:
             raise ValueError("set-batch requires at least one of --size, --region, or --clear-region")
         reg_batches = dict(current.region_batch_sizes)
         for reg in args.clear_region:
-            reg_batches.pop(str(reg).strip().upper(), None)
+            reg_u = str(reg).strip().upper()
+            fixed_sz = FIXED_BATCH_SIZE_BY_REGION.get(reg_u)
+            if fixed_sz is not None:
+                raise ValueError(f"region {reg_u} batch_size is locked to {fixed_sz} and cannot be cleared")
+            reg_batches.pop(reg_u, None)
         for reg, sz in args.region:
             reg_u = str(reg).strip().upper()
+            fixed_sz = FIXED_BATCH_SIZE_BY_REGION.get(reg_u)
+            if fixed_sz is not None and sz != fixed_sz:
+                raise ValueError(f"region {reg_u} batch_size is locked to {fixed_sz} (got {sz})")
             max_sz = MAX_BATCH_SIZE_BY_REGION.get(reg_u)
             if max_sz is not None and sz > max_sz:
-                raise ValueError(
-                    f"region {reg_u} batch_size={sz} exceeds hard cap {max_sz} "
-                    "(GLB > 4 causes Multi-Sim child FAIL / resource timeout)"
-                )
+                raise ValueError(f"region {reg_u} batch_size={sz} exceeds hard cap {max_sz}")
             reg_batches[reg_u] = sz
         updated = replace(
             current,
