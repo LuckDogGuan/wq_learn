@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-12-09T13:20:00+08:00",
+  "updated_at": "2026-12-10T08:20:00+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -475,6 +475,22 @@
       "verdict": "[有效 · ASI 0-FAIL 破冰与 GLB 活跃主题双2 解冻] 1) ASI/MINVOL1M 单集 ATOM 0mxzkZeq（winsorize(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 66), group_cartesian_product(country, industry)), std=3)）打出 Sh=2.86, Fit=1.23, 2Y=1.77, SubU=1.60/0.84, JPN=1.43/1.00, Robust=2.70/2.57, Pyr=PASS (ASI/D1/IMBALANCE 1.0x), RA 0-FAIL 0-WARNING（待广州日终流程核验 SC/PC）；2) GLB/TOPDIV3000 活跃 2x-3.4x 主题双2 ATOM 作业 S3-GLB-DLRFR-D2-V2-20261209（12 FULL，SUBINDUSTRY/COUNTRY/SECTOR 三档中性化 + 原生正向顶分位 probability_label2_3quantile_60day_ohlcv_img + 超低拥挤 ac=68 quantile_label_5bucket_60day_ohlcv_img_2）已通过广州原版校验并入队 PENDING。",
       "metric_delta": "0mxzkZeq (ASI/MINVOL1M/imbalance5): Sh=2.86, Fit=1.23, 2Y=1.77, TO=25.77%, Mgn=3.68bp, RA_ISSUES=0（对比同日其他 16 条优先 FULL 过线 0 条）；S3-GLB-DLRFR-D2-V2-20261209 12/12 通过广州 preflight 并入队（priority=1）。",
       "reusable_rule": "1) 任何自定义 S34 spec 入队前必须用广州对应坐标的 data/job_os/metadata/<SCOPE>.json 实跑 validated_categories + _validate_normal_spec，禁止写入未登记字段导致整组 FROZEN；2) GLB/TOPDIV3000 内批为 4，自定义 S34 spec 固定每批 4 条以对齐多模拟批尺寸；3) dl_riskfree_returns 在 GLB-TOPDIV3000.json 中已登记 12 个 full-10Y 字段（dateCoverage=0.9507），底分位 probability_label0_* 用 reverse(...)、顶分位 probability_label2_3quantile_60day_ohlcv_img 与低拥挤 quantile_label_5bucket_60day_ohlcv_img_2 (ac=68) 直接正向实测。"
+    },
+    {
+      "case_id": "EFF-59",
+      "region_dataset": "[V][C] GLB/TOPDIV3000/dl_riskfree_returns 双2 + 3.4x 主题 ATOM 实证验收 (S3-GLB-DLRFR-D2-V2-20261209) + EMEA 破线冲刺入队 (S3-GLB-DLRFR-EMEA-20261209)，2026-12-09 19:21 CST",
+      "controlled_change": "1) 验收 S3-GLB-DLRFR-D2-V2-20261209 8/12 COMPLETED_FULL（-003 SECTOR 4 条 RESULTS_UNOBSERVED），比对同表达式在 SUBINDUSTRY 与 COUNTRY 下的 AMER/EMEA/APAC 分区夏普；2) 抽查广州近 100 条 GLB FULL 核实 LOW_GLB_EMEA_SHARPE 有 66 条标 FAIL（短式 PPA 形态仅显示 WARNING），确认为 RA 提交硬闸门；3) 结合 forum_kb SZ83096 (signed_power 0.5 + STATISTICAL) 与 JR23144 (REVERSION_AND_MOMENTUM) 实证，构造 3x6=18 FULL 作业 S3-GLB-DLRFR-EMEA-20261209（COUNTRY 内层 country/country*sector/signed_power(0.5)/单集 min-rank + RAM + STATISTICAL），18/18 通过广州原版校验且 0 重复后以 priority=1, handoff=NEXT_BATCH 入队。",
+      "verdict": "[有效 · GLB 3.4x 双2 ATOM 爆发与 COUNTRY 抬升 EMEA +0.48 实证] 1) V2 跑出 3 条双2 (Sh>2.0 & Fit>2.0) + MATCHES_THEMES=3.4x + MATCHES_PYRAMID=1.2x + 2Y>2.13 PASS 单集 ATOM：e7NLdvAd (COUNTRY, Sh=2.29, Fit=2.08, TO=12.31%, Mgn=16.77bp, 2Y=2.50, AMER=1.43, APAC=1.96, EMEA=0.67)、58rMqmrz (SUBINDUSTRY, Sh=2.12, Fit=2.06, TO=12.15%, Mgn=19.43bp, EMEA=0.26)、zqgOJx2K (SUBINDUSTRY, Sh=2.12, Fit=2.02, EMEA=0.27)；另 qMOgP3bO (COUNTRY, Sh=2.01, Fit=1.92, Mgn=18.81bp, 2Y=2.31) 将 EMEA 抬至 0.75（距 1.00 仅差 0.25），超低拥挤 ac=68 双胎 QPOE2gm5 打出 Sh=1.91, Fit=1.38, 2Y=2.07, 3.4x；2) S3-GLB-DLRFR-EMEA-20261209（18 FULL，对齐 GLB 内批 6）已收到广州 PENDING 回执。",
+      "metric_delta": "同式 SUBINDUSTRY -> COUNTRY：58rMqmrz (Sh=2.12/Fit=2.06/EMEA=0.26/APAC=1.18) -> e7NLdvAd (Sh=2.29 +0.17 / Fit=2.08 +0.02 / EMEA=0.67 +0.41 / APAC=1.96 +0.78)；zqgOJx2K (EMEA=0.27) -> qMOgP3bO (EMEA=0.75 +0.48)。",
+      "reusable_rule": "1) GLB/TOPDIV3000 短式（<=8 ops）在模拟结果中会把 LOW_GLB_EMEA_SHARPE (<1.0) 显示为 WARNING 而非 FAIL，实为 RA 提交硬闸门，验收双2 GLB 因子时必须显式核查 AMER/EMEA/APAC 均 >=1.00；2) dl_riskfree_returns 在 GLB 上切 COUNTRY 中性化可把 EMEA 暴拉 +0.41..+0.48 且保持双2，进一步向内层 country/country*sector、signed_power(0.5)、RAM/STATISTICAL 及单集 min(rank, rank)（>8 ops 避开 PPA 形态陷阱）推进；3) 当前广州 region_batch_sizes.GLB=6，GLB 自定义 S34 spec 固定 6 条/批。"
+    },
+    {
+      "case_id": "EFF-60",
+      "region_dataset": "[V][C] GLB/TOPDIV3000/dl_riskfree_returns EMEA 0.75->0.92 逼近破线 + 再添 2 条双2 3.4x ATOM (S3-GLB-DLRFR-EMEA-20261209 验收 & V2 入队)，2026-12-10 08:20 CST",
+      "controlled_change": "1) 验收 S3-GLB-DLRFR-EMEA-20261209 12/18 COMPLETED_FULL（-001 COUNTRY 6/6 与 -002 REVERSION_AND_MOMENTUM 6/6 于 7 分钟内跑通）；2) 沿 group_zscore(..., country) 主突破轴，结合 forum_kb SZ83096 (42509573118999.qa.md: probability_label 类 GLB 天然低 PC 0.41-0.48 / SC 0.08-0.15) 与低滞后核函数优势，构造 3x6=18 FULL 作业 S3-GLB-DLRFR-EMEA-V2-20261210（-001 COUNTRY d0: group_rank/pre+post winsorize/ts_decay_linear(5)/ts_mean(5,10)；-002 COUNTRY d5: 双2+降噪微调含 group_scale 与 ts_decay_linear(20)；-003 RAM d0: group_rank/winsorize/ts_mean(5,10)/ts_decay_linear(20)/非 PPA >8 ops min-rank），18/18 经本地 ExprValidator 与广州原版 _validate_normal_spec/validated_categories/去重 0 错后通过 wq_os_ctl.py 入队。",
+      "verdict": "[有效 · group_zscore(..., country) 撬动 EMEA 至 0.92 + 再出 2 条双2 3.4x ATOM] 1) 新增 2 条双2 (Sh>2.0 & Fit>2.0) + 3.4x 主题 + 1.2x 金字塔 + 2Y>=2.15 单集 ATOM：JjoderW2 (RAM, Sh=2.37, Fit=2.05, TO=13.91%, Mgn=14.92bp, 2Y=2.18, EMEA=0.33) 与 d5YQWvzE (RAM, Sh=2.20, Fit=2.00, TO=13.73%, Mgn=16.50bp, 2Y=2.15, EMEA=0.37)；2) 内层切换 group_zscore(..., country) 把 EMEA 推至历史新高：zqgW3gEG (COUNTRY, Sh=1.91, Fit=1.86, TO=12.13%, Mgn=19.56bp, 2Y=2.20, AMER=1.25, APAC=1.97, EMEA=0.92，仅差 0.08 过线)、ZYgoQNz1 (RAM, Sh=2.15, Fit=1.83, TO=14.08%, Mgn=14.48bp, 2Y=2.48, EMEA=0.86，较同档 subindustry +0.53)、xAVnr5Wl (RAM+signed_power 0.5, Sh=2.24, Fit=1.74, EMEA=0.84)、88VLRVxq (COUNTRY+group_neutralize country, Sh=1.99, Fit=2.01, Mgn=21.41bp, EMEA=0.82)；3) S3-GLB-DLRFR-EMEA-V2-20261210（18 FULL，GLB/TOPDIV3000，priority=1，handoff=NEXT_BATCH）已收广州 PENDING 回执。",
+      "metric_delta": "同字段 probability_label0_2quantile_60day_ohlcv_img 在 GLB/TOPDIV3000 上 EMEA 单调演进：SUBINDUSTRY(0.26) -> COUNTRY+subindustry(0.67) -> COUNTRY+sector(0.75) -> COUNTRY+group_neutralize(country)(0.82) -> COUNTRY+group_zscore(country)(0.92, +0.66)；RAM 档 subindustry(0.33) -> group_zscore(country)(0.86, +0.53)。",
+      "reusable_rule": "1) GLB/TOPDIV3000 上内层按国家做方差标准化（group_zscore(..., country)）显著优于仅减均值（group_neutralize(..., country), +0.10 EMEA）与细分组（subindustry/country*sector），因不同国家原始截面方差差异显著，单位方差化可防止小方差欧洲国家被压权；2) 距 EMEA=1.00 仅差 0.08 时，优先围绕 COUNTRY 与 REVERSION_AND_MOMENTUM 双高完成率档位单轴扫 group_rank(..., country)、winsorize(std=3)、ts_mean(5/10)、ts_decay_linear(5/20) 与 setting decay=5。"
     }
   ],
   "ineffective_cases": [
@@ -960,6 +976,22 @@
       "verdict": "[无效/多路径止损与 2Y 伪信号排雷] 1) S3-EUR-Q4-REGULAR-PAIR (4 FULL) 最高仅 e7NL7wWz (Sh=1.65/Fit=0.93/Lad=1.32) 与 3q1zqr26 (Sh=1.57/Fit=0.98/Lad=0.79)，ZYX9p7bn 拆分为 2 类在 maxTrade=ON 下全部跌破 RA 线；2) S3-EUR-PC-RESCUE (8 FULL) 中 WjYxmdNP 4 条降 PC 变体全跌至 Sh=0.98-1.36/Fit=0.39-0.82（N1L5v29p/O06dK7Np 变体最高 Sh=1.61/Fit=0.89）；3) S3-USA-TVR (4 FULL) 对 RR9k993b (TO=56%) 单轴加 decay=5/10/20 或 tvr=0.12，TO 虽降至 10.5%-27.1% 但 Sharpe 同步跌至 1.22-1.48、Fitness 最高仅 0.75，无法过线；4) ASI/MINVOL1M model307 (vec_avg(mdl307_country)) QUICK 高达 Sh=4.52/Fit=7.00，但同表达式 4 条 COMPLETED_FULL 全部塌缩至 Sh=-0.61..0.57（Fit=-0.38..0.37），属典型 2Y 窗口伪信号，严禁投入 S34。",
       "metric_delta": "EUR 12 FULL 0/12 过 RA；USA RR9k993b 4 FULL 0/4 过 RA（Sh 1.72->1.22-1.48, Fit 0.54->0.63-0.75）；ASI model307 QUICK Sh=4.52 -> FULL Sh=-0.61..0.57。",
       "reusable_rule": "1) 对原始 TO>50% 且 Fitness<0.6 的高频信号（如 RR9k993b），单纯靠大 decay/tvr 降换手会先压垮 Sharpe 导致 Fitness 无法触及 1.0，应止损而非继续扫 decay；2) EUR 3-4 类历史母本（ZYX9p7bn）强拆 2 类叠 maxTrade=ON 衰减严重，优先转向原生低换手单集 ATOM；3) QUICK 出现极端高夏普（>4）但数据覆盖或历史结构不明的字段（如 ASI model307）必须先看 FULL 验证，严禁凭 QUICK 盲目扩容 S34。"
+    },
+    {
+      "case_id": "INEFF-60",
+      "region_dataset": "[V][C] GLB/TOPDIV3000 STATISTICAL/CROWDING/SLOW 批 6 资源超时与 country*sector 过细伤 EMEA 排雷，2026-12-10 08:20 CST",
+      "controlled_change": "审计 S3-GLB-DLRFR-EMEA-20261209-003 (STATISTICAL, 6 FULL) 报错原因与广州全库 GLB/TOPDIV3000 FULL 各中性化档位完成率，同时对照同批 country*sector 交叉分组表现。",
+      "verdict": "[无效/资源超时与过细分桶止损] 1) S3-GLB-DLRFR-EMEA-20261209-003（STATISTICAL, batch=6）6/6 全数报 Sim ERROR: Your simulation probably took too much resource. 落入 RESULTS_UNOBSERVED；历史全库统计确认 GLB/TOPDIV3000 上 STATISTICAL (0/6)、CROWDING (0/1)、SLOW (0/1) 极易触发资源超限，而 COUNTRY (16/18) 与 REVERSION_AND_MOMENTUM (6/6) 高稳定跑通；2) 内层 group_cartesian_product(country, sector) 在欧洲小国分桶样本过少，导致 EMEA 从 0.92 跌至 0.60（j2ogYoKe, COUNTRY）与 0.45（GrXoW9x3, RAM），显著劣于纯 country 分组。",
+      "metric_delta": "STATISTICAL batch=6 完成率 0/6 (RESULTS_UNOBSERVED) vs COUNTRY/RAM 12/12；group_zscore(country) -> group_zscore(country*sector)：EMEA 0.92->0.60 (-0.32, COUNTRY)、0.86->0.45 (-0.41, RAM)。",
+      "reusable_rule": "1) GLB/TOPDIV3000 在 batch=6 下严禁继续投放 STATISTICAL/CROWDING/SLOW 中性化（直接触发平台资源上限浪费额度且污染排空门禁），锁定 COUNTRY 与 REVERSION_AND_MOMENTUM；2) GLB 内层国家分组保持纯 country 粒度，禁止在 TOPDIV3000 上叠 country*sector 交叉分桶以免欧洲小国样本枯竭拖垮 EMEA Sharpe。"
+    },
+    {
+      "case_id": "INEFF-61",
+      "region_dataset": "[V][C] GLB/TOPDIV3000 内批升至 6 导致 S3-GLB-DLRFR-EMEA-V2-20261210 18/18 全数 FAIL (RESULTS_UNOBSERVED)，2026-12-10 10:15 CST",
+      "controlled_change": "广州运行时 region_batch_sizes.GLB 被调至 6 后，08:19 入队的 3×6=18 条 FULL 精修单（COUNTRY + REVERSION_AND_MOMENTUM，均已过本地与远端校验）以每批 6 条提交 Multi-Sim。",
+      "verdict": "[无效/GLB 内批超限硬阻断] 18/18 全部在 08:21 秒级报 Missing child alpha_id (status=FAIL) 落入 RESULTS_UNOBSERVED，0 条产出且白耗重排时间。已在 runtime_control.py (MAX_BATCH_SIZE_BY_REGION={'GLB': 4}) 与 scripts/ops/wq_os_ctl.py (set-batch) 中写入代码级硬护栏：GLB 内批上限永久锁死 <= 4，并同步写入 goal/run_config.json 防止后续自动巡检或人工误调回 6/8。",
+      "metric_delta": "GLB FULL batch=6 完成率 0/18 (100% RESULTS_UNOBSERVED) -> 强制回调并硬锁 GLB=4。",
+      "reusable_rule": "GLB 任意 S12/S34 任务的内层 Multi-Sim 批大小永久锁定 <= 4（代码级硬拦截 >4），绝不再以追求吞吐为由上调 GLB 内批；如需提速，通过多地区混跑快区（EUR/USA/ASI/GBR batch=8）吃满 4,800 日额。"
     }
   ]
 }

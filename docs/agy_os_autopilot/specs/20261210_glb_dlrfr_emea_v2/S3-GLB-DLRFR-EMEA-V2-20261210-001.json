@@ -1,0 +1,76 @@
+{
+  "batch_id": "S3-GLB-DLRFR-EMEA-V2-20261210-001",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "dataset_id": "dl_riskfree_returns",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "decay": 0,
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "simulationMode": "FULL",
+    "testPeriod": "P0Y0M",
+    "neutralization": "COUNTRY"
+  },
+  "items": [
+    {
+      "expression": "reverse(group_rank(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), country))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "zqgW3gEG",
+      "single_changed_axis": "inner_group_zscore_to_group_rank_country_COUNTRY_d0",
+      "categories": ["other"]
+    },
+    {
+      "expression": "reverse(group_zscore(winsorize(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), std=3), country))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "zqgW3gEG",
+      "single_changed_axis": "pre_winsorize_std3_country_COUNTRY_d0",
+      "categories": ["other"]
+    },
+    {
+      "expression": "winsorize(reverse(group_zscore(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), country)), std=3)",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "zqgW3gEG",
+      "single_changed_axis": "post_winsorize_std3_country_COUNTRY_d0",
+      "categories": ["other"]
+    },
+    {
+      "expression": "reverse(group_zscore(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 5), country))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "zqgW3gEG",
+      "single_changed_axis": "ts_decay_linear_10_to_5_country_COUNTRY_d0",
+      "categories": ["other"]
+    },
+    {
+      "expression": "reverse(group_zscore(ts_mean(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 5), country))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "zqgW3gEG",
+      "single_changed_axis": "ts_decay_linear10_to_ts_mean5_country_COUNTRY_d0",
+      "categories": ["other"]
+    },
+    {
+      "expression": "reverse(group_zscore(ts_mean(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), country))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "zqgW3gEG",
+      "single_changed_axis": "ts_decay_linear10_to_ts_mean10_country_COUNTRY_d0",
+      "categories": ["other"]
+    }
+  ]
+}

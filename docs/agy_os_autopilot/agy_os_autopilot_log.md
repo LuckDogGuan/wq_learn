@@ -69,3 +69,34 @@
   - 复核 `0mxzkZeq`（`EFF-58`）：`Sh=2.86 / Fit=1.23 / **LOW_2Y_SHARPE=1.77 PASS** / 0 FAIL`，是全库唯一**硬指标三项齐过**的候选，仅 `POOL_ORTHOGONAL 1.5/1.58` 一项 WARNING → 定为**首选交付**。
   - 备选：`xAVPaOlp` 2.99/1.40（2Y 1.18 WARN）、`leEzlaze` GBR 1.67/1.07（Lad 1.57）、`P0xl3jaE` GBR 1.59/1.14（2Y 0.80）。
 - `[TRACK:agy_os_autopilot_v1]` **20:00 窗口已排程**：计划书 `docs/整理与研究/workflow/PC_VERIFY_20261209_2000.md`，一次性自动化 `c811604b-eaa7-4d40-b183-37358d56d935` @ `2026-12-09 20:05 CST`（先验收 GLB V2 12 条 FULL 判双2，再 `pause-all → 排空 → --check-only → pc check → tag apply`，`finally resume-all`，并恢复 V2 `created_at`）。全程零 `/submit`、零 `/check`（当前不在窗口）。
+
+---
+
+## 2026-12-09 19:22 CST · 常规巡检 + GLB 3.4× 双2 ATOM 验收 (`EFF-59`) + EMEA 破线冲刺入队 (`S3-GLB-DLRFR-EMEA-20261209`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 队列与分类盘点**：`RUNNING`（`paused=false, max_slots=4, GLB_cap=3, mix=on, batch=8, GLB_batch=6`），今日已用 `935/4,800`（`stage12=914, stage34=21, api_remaining=4,114, dispatch_remaining=3,865`）；总余量 `29,127` 条（`remaining_days=7.61d, runway_days=6.07d, refill_needed=false`：GLB `10,839` / EUR `9,440` / USA `4,800` / ASI `4,048`），无需 S12 补队。`inventory --category ready = 0`、`pc-review = 0`、`tower = 669`、`improve = 6,697`；已排 3 个 `PENDING EXCLUSIVE_PC`（含 `PC-GLB-PRIORITY-20261209` `["e7NLdvAd","58rMqmrz","zqgOJx2K"]` 与 `PC-ASI-PRIORITY-20261209` `["0mxzkZeq"]`）。
+- `[TRACK:agy_os_autopilot_v1]` **双2 置顶实测验收（`S3-GLB-DLRFR-D2-V2-20261209`, 8/12 COMPLETED_FULL, `-003` SECTOR 4 条 `RESULTS_UNOBSERVED`）**：
+  - **【双2 + 3.4× 主题 ATOM】`e7NLdvAd`**（`GLB/TOPDIV3000`, `dl_riskfree_returns`, `COUNTRY`）：**`Sh=2.29, Fit=2.08`**, `TO=12.31%, Mgn=16.77bp, 2Y=2.50 PASS, SubU=1.70 PASS, AMER=1.43 PASS, APAC=1.96 PASS, MATCHES_THEMES=3.4× PASS, MATCHES_PYRAMID=1.2× PASS, FAIL=0`，仅 **`LOW_GLB_EMEA_SHARPE=0.67 (WARN)`**；
+  - **【双2 + 3.4× 主题 ATOM】`58rMqmrz`**（`SUBINDUSTRY`）：**`Sh=2.12, Fit=2.06`**, `TO=12.15%, Mgn=19.43bp, 2Y=2.13 PASS, AMER=1.80, APAC=1.18, EMEA=0.26 (WARN)`；
+  - **【双2 + 3.4× 主题 ATOM】`zqgOJx2K`**（`SUBINDUSTRY`）：**`Sh=2.12, Fit=2.02`**, `TO=12.24%, Mgn=18.57bp, 2Y=2.13 PASS, EMEA=0.27 (WARN)`；
+  - **近线突破**：`qMOgP3bO`（`COUNTRY`, `Sh=2.01, Fit=1.92, Mgn=18.81bp, 2Y=2.31, 3.4×`）将 **`EMEA` 从 `0.27` 抬升至 `0.75`（`+0.48`，距 `1.00` 仅差 `0.25`）**；超低拥挤 `ac=68` 双胎 `QPOE2gm5` 打出 `Sh=1.91, Fit=1.38, TO=15.56%, Mgn=10.49bp, 2Y=2.07 PASS, 3.4×, EMEA=0.41`。
+- `[TRACK:agy_os_autopilot_v1]` **唯一主卡点定位**：抽查广州近 100 条 GLB FULL 确认 `LOW_GLB_EMEA_SHARPE` 有 66 条标 `FAIL`（短式 `<=8 ops` 仅因 PPA 形态规则显示 `WARNING`），实为 GLB RA 提交硬闸门。参考 `forum_kb`（SZ83096 `36682204275863.qa.md`：`signed_power(0.5)` 同配置提 Sh/Fit/Mgn/2Y 降 PC、`STATISTICAL` 最高 Fitness+最低 PC、禁调 `COUNTRY` 下 `truncation`、禁 `ts_target_tvr_decay`；JR23144 `32223192365207.qa.md`：`REVERSION_AND_MOMENTUM` 结构降 PC）与 `INEFF-56`（弃 `global_seasonal_model`），集中攻克 `dl_riskfree_returns` 的 `EMEA 0.75 -> >=1.00` 破线。
+- `[TRACK:agy_os_autopilot_v1]` **标准入口已入队（1 项，3×6=18 FULL，`priority=1`, `handoff=NEXT_BATCH`）**：
+  - **Job ID**：`S3-GLB-DLRFR-EMEA-20261209` | **地区/池**：`GLB/TOPDIV3000` | **状态**：`PENDING`（`2026-12-09T11:21:25Z` 收执）
+  - **设计**（[PLAN.md](specs/20261209_glb_dlrfr_emea/PLAN.md)，18/18 通过本地 `ExprValidator` 与广州 live `_validate_normal_spec` + `validated_categories=('other',)` + `dups=0`）：`-001` `COUNTRY`（内层 `country`/`country*sector`/`signed_power(0.5)`/单集 `min(rank,rank)` >8 ops 避 PPA 陷阱）、`-002` `REVERSION_AND_MOMENTUM`、`-003` `STATISTICAL`（含 `d20+winsorize(3)` 与单集 `min(rank,rank)`），对齐当前 `region_batch_sizes.GLB=6`。
+- `[TRACK:agy_os_autopilot_v1]` **下轮观察点**：下次定时巡检读回 `S3-GLB-DLRFR-EMEA-20261209` 18 条 FULL（重点核 `LOW_GLB_EMEA_SHARPE >= 1.00 PASS` + 双2 + 3.4× 主题），并核对 20:05 窗口 `0mxzkZeq` / `e7NLdvAd` / `58rMqmrz` / `zqgOJx2K` 的正式 SC/PC 终检结果。
+
+---
+
+## 2026-12-10 08:20 CST · 常规巡检 + GLB EMEA 逼近破线 (`0.92`) 与再添 2 条双2 ATOM (`EFF-60`) + 冲线精修入队 (`S3-GLB-DLRFR-EMEA-V2-20261210`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 队列与分类盘点**：`RUNNING`（`paused=false, max_slots=4, GLB_cap=3, mix=on, batch=8, GLB_batch=6`），本纽约日已用 `3,234/4,800`（`stage12=3,193, stage34=41, dispatch_remaining=1,566, api_remaining=3,396`，距 `13:00 CST` 换日约 `4.7h`）；总余量 `28,686` 条（`remaining_days=7.52d, runway_days=5.98d, refill_needed=false`：GLB `13,885` / EUR `7,681` / USA `4,800` / ASI `2,268`），无需 S12 补队。`inventory --category ready = 0`、`pc-review = 0`、`improve = 6,699`、`tower = 682`；`PC-GLB-PRIORITY-20261209` 因 EMEA < 1.00 处于 `SUSPENDED`，`PC-ASI-PRIORITY-20261209`（`0mxzkZeq`）`PENDING` 待广州日终流程处理。
+- `[TRACK:agy_os_autopilot_v1]` **双2 置顶实测验收（`S3-GLB-DLRFR-EMEA-20261209`, 12/18 COMPLETED_FULL，`EFF-60` / `INEFF-60`）**：
+  - **【双2 + 3.4× 主题 ATOM】`JjoderW2`**（`REVERSION_AND_MOMENTUM`, `subindustry`）：**`Sh=2.37, Fit=2.05`**, `TO=13.91%, Mgn=14.92bp, 2Y=2.18 PASS, AMER=1.81, APAC=1.56, EMEA=0.33`；
+  - **【双2 + 3.4× 主题 ATOM】`d5YQWvzE`**（`REVERSION_AND_MOMENTUM`, `sector`）：**`Sh=2.20, Fit=2.00`**, `TO=13.73%, Mgn=16.50bp, 2Y=2.15 PASS, AMER=1.68, APAC=1.42, EMEA=0.37`；
+  - **【核心突破 · 仅差 0.08 过 EMEA 硬线】`zqgW3gEG`**（`COUNTRY`, `group_zscore(..., country)`）：`Sh=1.91, Fit=1.86, TO=12.13%, Mgn=19.56bp, 2Y=2.20 PASS, AMER=1.25 PASS, APAC=1.97 PASS`, **`EMEA = 0.92`**（沿 `0.26 -> 0.67 -> 0.75 -> 0.82 -> 0.92` 单调攀升 `+0.66`）；同结构 `ZYgoQNz1`（`RAM`）达 **`Sh=2.15, Fit=1.83, 2Y=2.48, EMEA=0.86`**（`+0.53`），`xAVnr5Wl`（`RAM+sp0.5`）达 `Sh=2.24, Fit=1.74, EMEA=0.84`，`88VLRVxq`（`COUNTRY+group_neutralize(country)`）达 `Sh=1.99, Fit=2.01, Mgn=21.41bp, EMEA=0.82`。
+  - **排雷结论（`INEFF-60`）**：`-003`（`STATISTICAL`, 6/6）全部因 `"Sim ERROR: Your simulation probably took too much resource."` 落入 `RESULTS_UNOBSERVED`（全库 `STATISTICAL 0/6`, `CROWDING 0/1`, `SLOW 0/1`）；`country*sector` 交叉分桶在欧洲小国过细使 EMEA 跌至 `0.60/0.45`，双项止损。
+- `[TRACK:agy_os_autopilot_v1]` **标准入口已入队（1 项，3×6=18 FULL，`priority=1`, `handoff=NEXT_BATCH`）**：
+  - **Job ID**：`S3-GLB-DLRFR-EMEA-V2-20261210` | **地区/池**：`GLB/TOPDIV3000` | **状态**：`PENDING`（`2026-12-10T00:19:41Z` 收执）
+  - **设计**（[PLAN.md](specs/20261210_glb_dlrfr_emea_v2/PLAN.md)，18/18 通过本地 `ExprValidator` 与广州 live `_validate_normal_spec` + `validated_categories={('other',)}` + `DUPS=0`）：锁定高完成率双档 `COUNTRY`（`-001` `decay=0` 单轴扫 `group_rank(..., country)`/前后 `winsorize(3)`/`ts_decay_linear(5)`/`ts_mean(5,10)`；`-002` `decay=5` 冲双2+压 EMEA 噪声含 `group_scale`/`ts_decay_linear(20)`）与 `REVERSION_AND_MOMENTUM`（`-003` `decay=0` 扫 `group_rank`/`winsorize(3)`/`ts_mean(5,10)`/`ts_decay_linear(20)` + 非 PPA >8 算子 `min(rank, rank)`），结合 `forum_kb` SZ83096（`probability_label*` GLB 天然低 PC `0.41–0.48`）冲刺 `EMEA >= 1.00` + 双2 + `3.4×` 主题正式可交。
+- `[TRACK:agy_os_autopilot_v1]` **下轮观察点**：下次定时巡检读回 `S3-GLB-DLRFR-EMEA-V2-20261210` 18 条 FULL（重点验收 `EMEA >= 1.00 PASS` + 双2 + `3.4×` 主题），并核对广州日终流程对 `0mxzkZeq` 与新过线 GLB 候选的 SC/PC 终检进度。
