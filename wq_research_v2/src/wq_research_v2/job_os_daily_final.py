@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS job_os_daily_capture_boundary (
 );
 """
 NY = ZoneInfo("America/New_York")
+CST = ZoneInfo("Asia/Shanghai")
+
+
+def is_safe_check_window(now: datetime | None = None) -> bool:
+    """BRAIN /check and submit safe window: 20:00–12:45 CST (Asia/Shanghai)."""
+    current = (now or datetime.now(timezone.utc)).astimezone(CST)
+    return current.hour >= 20 or current.hour < 12 or (current.hour == 12 and current.minute < 45)
 OPEN_STATES = (
     "QUEUED", "PENDING_INPUT", "PENDING_SC", "PENDING_POOL", "PENDING_PC",
     "CHECK_STARTED", "PENDING_CHECK", "PENDING_FINAL", "WRITE_STARTED", "PENDING_READBACK",
@@ -75,7 +82,7 @@ def enable_daily_final_capture(ledger: LedgerStore | Path, ny_day: date | str) -
         db.execute("INSERT OR IGNORE INTO job_os_daily_capture_boundary VALUES (1, ?, NULL)", (day,))
 
 
-def _capture(db: sqlite3.Connection, ny_day: str) -> None:
+def _capture(db: sqlite3.Connection, ny_day: str, *, alpha_ids: tuple[str, ...] | None = None) -> None:
     day = date.fromisoformat(ny_day)
     end = datetime.combine(day + timedelta(days=1), time.min, NY).astimezone(timezone.utc).isoformat()
     slots = ",".join("?" for _ in OPEN_STATES)
@@ -85,6 +92,18 @@ def _capture(db: sqlite3.Connection, ny_day: str) -> None:
         db.execute("INSERT OR IGNORE INTO job_os_daily_capture_boundary VALUES (1, ?, NULL)", (ny_day,))
         first_day, captured_day = db.execute("""SELECT first_ny_day, captured_ny_day
             FROM job_os_daily_capture_boundary WHERE singleton=1""").fetchone()
+        if alpha_ids:
+            placeholders = ",".join("?" for _ in alpha_ids)
+            db.execute(f"""
+                INSERT OR IGNORE INTO job_os_daily_final
+                    (ny_day, alpha_id, task_id, state, evidence_json, updated_at_utc)
+                SELECT ?, t.alpha_id, t.task_id, 'QUEUED', '{{}}', ?
+                FROM sim_tasks t
+                WHERE t.status='COMPLETED_FULL' AND t.simulation_mode='FULL' AND t.delay=1
+                  AND t.alpha_id IN ({placeholders})
+                  AND NOT EXISTS (SELECT 1 FROM job_os_daily_final f WHERE f.ny_day=? AND f.alpha_id=t.alpha_id)
+                ORDER BY t.completed_at_utc DESC, t.task_id
+            """, (ny_day, utc_now(), *alpha_ids, ny_day))
         if ny_day < first_day:
             return
         catch_up_from = min(ny_day, captured_day or first_day)
@@ -265,6 +284,7 @@ class FinalPass:
             _store(self.db, self.day, aid, "PYRAMID_BLOCKED", evidence)
             return "PYRAMID_BLOCKED"
         atom = ATOM_CLASS in classes(details)
+        evidence["alpha_type"] = "ATOM" if atom else "RA"
         hard = ra_hard(prelim_checks, atom=atom, region=region)
         if hard.state != "PASS":
             result = "RA_BLOCKED" if hard.state == "FAIL" else "PENDING_INPUT"
@@ -318,7 +338,7 @@ class FinalPass:
             _store(self.db, self.day, aid, "PENDING_FINAL", {**evidence, "reason": "FINAL_PYRAMID_UNCONFIRMED"})
             return "PENDING_FINAL"
         verified_hard = ra_hard(checks, atom=atom, region=region)
-        verdict = ra_final(checks, verified_hard, sc, pc)
+        verdict = ra_final(checks, verified_hard, sc, pc, atom=atom)
         if verdict.state not in {"POOL_CHECK", "PC_RESCUE"}:
             result = "PENDING_FINAL" if verdict.state.startswith("PENDING") else verdict.state
             _store(self.db, self.day, aid, result, {**evidence, "reason": verdict.reason})
@@ -508,6 +528,8 @@ class FinalPass:
         desired = CLASSIFICATIONS[classification] | {
             "RA_CAT_" + category.upper() for category in evidence["categories"]
         }
+        if classification == "READY" and evidence.get("alpha_type") == "ATOM":
+            desired = desired | {"ATOM_Useful"}
         tags = list(dict.fromkeys(
             [tag for tag in old_tags if tag not in RA_TAGS and not tag.startswith("RA_CAT_")] + sorted(desired)
         ))
@@ -534,18 +556,21 @@ class FinalPass:
 
 
 def run_daily_final(client, root: Path, ledger: LedgerStore | Path, ny_day: date | str, deadline: datetime,
-                    *, sc_cache: Path = SC_CACHE_DB_PATH, local_precheck: bool = False) -> dict[str, object]:
+                    *, sc_cache: Path = SC_CACHE_DB_PATH, local_precheck: bool = False,
+                    alpha_ids: tuple[str, ...] | None = None) -> dict[str, object]:
     """Advance daily evidence until the deadline or a single outstanding PC request."""
     day = str(ny_day)
+    scoped_ids = tuple(dict.fromkeys(aid for aid in (alpha_ids or ()) if aid))
     with closing(_connect(ledger)) as db:
-        _capture(db, day)
+        _capture(db, day, alpha_ids=scoped_ids or None)
+        id_clause = f" AND f.alpha_id IN ({','.join('?' for _ in scoped_ids)})" if scoped_ids else ""
         rows = db.execute(f"""
             SELECT t.*, f.state AS final_state, f.evidence_json FROM job_os_daily_final f
             JOIN sim_tasks t USING(task_id) WHERE f.ny_day=?
-                AND f.state IN ({','.join('?' for _ in ACTIVE_STATES)})
+                AND f.state IN ({','.join('?' for _ in ACTIVE_STATES)}){id_clause}
             ORDER BY f.state != 'PENDING_PC', f.state NOT IN ('WRITE_STARTED','PENDING_READBACK'),
                      t.margin DESC, t.sharpe DESC, f.alpha_id
-        """, (day, *ACTIVE_STATES)).fetchall()
+        """, (day, *ACTIVE_STATES, *scoped_ids)).fetchall()
         processed = 0
         if local_precheck and client is None:
             for row in rows:

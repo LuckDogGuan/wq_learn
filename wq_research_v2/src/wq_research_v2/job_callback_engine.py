@@ -10,7 +10,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from wq_research_v2.alpha_screen_rules import check_rows, number, ra_hard
+from wq_research_v2.alpha_screen_rules import check_rows, get_d1_profile, infer_alpha_type, number, ra_hard
 from wq_research_v2.expr_validator import ExprValidator
 from wq_research_v2.config_loader import load_d1_thresholds
 from wq_research_v2.field_rotation_registry import FieldRotationRegistry
@@ -96,31 +96,39 @@ class JobCallbackEngine:
                 "GROUP BY field_id HAVING COUNT(DISTINCT pyramid_category)=1",
                 (job.region, job.universe),
             ))
+            field_datasets = dict(db.execute(
+                "SELECT field_id, MIN(dataset_id) FROM field_profiles "
+                "WHERE region=? AND universe=? AND delay=1 AND dataset_id <> '' "
+                "GROUP BY field_id HAVING COUNT(DISTINCT dataset_id)=1",
+                (job.region, job.universe),
+            ))
         if self.field_categories is not None:
             for field, category in self.field_categories(job.region, job.universe).items():
                 profiles[field] = category if profiles.get(field, category).lower() == category.lower() else "unknown"
         spec_items = self._spec_items(job)
         counts = Counter(row["status"] for row in rows)
         completed = sum(counts[status] for status in COMPLETED)
+        region_profile = get_d1_profile(job.region, "RA", job.universe)
+        stage2_sharpe_min = region_profile["stage2_quick_sharpe_min"]
         stage1, stage2, stage3, near_line = [], [], [], []
         for row in rows:
             if row["status"] not in COMPLETED or (number(row["sharpe"]) or 0) < 0.80:
                 continue
             stage1.append(row)
-            if row["sharpe"] >= 1.25:
+            if row["sharpe"] >= stage2_sharpe_min:
                 stage2.append(row)
-            evidence = self._candidate_evidence(row, profiles, spec_items.get(row["task_id"]))
+            evidence = self._candidate_evidence(row, profiles, spec_items.get(row["task_id"]), field_datasets)
             if evidence is None:
                 continue
             row.update(evidence)
-            hard = ra_hard(row["checks"], atom=False, region=job.region)
+            hard = ra_hard(row["checks"], atom=(row.get("alpha_type") == "ATOM"), region=job.region)
             effective = row["pyramid_effective"]
             if effective is not None and effective >= 1 and hard.state == "PASS":
                 if job.sim_mode == "FULL":
                     row["daily_final_state"] = "PENDING_DAILY_FINAL"
                 stage3.append(row)
             if (hard.state == "FAIL" and len(hard.evidence["failures"]) == 1 and not hard.evidence["missing"]
-                    and (effective is None or effective >= 1) and row["sharpe"] < 1.25):
+                    and (effective is None or effective >= 1) and row["sharpe"] < stage2_sharpe_min):
                 near_line.append(row)
 
         qualified = [row for row in stage2 if "categories" in row
@@ -189,6 +197,8 @@ class JobCallbackEngine:
                 else:
                     if child is not None:
                         children.append(child)
+            auto_pc_children = self._enqueue_auto_pc_for_stage3(job, stage3, daily_hard_cap)
+            children.extend(auto_pc_children)
         self._record_field_evidence(job, rows, stage3)
 
         started_at = job.started_at or min((row["submitted_at_utc"] for row in rows if row["submitted_at_utc"]), default=None)
@@ -327,7 +337,10 @@ class JobCallbackEngine:
         _write_json(self.report_dir / "RA_REFINEMENT_COMPARISON.json", report)
         return report
 
-    def _candidate_evidence(self, row: dict, profiles: Mapping[str, str], item: dict | None) -> dict | None:
+    def _candidate_evidence(
+        self, row: dict, profiles: Mapping[str, str], item: dict | None,
+        field_datasets: Mapping[str, str] | None = None,
+    ) -> dict | None:
         settings = json.loads(row["settings_json"])
         if row["delay"] != 1 or type(settings.get("delay")) is not int or settings["delay"] != 1 or not row["alpha_id"]:
             return None
@@ -347,8 +360,17 @@ class JobCallbackEngine:
             return None
         if not 1 <= len(categories) <= 2:
             return None
+        ds_map = dict(field_datasets or {})
+        if row.get("primary_field_id") and row.get("dataset_id"):
+            ds_map.setdefault(str(row["primary_field_id"]), str(row["dataset_id"]))
+        alpha_type = infer_alpha_type(
+            checks,
+            datasets=ds_map,
+            operators=result.operators_used,
+            fields=result.fields_used,
+        )
         return {"categories": sorted(categories), "category_count": len(categories), "pyramid_effective": effective,
-                "checks": checks, "settings": settings}
+                "checks": checks, "settings": settings, "alpha_type": alpha_type}
 
     def _enqueue_full(self, job: ManagedJob, plans: list[tuple[dict, dict, dict]], daily_hard_cap: int,
                       *, suffix: str = "S34") -> str | None:
@@ -403,6 +425,58 @@ class JobCallbackEngine:
         if child.parent_job_id != job.job_id:
             raise ValueError(f"derived job ID belongs to a different parent: {child_id}")
         return True
+
+    def _enqueue_auto_pc_for_stage3(
+        self, job: ManagedJob, stage3: list[dict], daily_hard_cap: int, *, max_per_job: int = 4,
+    ) -> list[str]:
+        """Auto-enqueue priority-1 NEXT_BATCH EXCLUSIVE_PC jobs for 0-FAIL FULL candidates."""
+        if not stage3:
+            return []
+        existing_ids: set[str] = set()
+        for existing in self.manager.list_jobs():
+            if existing.stage_band == "EXCLUSIVE_PC" and existing.state != "DELETED":
+                existing_ids.update(existing.alpha_ids)
+        ordered = sorted(
+            stage3,
+            key=lambda row: (-(number(row.get("margin")) or 0.0), -(number(row.get("sharpe")) or 0.0), str(row.get("alpha_id") or "")),
+        )
+        fresh: list[str] = []
+        seen: set[str] = set()
+        for row in ordered:
+            aid = str(row.get("alpha_id") or "").strip()
+            if not aid or aid in existing_ids or aid in seen or not aid.isalnum():
+                continue
+            seen.add(aid)
+            fresh.append(aid)
+        if not fresh:
+            return []
+        enqueued: list[str] = []
+        for idx in range(0, len(fresh), max_per_job):
+            chunk = tuple(fresh[idx:idx + max_per_job])
+            part = idx // max_per_job + 1
+            pc_job_id = f"AUTO-PC-{job.job_id}" if part == 1 and len(fresh) <= max_per_job else f"AUTO-PC-{job.job_id}-{part:02d}"
+            try:
+                self.manager.enqueue_job(
+                    pc_job_id,
+                    f"Auto PC {job.job_id}",
+                    job.region,
+                    job.universe,
+                    "EXCLUSIVE_PC",
+                    "PC",
+                    f"{pc_job_id}-",
+                    len(chunk),
+                    priority=1,
+                    parent_job_id=job.job_id,
+                    auto_derive_s3=False,
+                    alpha_ids=chunk,
+                    daily_hard_cap=daily_hard_cap,
+                    handoff="NEXT_BATCH",
+                    auto_pc=True,
+                )
+            except ValueError:
+                continue
+            enqueued.append(pc_job_id)
+        return enqueued
 
     def enqueue_pc_rescues(self, day: str, daily_hard_cap: int) -> list[str]:
         with closing(sqlite3.connect(self.manager.db_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
@@ -518,7 +592,7 @@ def _passes_quick_fitness(seed: dict, fitness_min: float) -> bool:
 
 
 def _candidate_summary(row: dict, *, expression: bool = False) -> dict:
-    keys = ("alpha_id", "task_id", "dataset_id", "sharpe", "fitness", "margin", "turnover", "categories",
+    keys = ("alpha_id", "task_id", "dataset_id", "alpha_type", "sharpe", "fitness", "margin", "turnover", "categories",
             "category_count", "pyramid_effective", "daily_final_state")
     return {key: row[key] for key in (*keys, "expression") if key in row and (key != "expression" or expression)}
 

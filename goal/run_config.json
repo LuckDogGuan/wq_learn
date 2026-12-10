@@ -311,7 +311,32 @@
       "allowed_values": [4, 6, 8],
       "default_batch_size": 8,
       "region_batch_sizes": {"GLB": 4},
+      "hard_caps_by_region": {"GLB": 4},
+      "glb_cap_rationale": "2026-12-10 实证 (INEFF-61): GLB/TOPDIV3000 内批升至 6 后 S3-GLB-DLRFR-EMEA-V2-20261210 18/18 全部报 Missing child alpha_id (status=FAIL) 落入 RESULTS_UNOBSERVED；已在 runtime_control.py (MAX_BATCH_SIZE_BY_REGION={'GLB': 4}) 与 wq_os_ctl.py set-batch 硬锁定 GLB<=4，严禁再次上调。",
       "cli": "python scripts/ops/wq_os_ctl.py --ssh guangzhou set-batch --size 8 --region GLB:4"
+    },
+    "auto_exclusive_pc_policy": {
+      "enabled": true,
+      "priority": 1,
+      "handoff": "NEXT_BATCH",
+      "max_alphas_per_job": 4,
+      "instant_monetize_in_safe_window_cst": "20:00-12:45",
+      "rule": "2026-12-10 框架 OS 固化规则 (job_callback_engine._enqueue_auto_pc_for_stage3 + daemon_ra_runner): 任意 FULL 作业产出有效 RA/ATOM 0-FAIL 候选（effective>=1 & hard==PASS）时，自动按 Margin 降序去重拆包（<=4条/包）入队 priority=1、handoff=NEXT_BATCH、auto_pc=True 的 EXCLUSIVE_PC 任务；JobOS 在下一批边界自动让位（YIELD 回 PENDING，绝不轻易冻结低优任务）并独占核验 PC，在 20:00-12:45 CST 安全窗内当场复走 SC+/check/自动 PATCH 变现，完成后低优任务自动无缝接续。"
+    },
+    "priority_preemption_policy": {
+      "tiers": ["EXCLUSIVE_PC (auto_pc=True, p=1)", "URGENT_S34 (p=1)", "URGENT_S12 (p=1, non-THEME AUTO)", "NORMAL_S34", "NORMAL_S12 / THEME_S12_AUTO"],
+      "never_freeze_preempted_jobs": true,
+      "rule": "高优先级分组独占抢占（priority_focus_group），同级多地区 S34 可并发混跑，低优先级任务仅 YIELD 回 PENDING 绝不冻结；高优全部完成后低优自动接上。"
+    },
+    "region_and_alpha_type_policy": {
+      "source_of_truth": "wq_research_v2/config/d1_thresholds.json (alpha_type_profiles + region_profiles)",
+      "atom_vs_ra": "严格区分单数据集 ATOM（验 LOW_2Y_SHARPE、跳 IS_LADDER_SHARPE、成单标 Useful+ATOM_Useful）与多数据集 RA（验 IS_LADDER_SHARPE、跳 LOW_2Y_SHARPE、成单标 Useful）；自动忽略 sim 阶段 DATA_DIVERSITY=PENDING 与 HT_*/CLUSTER_TEST 非阻断项。",
+      "region_hard_checks": {
+        "ASI": ["LOW_ASI_JPN_SHARPE", "LOW_ROBUST_UNIVERSE_SHARPE(.WITH_RATIO)", "LOW_ROBUST_UNIVERSE_RETURNS", "maxTrade=ON", "no_hump"],
+        "GLB": ["LOW_GLB_AMER_SHARPE", "LOW_GLB_APAC_SHARPE", "LOW_GLB_EMEA_SHARPE", "batch_size<=4", "TOPDIV3000禁STATISTICAL/CROWDING/SLOW"],
+        "CHN": ["Sharpe>=2.08", "Returns>=8%", "LOW_RETURNS", "LOW_ROBUST_UNIVERSE_*", "禁盲翻"],
+        "OTHERS": ["EUR/USA/GBR/IND/HKG/KOR/DEU/JPN/AMR 按各区 Margin 底线与 maxTrade 要求执行"]
+      }
     },
     "multi_region_mix_note": "永久铁律（总在途 = 外层并发槽 × 内层每批条数）：外层并发槽 max_slots 严格锁定 3~4 槽（硬顶 <= 4，单区 GLB<=3、他区各<=4），开启 set-mix on 后在 4 槽内按 GLB(1槽,weight=2)+快区(2槽,weight=1×2) 或 EUR(2槽)+GBR(2槽) 混跑；内层每批条数支持 4/6/8 档位免重启热调（set-batch，默认 GLB=4 条/批防资源超时、快区=8 条/批），兼顾稳定性并打满 4,800 日额。",
     "stage12_range": [2000, 2500],

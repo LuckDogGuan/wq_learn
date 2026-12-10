@@ -2433,7 +2433,9 @@ def run_job_os_loop(
     """Dispatch managed jobs from the same ledger used by the legacy runner."""
     from wq_research_v2.job_os_manager import JobOSManager, job_schedule_key
     from wq_research_v2.job_callback_engine import JobCallbackEngine
-    from wq_research_v2.job_os_daily_final import enable_daily_final_capture, has_work, run_daily_final
+    from wq_research_v2.job_os_daily_final import (
+        enable_daily_final_capture, has_work, is_safe_check_window, run_daily_final,
+    )
     from wq_research_v2.job_os_quota import JobOSQuota
     from wq_research_v2.multiday_queue import ROLLING_REGION_ORDERS, field_categories, refill_queue, refresh_rotation_pending
     from wq_research_v2.progress_estimator import estimate_progress, next_ny_rollover
@@ -2511,7 +2513,7 @@ def run_job_os_loop(
         pc_retry = (job_id, time.monotonic() + 60)
 
     def priority_scope(usage: dict[str, Any], control: Any):
-        current, urgent, pc = manager.priority_candidates(
+        current, urgent_group, pc = manager.priority_focus_group(
             usage, control.budget, region_order, active_job_ids,
             excluded=rotation_waiting, max_slots=control.max_slots,
         )
@@ -2527,16 +2529,21 @@ def run_job_os_loop(
                 if unknown is not None:
                     defer_pc(pc.job_id, "WAITING_FOR_PLATFORM_DRAIN", unknown)
                     pc = None
-        request = pc or urgent
-        if request is None:
-            return None, None, {}
-        mode = request.resolved_handoff(usage)
-        summary = {"job_id": request.job_id, "mode": mode, "active_job_ids": current}
-        if current and mode == "NEXT_JOB" and request.job_id not in current:
-            return current, None, {**summary, "state": "FINISHING_CURRENT_JOB"}
         if pc is not None:
+            mode = pc.resolved_handoff(usage)
+            summary = {"job_id": pc.job_id, "mode": mode, "active_job_ids": current}
+            if current and mode == "NEXT_JOB" and pc.job_id not in current:
+                return current, None, {**summary, "state": "FINISHING_CURRENT_JOB"}
             return (), pc, {**summary, "state": "DRAINING_BEFORE_PC"}
-        return (request.job_id,), None, {**summary, "state": "DISPATCH_PRIORITY"}
+        if not urgent_group:
+            return None, None, {}
+        modes = [job.resolved_handoff(usage) for job in urgent_group]
+        mode = "NEXT_BATCH" if "NEXT_BATCH" in modes else "NEXT_JOB"
+        urgent_ids = tuple(job.job_id for job in urgent_group)
+        summary = {"job_id": urgent_group[0].job_id, "job_ids": list(urgent_ids), "mode": mode, "active_job_ids": current}
+        if current and mode == "NEXT_JOB" and not any(jid in urgent_ids for jid in current):
+            return current, None, {**summary, "state": "FINISHING_CURRENT_JOB"}
+        return urgent_ids, None, {**summary, "state": "DISPATCH_PRIORITY"}
 
     def idle(state: str) -> bool:
         nonlocal last_state
@@ -2759,8 +2766,38 @@ def run_job_os_loop(
                             exclusive_pc = {"job_id": pc_job.job_id, "state": "REFRESHING"}
                             publish_progress(control, usage, "EXCLUSIVE_PC", force=True)
                             receipt = run_managed_pc(manager, pc_job, root)
+                            immediate_final = None
+                            observed_ids = tuple(
+                                aid for aid, obs in (receipt.get("observations") or {}).items()
+                                if isinstance(obs, dict) and obs.get("pc") is not None
+                            )
+                            if observed_ids and control.rollout_phase >= 3 and control.daily_final_enabled:
+                                now_utc = datetime.now(UTC)
+                                if is_safe_check_window(now_utc) and current_est_platform_date(now_utc) == day:
+                                    final_deadline = min(
+                                        next_ny_rollover(now_utc) - timedelta(minutes=10),
+                                        now_utc + timedelta(seconds=180),
+                                    )
+                                    if final_deadline > now_utc:
+                                        pc_session = BrainAuthSession(quota_observer=quota.observe_response)
+                                        try:
+                                            pc_session.authenticate()
+                                            immediate_final = run_daily_final(
+                                                pc_session, root, ledger, day, final_deadline, alpha_ids=observed_ids,
+                                            )
+                                        except (requests.RequestException, OSError, ValueError) as exc:
+                                            immediate_final = {"state": "PENDING", "reason": type(exc).__name__}
+                                        finally:
+                                            pc_session.close(wait_for_monitors=True)
+                                else:
+                                    immediate_final = {
+                                        "state": "DEFERRED_OUTSIDE_CHECK_WINDOW",
+                                        "alpha_ids": list(observed_ids),
+                                    }
                             exclusive_pc = {"job_id": pc_job.job_id, "state": manager.get_job(pc_job.job_id).state,
                                             "receipt": receipt}
+                            if immediate_final is not None:
+                                exclusive_pc["final"] = immediate_final
                     except WorkerPoolBusyError as exc:
                         defer_pc(pc_job.job_id, "WAITING_FOR_PLATFORM_DRAIN", str(exc))
                     except (requests.RequestException, OSError, ValueError) as exc:

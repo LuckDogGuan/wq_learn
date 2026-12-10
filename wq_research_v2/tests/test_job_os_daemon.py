@@ -334,6 +334,38 @@ def test_mixed_wave_stops_before_refilling_slots_for_next_batch_priority(tmp_pat
     assert not control.load().paused
 
 
+@pytest.mark.parametrize(("handoff", "regions"), [
+    ("AUTO", {"GLB", "EUR", "USA"}),
+    ("NEXT_BATCH", {"GLB"}),
+])
+def test_theme_priority_mixes_unless_handoff_is_explicit(tmp_path, monkeypatch, handoff, regions):
+    root, path, manager, eur, control = job_fixture(tmp_path, batches=3)
+    control.save(replace(control.load(), max_slots=4, multi_region_mix=True))
+    metadata = json.loads((root / "metadata" / "EUR.json").read_text(encoding="utf-8"))
+    for job_id, region, universe, metadata_file, priority, mode in (
+        ("THEME-16-GLB-fixture", "GLB", "TOPDIV3000", "GLB-TOPDIV3000.json", 1, handoff),
+        ("USA-PARTNER", "USA", "TOP3000", "USA.json", 100, "AUTO"),
+    ):
+        (root / "metadata" / metadata_file).write_text(
+            json.dumps({**metadata, "region": region, "universe": universe}), encoding="utf-8",
+        )
+        specs = []
+        for index, source in enumerate(eur.spec_paths):
+            spec = json.loads(Path(source).read_text(encoding="utf-8"))
+            path_for_batch = root / f"{job_id}-{index}.json"
+            spec.update(batch_id=path_for_batch.stem, region=region, universe=universe,
+                        settings=stage12_settings(region, universe))
+            path_for_batch.write_text(json.dumps(spec), encoding="utf-8")
+            specs.append(path_for_batch)
+        manager.enqueue_job(job_id, job_id, region, universe, "S12", "QUICK", f"{job_id}-", 6,
+                            priority=priority, handoff=mode, spec_paths=specs, auto_derive_s3=False)
+
+    posts, _ = install_transport(monkeypatch, activity=3500)
+    daemon.run_job_os_loop(root, path, region_order=("EUR", "USA", "GLB"), max_batches=3, post_stagger_sec=0)
+
+    assert {batch[0]["settings"]["region"] for batch in posts} == regions
+
+
 @pytest.mark.parametrize("blocked", [False, True])
 def test_automatic_pc_runs_after_submitted_wave_only_under_exclusive_lock(tmp_path, monkeypatch, blocked):
     from wq_research_v2 import job_os_exclusive_pc

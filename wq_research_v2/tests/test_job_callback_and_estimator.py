@@ -250,7 +250,7 @@ def test_callback_aggregates_literal_job_prefix_and_durably_derives_stage34(tmp_
     assert (field["blind_samples"], field["status"]) == (4, "GOOD_FIELD")
 
 
-def test_callback_records_hard_pass_candidates_for_daily_final_without_pc_child(tmp_path):
+def test_callback_records_hard_pass_candidates_and_auto_enqueues_priority_pc(tmp_path):
     manager, parent = _record_job(tmp_path, "FULL", [
         ("READY", "rank(field_a)", 1.8, _checks(), "COMPLETED_FULL"),
         ("HIGH", "rank(field_a)", 1.8, _checks(), "COMPLETED_FULL"),
@@ -267,8 +267,14 @@ def test_callback_records_hard_pass_candidates_for_daily_final_without_pc_child(
     candidates = {row["alpha_id"]: row for row in report["stage3"]["candidates"]}
     assert candidates.keys() == {"READY", "HIGH", "NOPNL"}
     assert all(row["daily_final_state"] == "PENDING_DAILY_FINAL" for row in candidates.values())
-    assert report["children"] == []
-    assert not any(job.stage_band == "EXCLUSIVE_PC" for job in manager.list_jobs())
+    pc_jobs = [job for job in manager.list_jobs() if job.stage_band == "EXCLUSIVE_PC"]
+    assert len(pc_jobs) == 1
+    assert pc_jobs[0].job_id == f"AUTO-PC-{parent.job_id}"
+    assert pc_jobs[0].priority == 1
+    assert pc_jobs[0].handoff == "NEXT_BATCH"
+    assert pc_jobs[0].auto_pc is True
+    assert set(pc_jobs[0].alpha_ids) == {"READY", "HIGH", "NOPNL"}
+    assert report["children"] == [pc_jobs[0].job_id]
     assert has_work(root, manager.db_path, "2026-12-03")
     with closing(_connect(manager.db_path)) as db:
         assert ("READY", "QUEUED") in [tuple(row) for row in db.execute(

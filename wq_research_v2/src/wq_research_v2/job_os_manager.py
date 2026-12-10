@@ -458,11 +458,18 @@ class JobOSManager:
                 self._event(db, job_id, "REPRIORITIZE", job.state, job.state, note, now)
             return self._find(db, job_id)
 
-    def priority_candidates(
+    def priority_focus_group(
         self, usage: dict, budget: DailyStageBudget, region_order: tuple[str, ...], active_job_ids: tuple[str, ...],
         *, excluded=(), max_slots: int = 4,
-    ) -> tuple[tuple[str, ...], ManagedJob | None, ManagedJob | None]:
-        """Read the current wave and the next eligible priority requests without scanning completed jobs."""
+    ) -> tuple[tuple[str, ...], tuple[ManagedJob, ...], ManagedJob | None]:
+        """Return (active_running_ids, urgent_group, exclusive_pc) for OS-style tier preemption.
+
+        - Tier 0: ``EXCLUSIVE_PC`` with ``auto_pc=True`` and ``priority=1``.
+        - Tier 1: All eligible ``priority=1`` urgent jobs in the highest active band
+          (``S34`` ahead of ``S12``, excluding background ``THEME-*`` S12 ``AUTO`` waves).
+        - Lower-priority jobs are never frozen; they stay ``PENDING`` (or ``YIELD`` back to
+          ``PENDING`` at batch boundary) and automatically resume once Tier 0/1 finish.
+        """
         with self._connection() as db:
             jobs = [_job(row) for row in db.execute("""
                 SELECT * FROM managed_jobs WHERE state='RUNNING' OR (state='PENDING' AND priority=1)
@@ -473,12 +480,31 @@ class JobOSManager:
                 and job.job_id not in excluded and (2 if job.region == "GLB" else 1) <= max_slots]
         eligible = [job for job in jobs if budget.dispatch_allowance(job.stage_band, usage, {job.stage_band})]
         active = tuple(job.job_id for job in eligible if job.state == "RUNNING" and job.job_id in active_job_ids)
-        urgent_jobs = [job for job in eligible if job.priority == 1]
-        urgent = next((job for job in urgent_jobs if job.job_id in active), None)
-        if urgent is None and urgent_jobs:
-            earliest_region = urgent_jobs[0].region
-            urgent = next((job for job in urgent_jobs if job.region == earliest_region and job.stage_band == "S34"),
-                          urgent_jobs[0])
+        # Generated themes keep their queue priority without requesting a handoff.
+        urgent_jobs = [
+            job for job in eligible if job.priority == 1
+            and not (job.stage_band == "S12" and job.handoff == "AUTO" and job.job_id.startswith("THEME-"))
+        ]
+        if not urgent_jobs:
+            return active, (), pc
+        urgent_s34 = [job for job in urgent_jobs if job.stage_band == "S34"]
+        tier_jobs = urgent_s34 if urgent_s34 else urgent_jobs
+        # Keep any already-running urgent job first, then preserve region-order / creation order
+        tier_ordered = tuple(sorted(
+            tier_jobs,
+            key=lambda job: (job.job_id not in active, region_order.index(job.region), job.created_at, job.job_id),
+        ))
+        return active, tier_ordered, pc
+
+    def priority_candidates(
+        self, usage: dict, budget: DailyStageBudget, region_order: tuple[str, ...], active_job_ids: tuple[str, ...],
+        *, excluded=(), max_slots: int = 4,
+    ) -> tuple[tuple[str, ...], ManagedJob | None, ManagedJob | None]:
+        """Read the current wave and the next eligible priority requests without scanning completed jobs."""
+        active, urgent_group, pc = self.priority_focus_group(
+            usage, budget, region_order, active_job_ids, excluded=excluded, max_slots=max_slots,
+        )
+        urgent = urgent_group[0] if urgent_group else None
         return active, urgent, pc
 
     def _runnable_jobs(self, region_order, active_region, excluded=(), only=None) -> list[ManagedJob]:
@@ -532,7 +558,12 @@ class JobOSManager:
         used_weight = 0
         urgent_jobs = [job for job in eligible if job.priority == 1]
         if urgent_jobs:
-            for job in urgent_jobs:
+            # Prefer urgent S34 over urgent S12; if any urgent job is S34 or has explicit handoff,
+            # isolate urgent tier cleanly so low-priority jobs wait in PENDING and auto-resume after.
+            urgent_s34 = [job for job in urgent_jobs if job.stage_band == "S34"]
+            urgent_explicit = [job for job in urgent_jobs if job.stage_band == "S34" or job.handoff != "AUTO"]
+            urgent_pool = urgent_s34 if urgent_s34 else (urgent_explicit if urgent_explicit else urgent_jobs)
+            for job in urgent_pool:
                 weight = 2 if job.region == "GLB" else 1
                 if job.region in used_regions or used_weight + weight > max_slots:
                     continue
@@ -541,6 +572,8 @@ class JobOSManager:
                 used_weight += weight
                 if used_weight >= max_slots:
                     return selected
+            if urgent_explicit and selected:
+                return selected
             # If >=2 distinct urgent non-GLB regions exist (e.g. EUR+GBR S3 sprints), let them share all 4 slots first
             if len(selected) >= 2 and all(j.region != "GLB" for j in selected):
                 return selected
