@@ -36,6 +36,7 @@ class Transport:
         self.pc = {}
         self.histograms = {}
         self.empty_checks = set()
+        self.pending_diversity = set()
         self.fail_readback = set()
 
     def candidate(self, aid, margin, pc):
@@ -58,6 +59,8 @@ class Transport:
                 return response({})
             checks = CHECKS + [{"name": name, "result": "PASS"} for name in (
                 "SELF_CORRELATION", "PROD_CORRELATION", "REGULAR_SUBMISSION")]
+            if aid in self.pending_diversity:
+                checks.append({"name": "DATA_DIVERSITY", "result": "PENDING"})
             return response({"is": {"checks": checks}})
         return response({} if aid in self.fail_readback else self.details[aid])
 
@@ -142,6 +145,18 @@ def test_cold_start_captures_only_enabled_managed_full_days_without_pc_queue(scr
             "2026-12-03", DAY,
         )
     assert client.calls == []
+
+
+def test_daily_final_waits_when_official_data_diversity_is_pending(screening):
+    add, run, client, _, _ = screening
+    add("diversity", .004)
+    client.pending_diversity.add("diversity")
+
+    result = run()
+
+    assert result["states"] == {"PENDING_FINAL": 1}
+    assert ("GET", "/alphas/diversity/check") in client.calls
+    assert ("PATCH", "/alphas/diversity") not in client.calls
 
 
 def test_local_precheck_closes_only_proven_blocks_and_honors_deadline(screening):

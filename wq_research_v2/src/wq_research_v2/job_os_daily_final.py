@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from wq_research_v2.alpha_screen_evidence import EVIDENCE_TTL_MINUTES, PC_READ_MAX_ATTEMPTS, ScreenEvidence
 from wq_research_v2.alpha_screen_rules import (
-    ATOM_CLASS, PAIR_LIMIT, PC_LIMIT, SC_LIMIT, check_rows, classes, correlation, number, ra_final, ra_hard,
+    PAIR_LIMIT, PC_LIMIT, SC_LIMIT, check_rows, correlation, infer_alpha_type, number, ra_final, ra_hard,
 )
 from wq_research_v2.alpha_screen_store import ScreenStore, encode, read_json, utc_now
 from wq_research_v2.alpha_screening import (
@@ -283,7 +283,7 @@ class FinalPass:
         if effective < 1:
             _store(self.db, self.day, aid, "PYRAMID_BLOCKED", evidence)
             return "PYRAMID_BLOCKED"
-        atom = ATOM_CLASS in classes(details)
+        atom = infer_alpha_type(prelim_checks, detail=details) == "ATOM"
         evidence["alpha_type"] = "ATOM" if atom else "RA"
         hard = ra_hard(prelim_checks, atom=atom, region=region)
         if hard.state != "PASS":
@@ -337,7 +337,7 @@ class FinalPass:
         if any(check["name"] == "MATCHES_PYRAMID" for check in checks) and (final_effective is None or final_effective < 1):
             _store(self.db, self.day, aid, "PENDING_FINAL", {**evidence, "reason": "FINAL_PYRAMID_UNCONFIRMED"})
             return "PENDING_FINAL"
-        verified_hard = ra_hard(checks, atom=atom, region=region)
+        verified_hard = ra_hard(checks, atom=atom, region=region, precheck=False)
         verdict = ra_final(checks, verified_hard, sc, pc, atom=atom)
         if verdict.state not in {"POOL_CHECK", "PC_RESCUE"}:
             result = "PENDING_FINAL" if verdict.state.startswith("PENDING") else verdict.state

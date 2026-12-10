@@ -199,7 +199,8 @@ class BatchScreen:
             check_result = self.live.read(alpha_id, "check", revision)
         final_checks = check_rows(check_result)
         if final_checks:
-            hard = ra_hard(merge_checks(base_checks, final_checks), atom=atom_class, region=settings["region"])
+            hard = ra_hard(merge_checks(base_checks, final_checks), atom=atom_class, region=settings["region"],
+                           precheck=False)
         entered["atom"] = utc_now()
         if atom_class and self.live and live_detail:
             datasets = self.live.fields(structure, settings)

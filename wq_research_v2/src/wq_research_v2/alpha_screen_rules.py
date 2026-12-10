@@ -24,13 +24,10 @@ ATOM_CLASS = "DATA_USAGE:SINGLE_DATA_SET"
 PPA_CLASS = "POWER_POOL:POWER_POOL_ELIGIBLE"
 QUALITY_REQUIRED = {"LOW_SHARPE", "LOW_FITNESS", "LOW_TURNOVER", "HIGH_TURNOVER", "CONCENTRATED_WEIGHT", "LOW_SUB_UNIVERSE_SHARPE"}
 PPA_REQUIRED = {"LOW_SHARPE", "LOW_TURNOVER", "HIGH_TURNOVER", "LOW_SUB_UNIVERSE_SHARPE"}
-ROBUST_REQUIRED = {"LOW_ROBUST_UNIVERSE_SHARPE", "LOW_ROBUST_UNIVERSE_RETURNS"}
-GLB_REQUIRED = {"LOW_GLB_AMER_SHARPE", "LOW_GLB_APAC_SHARPE", "LOW_GLB_EMEA_SHARPE"}
 CHECK_ALIASES = {"LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO": "LOW_ROBUST_UNIVERSE_SHARPE"}
+_D1_THRESHOLDS = load_d1_thresholds()
 REGION_REQUIRED = {
-    "ASI": ROBUST_REQUIRED | {"LOW_ASI_JPN_SHARPE"},
-    "CHN": ROBUST_REQUIRED | {"LOW_RETURNS"},
-    "GLB": GLB_REQUIRED,
+    region: set(profile["required_checks"]) for region, profile in _D1_THRESHOLDS["region_profiles"].items()
 }
 ADVISORY = {
     "MATCHES_COMPETITION", "MATCHES_THEMES", "MATCHES_PYRAMID", "OSMOSIS_ALLOCATION",
@@ -118,7 +115,7 @@ def infer_alpha_type(
 
 def get_d1_profile(region: str, alpha_type: str = "RA", universe: str = "") -> dict:
     """Return merged D1 thresholds, required checks, and parameter constraints for (region, alpha_type, universe)."""
-    cfg = load_d1_thresholds()
+    cfg = _D1_THRESHOLDS
     reg = str(region or "USA").strip().upper()
     uni = str(universe or "").strip().upper()
     atype = "ATOM" if str(alpha_type or "RA").strip().upper() == "ATOM" else "RA"
@@ -130,7 +127,7 @@ def get_d1_profile(region: str, alpha_type: str = "RA", universe: str = "") -> d
     forbidden_by_uni = base.get("forbidden_neutralizations_by_universe") or {}
     forbidden_neuts = tuple(forbidden_by_uni.get(uni, ()))
     required = set(QUALITY_REQUIRED) | {tprof.get("stability_check", "LOW_2Y_SHARPE" if atype == "ATOM" else "IS_LADDER_SHARPE")}
-    required |= set(base.get("required_checks") or ()) | REGION_REQUIRED.get(reg, set())
+    required |= REGION_REQUIRED.get(reg, set())
     return {
         "region": reg,
         "universe": uni or base.get("default_universe", ""),
@@ -155,17 +152,17 @@ def get_d1_profile(region: str, alpha_type: str = "RA", universe: str = "") -> d
     }
 
 
-def ra_hard(checks: list[dict], *, atom: bool | None = None, region: str) -> Decision:
+def ra_hard(checks: list[dict], *, atom: bool | None = None, region: str, precheck: bool = True) -> Decision:
     reg = str(region or "").strip().upper()
     is_atom = (infer_alpha_type(checks) == "ATOM") if atom is None else bool(atom)
-    required = QUALITY_REQUIRED | ({"LOW_2Y_SHARPE"} if is_atom else {"IS_LADDER_SHARPE"})
+    profile = _D1_THRESHOLDS["alpha_type_profiles"]["ATOM" if is_atom else "RA"]
+    required = QUALITY_REQUIRED | {profile["stability_check"]} | REGION_REQUIRED.get(reg, set())
     omitted = ADVISORY | CORRELATION | PPA_CHECKS | ATOM_CHECKS | {"REGULAR_SUBMISSION"}
-    omitted |= {"IS_LADDER_SHARPE"} if is_atom else {"LOW_2Y_SHARPE"}
-    required |= REGION_REQUIRED.get(reg, set())
-    return quality_checks(checks, required, omitted)
+    omitted.add(profile["omitted_stability_check"])
+    return quality_checks(checks, required, omitted, precheck=precheck)
 
 
-def quality_checks(checks: list[dict], required: set[str], omitted: set[str]) -> Decision:
+def quality_checks(checks: list[dict], required: set[str], omitted: set[str], *, precheck: bool = True) -> Decision:
     canonical_required = {canonical_check_name(name) for name in required}
     canonical_blocking = canonical_required | {canonical_check_name(name) for name in BLOCKING_WARNING_CHECKS}
     applicable = [
@@ -179,7 +176,7 @@ def quality_checks(checks: list[dict], required: set[str], omitted: set[str]) ->
     missing = sorted(canonical_required - observed) + [
         row["name"] for row in applicable
         if row.get("result") not in {"PASS", "FAIL", "WARNING"}
-        and not (row["name"] in PRE_CHECK_PENDING_CHECKS and row.get("result") == "PENDING")
+        and not (precheck and row["name"] in PRE_CHECK_PENDING_CHECKS and row.get("result") == "PENDING")
     ]
     evidence = {"checks": applicable, "failures": failures, "missing": missing}
     if failures:
