@@ -25,7 +25,7 @@ from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date
 MAX_THREADS_GLB = 3
 MAX_THREADS_OTHER_REGION = 4
 JOB_OS_COMPLETION_UNCONFIRMED = "JobOS: platform completion unconfirmed"
-TERMINAL_SIMULATION_STATUSES = {"COMPLETE", "WARNING", "ERROR"}
+TERMINAL_SIMULATION_STATUSES = {"COMPLETE", "WARNING", "ERROR", "FAIL"}
 
 
 def max_threads_for_region(region: Optional[str]) -> int:
@@ -666,7 +666,14 @@ class SimRunner:
                     child_results[pending[future]] = future.result()
         else:
             aid_single = data.get("alpha")
-            err_single = None if aid_single else (f"Sim ERROR: {str(data.get('message') or '')[:120]}" if str(data.get("status", "")).upper() == "ERROR" else "Missing child alpha_id")
+            status = str(data.get("status", "")).upper()
+            if aid_single:
+                err_single = None
+            elif status in {"ERROR", "FAIL"}:
+                message = str(data.get("message") or "No alpha ID")[:120]
+                err_single = f"Sim {status}: {message}"
+            else:
+                err_single = "Missing child alpha_id"
             child_results.append((str(aid_single) if aid_single else None, err_single))
 
         alpha_ids = [r[0] for r in child_results]

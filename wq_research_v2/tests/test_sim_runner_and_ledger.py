@@ -144,6 +144,7 @@ def test_reconcile_once_never_resends_on_post_failure(tmp_path: Path) -> None:
     (201, None, True),
     (201, {"progress": 0.25}, True),
     (201, {"status": "ERROR", "progress": 1}, False),
+    (201, {"status": "FAIL"}, False),
 ])
 def test_managed_unobserved_records_platform_completion_evidence(tmp_path, post_status, poll_payload, ambiguous):
     class Transport:
