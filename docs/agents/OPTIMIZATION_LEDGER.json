@@ -1000,6 +1000,14 @@
       "verdict": "[无效] risk ATOM 两条均回收，Robust Sharpe 仍失败，并新增 Robust Returns 失败。[待观测] fundamental + imbalance 的六条在平台进度 0.35 停滞，单次对账仍无 Alpha，保留 RESULTS_UNOBSERVED。",
       "metric_delta": "pwxKO2ao Robust Sharpe 1.40/1.58。mLdV2ML5 是 1.40/1.57，Robust Returns 0.0819/0.0877。1YOzVQYK 是 1.39/1.59，Robust Returns 0.0819/0.0881。",
       "reusable_rule": "在该 ASI risk60 母本上停止重复这两档；fundamental + imbalance 批次保留未观测，后续依据平台终态和不同指纹单独核对。"
+    },
+    {
+      "case_id": "INEFF-63",
+      "region_dataset": "[V][C] ASI/MINVOL1M fundamental44+imbalance5 (S3-R4-ASI-FND44IMB5 16/16 FULL) Robust 比例天花板 + GLB/TOPDIV3000 FULL 平台级 FAIL 观测，2026-12-10 13:18 CST",
+      "controlled_change": "复盘 2026-12-10 11:46 CST 完工的 S3-R4-ASI-FND44IMB5-MULTI-20261210（16/16 COMPLETED_FULL：fnd44_factor_benford × imb5_score 跨 COUNTRY/FAST/STATISTICAL/CROWDING/SLOW_AND_FAST/SUBINDUSTRY 及 group_backfill/winsorize/signed_power/tail/mktcap 门控）与 12:19 CST 自动派生的 S3-THEME-16-GLB-de4bf3f8f24d3007f7-S34（2/2 GLB/TOPDIV3000 FULL）。",
+      "verdict": "[无效/Robust 比例卡点与 GLB FULL 通道异常] 1) S3-R4-ASI-FND44IMB5 虽跑出 1 条双2（pwxKzQWb COUNTRY Sh=3.11/Fit=2.12/TO=10.72%/Mgn=10.80bp）及多条 Sh=2.6–3.0，但 14/16 均卡死在 LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO（最高 j2orwgQo STATISTICAL 2.57/2.58 仍差 0.01），而唯一通过 Robust 的两条（VkZ3lKMG group_backfill 与 YP8gkAdv SLOW_AND_FAST）IS_LADDER_SHARPE 跌至 0.89/0.77；0/16 过 RA 硬检；2) 自动派生的 1 条/批 S3-THEME-16-GLB-de4bf3f8f24d3007f7-S34（2/2）同样返回 Sim FAIL: No alpha ID，证实自 2026-12-09T19:28Z 起 GLB/TOPDIV3000 FULL 连续 33/33（含 6 批/4 批/单条/自动派生）均遇平台 FAIL。",
+      "metric_delta": "S3-R4-ASI-FND44IMB5 16/16 FULL: RA_PASS=0/16（pwxKzQWb Robust 2.71/2.80 & RobRet 0.0509/0.0521；9q876RQ1 2.69/2.74；O0RxmjGY 2.68/2.71；j2orwgQo 2.57/2.58；VkZ3lKMG Lad=0.89；YP8gkAdv Lad=0.77）；S3-THEME-16-GLB-de4bf3f8f24d3007f7-S34: 0/2 COMPLETED_FULL (Sim FAIL: No alpha ID)。",
+      "reusable_rule": "1) 暂停向 GLB/TOPDIV3000 人工投递 FULL 作业，待广州自动派生金丝雀确认平台 GLB FULL 恢复后再重开 3.4x 双2 冲刺；2) ASI/MINVOL1M 停止对 fnd44_factor_benford × imb5_score 跨集重复扫中性化，转向已在 FULL 实证 0-FAIL + Robust 94.4% PASS + SC=0.035 (SC_READY_PASS) 的纯单集 imbalance5 ATOM（0mxzkZeq 降换手抬 Fit/Mgn + 未跑 FULL 的 leEQboQ2/pwx8YwMj/1YOJkYOK/KPvklP5x 晋级精修）。"
     }
   ]
 }

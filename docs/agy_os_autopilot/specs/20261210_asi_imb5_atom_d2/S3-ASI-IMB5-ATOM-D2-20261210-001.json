@@ -1,0 +1,97 @@
+{
+  "batch_id": "S3-ASI-IMB5-ATOM-D2-20261210-001",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "dataset_id": "imbalance5",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "ASI",
+    "universe": "MINVOL1M",
+    "delay": 1,
+    "decay": 0,
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "simulationMode": "FULL",
+    "testPeriod": "P0Y0M",
+    "neutralization": "SUBINDUSTRY"
+  },
+  "items": [
+    {
+      "expression": "winsorize(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 66), group_cartesian_product(country, industry)), std=3)",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "0mxzkZeq",
+      "single_changed_axis": "decay_0_to_5_tvr_fitness_margin_upgrade",
+      "categories": ["imbalance"],
+      "settings_override": {"decay": 5}
+    },
+    {
+      "expression": "winsorize(group_zscore(ts_zscore(ts_backfill(imb5_score, 21), 66), group_cartesian_product(country, industry)), std=3)",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "0mxzkZeq",
+      "single_changed_axis": "decay_0_to_10_tvr_kink_margin_upgrade",
+      "categories": ["imbalance"],
+      "settings_override": {"decay": 10}
+    },
+    {
+      "expression": "winsorize(group_zscore(ts_zscore(ts_decay_linear(ts_backfill(imb5_score, 21), 5), 66), group_cartesian_product(country, industry)), std=3)",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "0mxzkZeq",
+      "single_changed_axis": "pre_ts_decay_linear_5_before_ts_zscore66",
+      "categories": ["imbalance"]
+    },
+    {
+      "expression": "group_rank(ts_rank(ts_mean(ts_backfill(imb5_score, 21), 5), 66), group_cartesian_product(country, industry))",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "leEQboQ2",
+      "single_changed_axis": "quick_to_full_promotion_d0",
+      "categories": ["imbalance"]
+    },
+    {
+      "expression": "group_rank(ts_rank(ts_mean(ts_backfill(imb5_score, 21), 5), 66), group_cartesian_product(country, industry))",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "leEQboQ2",
+      "single_changed_axis": "decay_0_to_5_double2_margin_push",
+      "categories": ["imbalance"],
+      "settings_override": {"decay": 5}
+    },
+    {
+      "expression": "group_rank(ts_rank(ts_mean(ts_backfill(imb5_score, 21), 5), 66), group_cartesian_product(country, industry))",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "leEQboQ2",
+      "single_changed_axis": "decay_0_to_10_double2_margin_push",
+      "categories": ["imbalance"],
+      "settings_override": {"decay": 10}
+    },
+    {
+      "expression": "group_zscore(ts_decay_linear(ts_backfill(imb5_score, 21), 20), group_cartesian_product(country, industry))",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "pwx8YwMj",
+      "single_changed_axis": "quick_to_full_promotion_high_margin_2y_pass",
+      "categories": ["imbalance"]
+    },
+    {
+      "expression": "group_zscore(ts_decay_linear(ts_backfill(imb5_score, 21), 20), group_cartesian_product(country, industry))",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "parent_baseline_alpha_id": "pwx8YwMj",
+      "single_changed_axis": "truncation_006_to_008_returns_fitness_lift",
+      "categories": ["imbalance"],
+      "settings_override": {"truncation": 0.08}
+    }
+  ]
+}
