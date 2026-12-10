@@ -458,10 +458,31 @@ class JobCallbackEngine:
             raise ValueError(f"derived job ID belongs to a different parent: {child_id}")
         return True
 
+    def _already_has_numeric_pc(self, alpha_ids: list[str]) -> set[str]:
+        if not alpha_ids:
+            return set()
+        found: set[str] = set()
+        with closing(sqlite3.connect(self.manager.db_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='screen_reads'").fetchone():
+                placeholders = ",".join("?" for _ in alpha_ids)
+                for aid, payload in db.execute(
+                    f"SELECT alpha_id, payload_json FROM screen_reads "
+                    f"WHERE endpoint='pc' AND state='OK' AND alpha_id IN ({placeholders})",
+                    alpha_ids,
+                ):
+                    try:
+                        val = number(json.loads(payload or "{}").get("max"))
+                    except (ValueError, TypeError):
+                        val = None
+                    if val is not None and -1 <= val <= 1:
+                        found.add(aid)
+        return found
+
     def _enqueue_auto_pc_for_stage3(
-        self, job: ManagedJob, stage3: list[dict], daily_hard_cap: int, *, max_per_job: int = 4,
+        self, job: ManagedJob, stage3: list[dict], daily_hard_cap: int, *,
+        job_id_override: str | None = None,
     ) -> list[str]:
-        """Auto-enqueue priority-1 NEXT_BATCH EXCLUSIVE_PC jobs for 0-FAIL FULL candidates."""
+        """Auto-enqueue priority-1 NEXT_BATCH EXCLUSIVE_PC job for ALL 0-FAIL FULL candidates (no count cap)."""
         if not stage3:
             return []
         existing_ids: set[str] = set()
@@ -472,43 +493,79 @@ class JobCallbackEngine:
             stage3,
             key=lambda row: (-(number(row.get("margin")) or 0.0), -(number(row.get("sharpe")) or 0.0), str(row.get("alpha_id") or "")),
         )
+        candidate_ids = [
+            str(row.get("alpha_id") or "").strip()
+            for row in ordered
+            if str(row.get("alpha_id") or "").strip().isalnum()
+        ]
+        already_pc = self._already_has_numeric_pc(candidate_ids)
         fresh: list[str] = []
         seen: set[str] = set()
-        for row in ordered:
-            aid = str(row.get("alpha_id") or "").strip()
-            if not aid or aid in existing_ids or aid in seen or not aid.isalnum():
+        for aid in candidate_ids:
+            if not aid or aid in existing_ids or aid in already_pc or aid in seen:
                 continue
             seen.add(aid)
             fresh.append(aid)
         if not fresh:
             return []
-        enqueued: list[str] = []
-        for idx in range(0, len(fresh), max_per_job):
-            chunk = tuple(fresh[idx:idx + max_per_job])
-            part = idx // max_per_job + 1
-            pc_job_id = f"AUTO-PC-{job.job_id}" if part == 1 and len(fresh) <= max_per_job else f"AUTO-PC-{job.job_id}-{part:02d}"
-            try:
-                self.manager.enqueue_job(
-                    pc_job_id,
-                    f"Auto PC {job.job_id}",
-                    job.region,
-                    job.universe,
-                    "EXCLUSIVE_PC",
-                    "PC",
-                    f"{pc_job_id}-",
-                    len(chunk),
-                    priority=1,
-                    parent_job_id=job.job_id,
-                    auto_derive_s3=False,
-                    alpha_ids=chunk,
-                    daily_hard_cap=daily_hard_cap,
-                    handoff="NEXT_BATCH",
-                    auto_pc=True,
-                )
-            except ValueError:
+        pc_job_id = job_id_override or f"AUTO-PC-{job.job_id}"
+        try:
+            self.manager.enqueue_job(
+                pc_job_id,
+                f"Auto PC {job_id_override or job.job_id}",
+                job.region,
+                job.universe,
+                "EXCLUSIVE_PC",
+                "PC",
+                f"{pc_job_id}-",
+                len(fresh),
+                priority=1,
+                parent_job_id=job.job_id,
+                auto_derive_s3=False,
+                alpha_ids=tuple(fresh),
+                daily_hard_cap=daily_hard_cap,
+                handoff="NEXT_BATCH",
+                auto_pc=True,
+            )
+        except ValueError:
+            return []
+        return [pc_job_id]
+
+    def enqueue_auto_pc_for_batch(
+        self, job: ManagedJob, batch_id: str, *, daily_hard_cap: int = 4800,
+    ) -> list[str]:
+        """Immediately enqueue ALL 0-FAIL passing RA/ATOM FULL alphas right after a batch finishes."""
+        if job.sim_mode != "FULL":
+            return []
+        with closing(sqlite3.connect(self.manager.db_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            rows = [dict(row) for row in db.execute(
+                "SELECT * FROM sim_tasks WHERE batch_id=? AND status='COMPLETED_FULL' "
+                "AND simulation_mode='FULL' AND delay=1 AND alpha_id IS NOT NULL AND alpha_id != '' "
+                "ORDER BY margin DESC, sharpe DESC, task_id",
+                (batch_id,),
+            )]
+        if not rows:
+            return []
+        passing: list[dict] = []
+        for row in rows:
+            checks = check_rows({"checks": json.loads(row.get("checks_json") or "[]")})
+            if any(c.get("result") == "FAIL" for c in checks):
                 continue
-            enqueued.append(pc_job_id)
-        return enqueued
+            pyr_vals = [number(c.get("effective")) for c in checks if c.get("name") == "MATCHES_PYRAMID"]
+            effective = pyr_vals[0] if pyr_vals and len(set(pyr_vals)) == 1 else None
+            if effective is not None and effective < 1:
+                continue
+            alpha_type = infer_alpha_type(checks)
+            hard = ra_hard(checks, atom=(alpha_type == "ATOM"), region=job.region)
+            if hard.state == "PASS":
+                passing.append(row)
+        if not passing:
+            return []
+        safe_batch = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in batch_id)
+        return self._enqueue_auto_pc_for_stage3(
+            job, passing, daily_hard_cap, job_id_override=f"AUTO-PC-B-{safe_batch}",
+        )
 
     def enqueue_pc_rescues(self, day: str, daily_hard_cap: int) -> list[str]:
         with closing(sqlite3.connect(self.manager.db_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:

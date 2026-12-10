@@ -846,7 +846,8 @@ class SimRunner:
                 pass
 
         suffix = " [zombie DELETE OK]" if zombie_canceled else ""
-        prefix = JOB_OS_COMPLETION_UNCONFIRMED if platform_completion_unconfirmed else "Unobserved after 1 reconcile"
+        still_unconfirmed = platform_completion_unconfirmed and not zombie_canceled
+        prefix = JOB_OS_COMPLETION_UNCONFIRMED if still_unconfirmed else "Unobserved after 1 reconcile"
         for t in chunk:
             self.ledger.mark_reconcile_failed_unobserved(t["task_id"], f"{prefix}: {reason}{suffix}")
         return {"completed": 0, "unobserved": len(chunk), "errors": 0}

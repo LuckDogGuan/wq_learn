@@ -45,9 +45,14 @@ def test_migration_keeps_legacy_pc_manual_and_persists_explicit_policy(tmp_path)
     picked = manager.set_priority(regular.job_id, 1, handoff="NEXT_BATCH")
     assert picked.resolved_handoff({"total": 1}) == "NEXT_BATCH"
     assert JobOSManager(path).get_job(regular.job_id) == picked
-    with pytest.raises(ValueError, match="at most four"):
-        manager.enqueue_job("BIG-PC", "PC", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "BIG-PC-", 5,
-                            priority=1, alpha_ids=[f"Test{i}" for i in range(5)], auto_pc=True)
+    big_pc = manager.enqueue_job(
+        "BIG-PC", "PC", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "BIG-PC-", 12,
+        priority=1, alpha_ids=[f"Test{i}" for i in range(12)], auto_pc=True,
+    )
+    assert big_pc.auto_pc is True and len(big_pc.alpha_ids) == 12
+    with pytest.raises(ValueError, match="priority-1"):
+        manager.enqueue_job("BAD-PC", "PC", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "BAD-PC-", 2,
+                            priority=2, alpha_ids=["Bad1", "Bad2"], auto_pc=True)
 
 
 def test_transitions_and_recovery_are_audited_once(tmp_path):

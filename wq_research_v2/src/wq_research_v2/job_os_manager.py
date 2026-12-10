@@ -335,8 +335,8 @@ class JobOSManager:
             raise ValueError("planned items and priority must be positive integers")
         if handoff not in PRIORITY_HANDOFF_MODES or (handoff != "AUTO" and priority != 1):
             raise ValueError("explicit handoff requires priority 1 and NEXT_JOB or NEXT_BATCH")
-        if type(auto_pc) is not bool or (auto_pc and (stage_band != "EXCLUSIVE_PC" or priority != 1 or planned_items > 4)):
-            raise ValueError("automatic PC requires an EXCLUSIVE_PC priority-1 job with at most four alpha IDs")
+        if type(auto_pc) is not bool or (auto_pc and (stage_band != "EXCLUSIVE_PC" or priority != 1)):
+            raise ValueError("automatic PC requires an EXCLUSIVE_PC priority-1 job")
         if type(daily_hard_cap) is not int or daily_hard_cap < 1:
             raise ValueError("daily hard cap must be a positive integer")
         alpha_ids = tuple(alpha_ids)

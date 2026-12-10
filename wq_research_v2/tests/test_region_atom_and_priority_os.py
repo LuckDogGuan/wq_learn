@@ -242,3 +242,464 @@ def test_safe_check_window_cst_boundaries() -> None:
     assert is_safe_check_window(datetime(2026, 12, 10, 12, 45, tzinfo=cst)) is False
     assert is_safe_check_window(datetime(2026, 12, 10, 15, 0, tzinfo=cst)) is False
     assert is_safe_check_window(datetime(2026, 12, 10, 19, 59, tzinfo=cst)) is False
+
+
+def test_per_batch_auto_pc_enqueues_all_zero_fail_without_four_item_cap(tmp_path: Path) -> None:
+    db = tmp_path / "ledger.db"
+    ledger = LedgerStore(db)
+    mgr = JobOSManager(db)
+    batch_id = "S3-ASI-BATCH-001"
+    spec_path = tmp_path / f"{batch_id}.json"
+    spec_path.write_text(json.dumps({
+        "batch_id": batch_id, "region": "ASI", "universe": "MINVOL1M", "simulation_mode": "FULL",
+        "items": [{"expression": f"rank(f{i})"} for i in range(7)],
+    }), encoding="utf-8")
+    job = mgr.enqueue_job(
+        "S3-ASI-BATCH", "ASI S3", "ASI", "MINVOL1M", "S34", "FULL", "S3-ASI-BATCH-", 7,
+        priority=1, spec_paths=[spec_path], auto_derive_s3=False,
+    )
+    ledger.create_batch(
+        batch_id=batch_id, hypothesis_id="h1", queue_type="NORMAL", source_side="ADMIN_ORIGINAL",
+        region="ASI", universe="MINVOL1M", delay=1, simulation_mode="FULL", slots_required=1,
+    )
+    good_checks = json.dumps([
+        {"name": "LOW_SHARPE", "result": "PASS", "value": 2.4},
+        {"name": "LOW_FITNESS", "result": "PASS", "value": 1.3},
+        {"name": "LOW_TURNOVER", "result": "PASS", "value": 0.12},
+        {"name": "HIGH_TURNOVER", "result": "PASS", "value": 0.12},
+        {"name": "CONCENTRATED_WEIGHT", "result": "PASS"},
+        {"name": "LOW_SUB_UNIVERSE_SHARPE", "result": "PASS", "value": 1.5},
+        {"name": "LOW_2Y_SHARPE", "result": "PASS", "value": 2.0},
+        {"name": "LOW_ASI_JPN_SHARPE", "result": "PASS", "value": 1.2},
+        {"name": "LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO", "result": "PASS", "value": 2.2},
+        {"name": "LOW_ROBUST_UNIVERSE_RETURNS", "result": "PASS", "value": 0.04},
+        {"name": "SINGLE_DATA_SET", "result": "PASS"},
+        {"name": "MATCHES_PYRAMID", "result": "PASS", "effective": 1.0},
+    ])
+    ppa_fake_checks = json.dumps([
+        {"name": "LOW_SHARPE", "result": "WARNING", "value": 1.1},
+        {"name": "LOW_FITNESS", "result": "WARNING", "value": 0.6},
+        {"name": "MATCHES_PYRAMID", "result": "PASS", "effective": 1.0},
+    ])
+    for i in range(6):
+        ledger.upsert_sim_task({
+            "task_id": f"{batch_id}-00{i}", "batch_id": batch_id, "payload_fingerprint": f"fp{i}",
+            "canonical_dedup_key": f"dk{i}", "source_side": "ADMIN_ORIGINAL", "queue_type": "NORMAL",
+            "region": "ASI", "universe": "MINVOL1M", "delay": 1, "simulation_mode": "FULL",
+            "expression": f"rank(f{i})", "settings_json": "{}", "status": "COMPLETED_FULL",
+            "alpha_id": f"AtomPass{i}", "sharpe": 2.4, "fitness": 1.3, "margin": 0.0005 + i * 0.0001,
+            "checks_json": good_checks,
+        })
+    ledger.upsert_sim_task({
+        "task_id": f"{batch_id}-006", "batch_id": batch_id, "payload_fingerprint": "fp6",
+        "canonical_dedup_key": "dk6", "source_side": "ADMIN_ORIGINAL", "queue_type": "NORMAL",
+        "region": "ASI", "universe": "MINVOL1M", "delay": 1, "simulation_mode": "FULL",
+        "expression": "rank(f6)", "settings_json": "{}", "status": "COMPLETED_FULL",
+        "alpha_id": "PpaFake0", "sharpe": 1.1, "fitness": 0.6, "margin": 0.001,
+        "checks_json": ppa_fake_checks,
+    })
+    ledger.close()
+
+    engine = JobCallbackEngine(mgr, tmp_path / "reports")
+    enqueued = engine.enqueue_auto_pc_for_batch(job, batch_id)
+    assert len(enqueued) == 1
+    pc_job = mgr.get_job(enqueued[0])
+    assert pc_job.auto_pc is True and pc_job.priority == 1 and pc_job.handoff == "NEXT_BATCH"
+    assert len(pc_job.alpha_ids) == 6
+    assert "PpaFake0" not in pc_job.alpha_ids
+    assert pc_job.alpha_ids[0] == "AtomPass5"  # highest margin first
+
+
+def test_auto_confirm_stale_unobserved_blockers_preserves_immutability(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    import requests
+    from wq_research_v2.daemon_ra_runner import _auto_confirm_stale_unobserved_blockers
+    from wq_research_v2.runtime_control import platform_drain_blockers
+    from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
+
+    db = tmp_path / "ledger.db"
+    ledger = LedgerStore(db)
+    mgr = JobOSManager(db)
+    spec_path = tmp_path / "ROLL-STALE-001.json"
+    spec_path.write_text(json.dumps({
+        "batch_id": "ROLL-STALE-001", "region": "ASI", "universe": "MINVOL1M", "simulation_mode": "QUICK",
+        "items": [{"expression": "rank(close)"}],
+    }), encoding="utf-8")
+    mgr.enqueue_job("ROLL-STALE", "Stale", "ASI", "MINVOL1M", "S12", "QUICK", "ROLL-STALE-", 1, spec_paths=[spec_path])
+    ledger.create_batch(
+        batch_id="ROLL-STALE-001", hypothesis_id="h1", queue_type="NORMAL", source_side="ADMIN_ORIGINAL",
+        region="ASI", universe="MINVOL1M", delay=1, simulation_mode="QUICK", slots_required=1,
+    )
+    ledger.update_batch_progress("ROLL-STALE-001", "DONE", progress_url="/simulations/stale-1")
+    ledger.upsert_sim_task({
+        "task_id": "ROLL-STALE-001-000", "batch_id": "ROLL-STALE-001", "payload_fingerprint": "fp-stale",
+        "canonical_dedup_key": "dk-stale", "source_side": "ADMIN_ORIGINAL", "queue_type": "NORMAL",
+        "region": "ASI", "universe": "MINVOL1M", "delay": 1, "simulation_mode": "QUICK",
+        "expression": "rank(close)", "settings_json": "{}", "status": "RESULTS_UNOBSERVED",
+        "reconcile_attempts": 1, "submitted_at_utc": "2026-12-09T00:00:00+00:00",
+        "error_reason": f"{JOB_OS_COMPLETION_UNCONFIRMED}: Poll stalled at progress=0.35 for 360s",
+    })
+    assert platform_drain_blockers(ledger._conn) == [("ROLL-STALE-001", "RESULTS_UNOBSERVED")]
+
+    def fake_get(url: str, timeout: int = 30):
+        resp = requests.Response()
+        resp.status_code = 200
+        resp._content = b'{"status": "COMPLETE", "alpha": "Done1"}'
+        return resp
+
+    runner = SimpleNamespace(client=SimpleNamespace(get=fake_get))
+    confirmed = _auto_confirm_stale_unobserved_blockers(ledger, runner, lambda: None, min_age_sec=900)
+    assert confirmed == ["ROLL-STALE-001"]
+    assert platform_drain_blockers(ledger._conn) == []
+    row = ledger._conn.execute("SELECT status, reconcile_attempts, error_reason FROM sim_tasks WHERE task_id='ROLL-STALE-001-000'").fetchone()
+    assert row["status"] == "RESULTS_UNOBSERVED"
+    assert row["reconcile_attempts"] == 1
+    assert "JobOS drain confirmed at " in row["error_reason"]
+    ledger.close()
+
+
+def test_tag_observed_pc_alphas_writes_tags_and_alias_with_zero_check_calls(tmp_path: Path, monkeypatch) -> None:
+    import requests
+    from wq_research_v2.alpha_screen_store import ScreenStore
+    from wq_research_v2.job_os_daily_final import tag_observed_pc_alphas
+    from wq_research_v2.alpha_screen_rules import Decision
+
+    db = tmp_path / "ledger.db"
+    ledger = LedgerStore(db)
+    ledger.create_batch(
+        batch_id="B1", hypothesis_id="h1", queue_type="NORMAL", source_side="ADMIN_ORIGINAL",
+        region="ASI", universe="MINVOL1M", delay=1, simulation_mode="FULL", slots_required=1,
+    )
+    atom_checks = json.dumps([
+        {"name": "LOW_2Y_SHARPE", "result": "PASS", "value": 2.1},
+        {"name": "MATCHES_PYRAMID", "result": "PASS", "effective": 1.0},
+    ])
+    ledger.upsert_sim_task({
+        "task_id": "B1-000", "batch_id": "B1", "payload_fingerprint": "fp0", "canonical_dedup_key": "dk0",
+        "source_side": "ADMIN_ORIGINAL", "queue_type": "NORMAL", "region": "ASI", "universe": "MINVOL1M",
+        "delay": 1, "simulation_mode": "FULL", "expression": "rank(imb5_score)",
+        "settings_json": json.dumps({"region": "ASI", "universe": "MINVOL1M", "delay": 1}),
+        "status": "COMPLETED_FULL", "alpha_id": "AlphaGood1", "sharpe": 2.9, "fitness": 1.4,
+        "margin": 0.0006, "checks_json": atom_checks,
+    })
+    ledger.close()
+    store = ScreenStore(db)
+    with store.db:
+        store.db.execute(
+            "INSERT OR REPLACE INTO screen_reads VALUES (?,?,?,?,?,?,?,?,?)",
+            ("AlphaGood1", "pc", "OK", json.dumps({"max": 0.52, "records": []}),
+             "jobos-pc:AUTO-PC-1", 1, 200, "2026-12-10T06:00:00+00:00", None),
+        )
+    store.close()
+
+    calls = []
+    alpha_state = {
+        "id": "AlphaGood1", "status": "UNSUBMITTED", "type": "REGULAR", "tags": [], "name": None,
+        "is": {"margin": 0.0006, "checks": json.loads(atom_checks)},
+        "regular": {"code": "rank(imb5_score)"},
+        "settings": {"region": "ASI", "universe": "MINVOL1M", "delay": 1},
+    }
+
+    class FakeClient:
+        def get(self, path: str, *, timeout: int = 30, params=None):
+            calls.append(("GET", path))
+            assert not path.endswith("/check"), "Must NEVER call /check outside safe window!"
+            resp = requests.Response()
+            resp.status_code = 200
+            if path == "/alphas/AlphaGood1":
+                resp._content = json.dumps(alpha_state).encode("utf-8")
+            elif path == "/users/self/alphas":
+                resp._content = json.dumps({"results": [], "count": 0}).encode("utf-8")
+            else:
+                resp._content = b"{}"
+            return resp
+
+        def patch(self, path: str, *, json: dict, timeout: int = 30, **_kwargs):
+            calls.append(("PATCH", path, json))
+            if "tags" in json:
+                alpha_state["tags"] = json["tags"]
+            if "name" in json:
+                alpha_state["name"] = json["name"]
+            resp = requests.Response()
+            resp.status_code = 200
+            resp._content = b"{}"
+            return resp
+
+    from wq_research_v2 import alpha_screen_evidence as ase
+    monkeypatch.setattr(ase.ScreenEvidence, "sc", lambda self, aid, reg, day: Decision("PASS", "OK", {"value": 0.035}))
+    monkeypatch.setattr(ase.ScreenEvidence, "current_useful", lambda self: {"ASI": []})
+
+    res = tag_observed_pc_alphas(FakeClient(), tmp_path, db, "2026-12-10", ("AlphaGood1",), sc_cache=tmp_path / "sc.db")
+    assert res["state"] == "PRECHECK_TAGGED_OUTSIDE_CHECK_WINDOW"
+    info = res["tagged"]["AlphaGood1"]
+    assert info["classification"] == "PRECHECK_USEFUL"
+    assert info["alias"] == "SC 0.035 PC 0.520"
+    assert "Useful" in info["tags"] and "ATOM_Useful" in info["tags"]
+    assert info["tag_sync"] == "SYNCED"
+    assert not any(path.endswith("/check") for _, path, *_ in calls)
+
+
+def test_pc_skip_window_13_to_17_cst_and_midnight_unfreeze(tmp_path: Path) -> None:
+    from wq_research_v2.daemon_ra_runner import _unfreeze_frozen_pc_jobs_after_midnight
+    from wq_research_v2.job_os_daily_final import is_pc_skip_window
+
+    cst = ZoneInfo("Asia/Shanghai")
+    assert is_pc_skip_window(datetime(2026, 12, 10, 12, 59, tzinfo=cst)) is False
+    assert is_pc_skip_window(datetime(2026, 12, 10, 13, 0, tzinfo=cst)) is True
+    assert is_pc_skip_window(datetime(2026, 12, 10, 15, 30, tzinfo=cst)) is True
+    assert is_pc_skip_window(datetime(2026, 12, 10, 16, 59, tzinfo=cst)) is True
+    assert is_pc_skip_window(datetime(2026, 12, 10, 17, 0, tzinfo=cst)) is False
+    assert is_pc_skip_window(datetime(2026, 12, 11, 0, 0, tzinfo=cst)) is False
+
+    mgr = JobOSManager(tmp_path / "queue.db")
+    job = mgr.enqueue_job(
+        "AUTO-PC-RETRY", "Retry PC", "ASI", "MINVOL1M", "EXCLUSIVE_PC", "PC", "AUTO-PC-RETRY-", 2,
+        priority=1, alpha_ids=("A1", "A2"), handoff="NEXT_BATCH", auto_pc=True,
+    )
+    mgr.start_job(job.job_id)
+    mgr.freeze_job(job.job_id, "PC refresh ended with unobserved results")
+    # Simulate frozen at 2026-12-10 21:00 CST (= 13:00 UTC)
+    with mgr._connection(write=True) as db:
+        db.execute("UPDATE managed_jobs SET updated_at=? WHERE job_id=?",
+                   ("2026-12-10T13:00:00+00:00", job.job_id))
+
+    # Same CST day (23:59 CST) -> stays FROZEN
+    assert _unfreeze_frozen_pc_jobs_after_midnight(
+        mgr, now_utc=datetime(2026, 12, 10, 15, 59, tzinfo=ZoneInfo("UTC"))
+    ) == []
+    assert mgr.get_job(job.job_id).state == "FROZEN"
+
+    # Next CST day during 13:00-17:00 skip window -> stays FROZEN
+    assert _unfreeze_frozen_pc_jobs_after_midnight(
+        mgr, now_utc=datetime(2026, 12, 11, 6, 0, tzinfo=ZoneInfo("UTC"))  # 14:00 CST
+    ) == []
+    assert mgr.get_job(job.job_id).state == "FROZEN"
+
+    # Next CST day at 00:00 CST (2026-12-10 16:00 UTC) -> automatically unfrozen to PENDING!
+    assert _unfreeze_frozen_pc_jobs_after_midnight(
+        mgr, now_utc=datetime(2026, 12, 10, 16, 0, tzinfo=ZoneInfo("UTC"))
+    ) == ["AUTO-PC-RETRY"]
+    assert mgr.get_job(job.job_id).state == "PENDING"
+
+
+def test_managed_pc_midnight_retry_reuses_observed_and_retries_unresolved(tmp_path: Path, monkeypatch) -> None:
+    import requests
+    from wq_research_v2 import job_os_exclusive_pc as refresh
+
+    calls = []
+    phase = {"pass": 1}
+
+    class FakeSession:
+        def get(self, path: str, *, timeout: int = 30):
+            calls.append(path)
+            resp = requests.Response()
+            resp.status_code = 200
+            if "/alphaA/" in path:
+                resp._content = b'{"max": 0.55}'
+            elif phase["pass"] == 1:
+                resp._content = b""
+            else:
+                resp._content = b'{"max": 0.62}'
+            return resp
+
+        def close(self):
+            pass
+
+    mgr = JobOSManager(tmp_path / "ledger.db")
+    job = mgr.enqueue_job(
+        "AUTO-PC-MIDNIGHT", "Midnight retry", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "AUTO-PC-MIDNIGHT-", 2,
+        priority=1, alpha_ids=("alphaA", "alphaB"), handoff="NEXT_BATCH", auto_pc=True,
+    )
+    monkeypatch.setattr(refresh, "BrainAuthSession", FakeSession)
+    monkeypatch.setattr(refresh, "MAX_REFRESH_SECONDS", 5)
+
+    # Pass 1: alphaA observed, alphaB unresolved -> FROZEN (never deleted!)
+    res1 = refresh.run_managed_pc(mgr, job, tmp_path)
+    assert res1["state"] == "FROZEN"
+    assert res1["observations"]["alphaA"]["pc"] == 0.55
+    assert res1["unresolved"] == ["alphaB"]
+    assert mgr.get_job(job.job_id).state == "FROZEN"
+
+    # Midnight unfreeze + Pass 2: alphaA skipped (reused), alphaB retried & observed -> COMPLETED!
+    mgr.unfreeze_job(job.job_id)
+    calls.clear()
+    phase["pass"] = 2
+    res2 = refresh.run_managed_pc(mgr, mgr.get_job(job.job_id), tmp_path)
+    assert calls == ["/alphas/alphaB/correlations/prod"]
+    assert res2["state"] == "COMPLETED"
+    assert res2["observations"]["alphaA"]["pc"] == 0.55
+    assert res2["observations"]["alphaB"]["pc"] == 0.62
+    assert mgr.get_job(job.job_id).state == "COMPLETED"
+
+
+def test_auto_confirm_deletes_zombie_after_default_1200s(tmp_path: Path) -> None:
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    import requests
+    from wq_research_v2.daemon_ra_runner import _auto_confirm_stale_unobserved_blockers
+    from wq_research_v2.runtime_control import platform_drain_blockers
+    from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
+
+    db = tmp_path / "ledger.db"
+    ledger = LedgerStore(db)
+    mgr = JobOSManager(db)
+    spec_path = tmp_path / "ROLL-ZOMBIE-001.json"
+    spec_path.write_text(json.dumps({
+        "batch_id": "ROLL-ZOMBIE-001", "region": "GLB", "universe": "TOPDIV3000", "simulation_mode": "QUICK",
+        "items": [{"expression": "rank(close)"}],
+    }), encoding="utf-8")
+    mgr.enqueue_job("ROLL-ZOMBIE", "Zombie", "GLB", "TOPDIV3000", "S12", "QUICK", "ROLL-ZOMBIE-", 1, spec_paths=[spec_path])
+    ledger.create_batch(
+        batch_id="ROLL-ZOMBIE-001", hypothesis_id="h1", queue_type="NORMAL", source_side="ADMIN_ORIGINAL",
+        region="GLB", universe="TOPDIV3000", delay=1, simulation_mode="QUICK", slots_required=2,
+    )
+    ledger.update_batch_progress("ROLL-ZOMBIE-001", "DONE", progress_url="/simulations/zombie-25m")
+    submitted_25m_ago = (datetime.now(timezone.utc) - timedelta(minutes=25)).isoformat()
+    ledger.upsert_sim_task({
+        "task_id": "ROLL-ZOMBIE-001-000", "batch_id": "ROLL-ZOMBIE-001", "payload_fingerprint": "fp-zmb",
+        "canonical_dedup_key": "dk-zmb", "source_side": "ADMIN_ORIGINAL", "queue_type": "NORMAL",
+        "region": "GLB", "universe": "TOPDIV3000", "delay": 1, "simulation_mode": "QUICK",
+        "expression": "rank(close)", "settings_json": "{}", "status": "RESULTS_UNOBSERVED",
+        "reconcile_attempts": 1, "submitted_at_utc": submitted_25m_ago,
+        "error_reason": f"{JOB_OS_COMPLETION_UNCONFIRMED}: Poll stalled at progress=0.35 for 600s",
+    })
+    assert platform_drain_blockers(ledger._conn) == [("ROLL-ZOMBIE-001", "RESULTS_UNOBSERVED")]
+
+    deleted: list[str] = []
+
+    def fake_get(url: str, timeout: int = 30):
+        resp = requests.Response()
+        resp.status_code = 200
+        resp._content = b'{"progress": 0.35}'
+        return resp
+
+    def fake_delete(url: str, timeout: int = 20):
+        deleted.append(url)
+        resp = requests.Response()
+        resp.status_code = 204
+        return resp
+
+    runner = SimpleNamespace(client=SimpleNamespace(get=fake_get, delete_simulation=fake_delete))
+    confirmed = _auto_confirm_stale_unobserved_blockers(ledger, runner, lambda: None)
+    assert confirmed == ["ROLL-ZOMBIE-001"]
+    assert deleted == ["/simulations/zombie-25m"]
+    assert platform_drain_blockers(ledger._conn) == []
+    row = ledger._conn.execute("SELECT status, reconcile_attempts, error_reason FROM sim_tasks WHERE task_id='ROLL-ZOMBIE-001-000'").fetchone()
+    assert row["status"] == "RESULTS_UNOBSERVED"
+    assert row["reconcile_attempts"] == 1
+    assert "auto stale zombie DELETE HTTP 204" in row["error_reason"]
+    ledger.close()
+
+
+def test_mid_wave_drain_probe_preempts_for_pending_auto_pc(tmp_path: Path, monkeypatch) -> None:
+    from datetime import datetime, timedelta, timezone
+    from wq_research_v2 import daemon_ra_runner as daemon, job_os_exclusive_pc
+    from wq_research_v2.multiday_queue import stage12_settings
+    from wq_research_v2.runtime_control import RuntimeControl, RuntimeSnapshot
+    from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
+    import requests
+
+    root = tmp_path / "job_os"
+    db = tmp_path / "ledger.db"
+    control = RuntimeControl(root / "runtime_control.json")
+    control.save(RuntimeSnapshot(max_slots=1))
+    metadata = root / "metadata"
+    metadata.mkdir(parents=True)
+    (metadata / "EUR.json").write_text(json.dumps({
+        "region": "EUR", "universe": "TOP1200", "delay": 1, "source": "fixture",
+        "fields": [{"id": f"field_{i}", "dataset_id": "fundamental42", "category_id": "fundamental",
+                    "type": "MATRIX", "coverage": 0.9, "date_coverage": 0.8} for i in range(6)],
+    }), encoding="utf-8")
+    specs = []
+    for i in range(3):
+        p = root / f"FIX-{i}.json"
+        p.write_text(json.dumps({
+            "batch_id": f"FIX-{i}", "queue_type": "NORMAL", "region": "EUR", "universe": "TOP1200",
+            "dataset_id": "fundamental42", "settings": stage12_settings("EUR", "TOP1200"),
+            "simulation_mode": "QUICK",
+            "items": [{"expression": f"rank(field_{i*2})"}, {"expression": f"rank(field_{i*2+1})"}],
+        }), encoding="utf-8")
+        specs.append(p)
+    mgr = JobOSManager(db)
+    mgr.enqueue_job("FIX", "EUR job", "EUR", "TOP1200", "S12", "QUICK", "FIX-", 6, spec_paths=specs, auto_derive_s3=False)
+    old_spec = root / "OLD-0.json"
+    old_spec.write_text(json.dumps({
+        "batch_id": "OLD-0", "queue_type": "NORMAL", "region": "EUR", "universe": "TOP1200",
+        "dataset_id": "fundamental42", "settings": stage12_settings("EUR", "TOP1200"),
+        "simulation_mode": "QUICK",
+        "items": [{"expression": "rank(field_0)"}],
+    }), encoding="utf-8")
+    ledger = LedgerStore(db)
+    ledger.create_batch(
+        batch_id="OLD-0", hypothesis_id="h", queue_type="NORMAL", source_side="ADMIN_ORIGINAL",
+        region="EUR", universe="TOP1200", delay=1, simulation_mode="QUICK", slots_required=1,
+    )
+    ledger.update_batch_progress("OLD-0", "DONE", progress_url="/simulations/old-blocker")
+    mgr.enqueue_job("OLD", "Old job", "EUR", "TOP1200", "S12", "QUICK", "OLD-", 1, spec_paths=[old_spec], auto_derive_s3=False)
+    mgr.complete_job(mgr.start_job("OLD").job_id)
+    old_sub = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    ledger.upsert_sim_task({
+        "task_id": "OLD-0-000", "batch_id": "OLD-0", "payload_fingerprint": "fp-old",
+        "canonical_dedup_key": "dk-old", "source_side": "ADMIN_ORIGINAL", "queue_type": "NORMAL",
+        "region": "EUR", "universe": "TOP1200", "delay": 1, "simulation_mode": "QUICK",
+        "expression": "rank(field_0)", "settings_json": "{}", "status": "RESULTS_UNOBSERVED",
+        "reconcile_attempts": 1, "submitted_at_utc": old_sub,
+        "error_reason": f"{JOB_OS_COMPLETION_UNCONFIRMED}: restart",
+    })
+    ledger.close()
+    mgr.enqueue_job("AUTO-PC-1", "Auto PC", "EUR", "TOP1200", "EXCLUSIVE_PC", "PC", "PC-", 1,
+                    priority=1, handoff="NEXT_BATCH", alpha_ids=["Alpha1"], auto_pc=True)
+
+    posts: list = []
+    blocker_done = {"ready": False}
+    events: list[str] = []
+
+    class FakeSession:
+        def __init__(self, *, quota_observer=None):
+            self.quota_observer = quota_observer
+        def authenticate(self): pass
+        def start_background_monitors(self): pass
+        def close(self, *, wait_for_monitors=False): pass
+        def post(self, ep, *, json, **kw):
+            posts.append(json)
+            events.append(f"POST:{len(posts)}")
+            blocker_done["ready"] = True  # blocker finishes right after first batch posts
+            resp = requests.Response()
+            resp.status_code = 201
+            resp._content = b"{}"
+            resp.headers["Location"] = f"/fixture/{len(posts)}"
+            resp.headers["X-RateLimit-Remaining-Day"] = "1000"
+            if self.quota_observer:
+                self.quota_observer(ep, resp)
+            return resp
+        def get(self, ep, **kw):
+            resp = requests.Response()
+            resp.status_code = 200
+            if ep == "/simulations/old-blocker":
+                payload = {"status": "COMPLETE", "alpha": "OldAlpha"} if blocker_done["ready"] else {"progress": 0.35}
+            elif ep.startswith("/fixture/"):
+                payload = {"status": "COMPLETE", "children": ["C1", "C2"]}
+            elif ep.startswith("/simulations/"):
+                payload = {"alpha": ep.rsplit("/", 1)[-1] + "a"}
+            elif ep.startswith("/alphas/"):
+                payload = {"is": {"sharpe": 0.5, "fitness": 0.5, "checks": []}}
+            else:
+                resp.status_code = 404
+                payload = {}
+            resp._content = __import__("json").dumps(payload).encode("utf-8")
+            return resp
+
+    monkeypatch.setattr(daemon, "BrainAuthSession", FakeSession)
+    monkeypatch.setattr(job_os_exclusive_pc, "run_managed_pc",
+                        lambda q, j, r: (events.append(f"PC:{j.job_id}"), q.start_job(j.job_id), q.complete_job(j.job_id), {"state": "COMPLETED"})[-1])
+    # Expire pc_retry immediately so single_dispatch_state probes once blocker_done is True
+    orig_monotonic = daemon.time.monotonic
+    tick = {"n": 0}
+    def fast_monotonic():
+        tick["n"] += 1
+        return orig_monotonic() + tick["n"] * 40.0
+    monkeypatch.setattr(daemon.time, "monotonic", fast_monotonic)
+
+    daemon.run_job_os_loop(root, db, region_order=("EUR",), max_batches=2, post_stagger_sec=0)
+    assert events == ["POST:1", "PC:AUTO-PC-1", "POST:2"]
+    assert mgr.get_job("AUTO-PC-1").state == "COMPLETED"

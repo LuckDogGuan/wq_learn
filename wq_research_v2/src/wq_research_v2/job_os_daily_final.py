@@ -53,6 +53,12 @@ def is_safe_check_window(now: datetime | None = None) -> bool:
     """BRAIN /check and submit safe window: 20:00–12:45 CST (Asia/Shanghai)."""
     current = (now or datetime.now(timezone.utc)).astimezone(CST)
     return current.hour >= 20 or current.hour < 12 or (current.hour == 12 and current.minute < 45)
+
+
+def is_pc_skip_window(now: datetime | None = None) -> bool:
+    """Afternoon high-load window where BRAIN PC refresh is skipped: 13:00–17:00 CST."""
+    current = (now or datetime.now(timezone.utc)).astimezone(CST)
+    return 13 <= current.hour < 17
 OPEN_STATES = (
     "QUEUED", "PENDING_INPUT", "PENDING_SC", "PENDING_POOL", "PENDING_PC",
     "CHECK_STARTED", "PENDING_CHECK", "PENDING_FINAL", "WRITE_STARTED", "PENDING_READBACK",
@@ -436,7 +442,11 @@ class FinalPass:
     def verified_incumbent(self, aid: str, properties: dict) -> bool:
         row = self.incumbent(aid)
         if row is not None:
-            return row["state"] == "READY"
+            if row["state"] == "READY":
+                return True
+            if row["state"] == "QUEUED" and read_json(row["evidence_json"], {}).get("precheck_tagged"):
+                return True
+            return False
         synced = self.live.store.latest("tag_sync", aid)
         hard, sc, pc = (self.live.store.latest(stage, aid) for stage in ("ra_hard", "ra_sc", "ra_pc"))
         prior = self.live.store.latest("ra_final", aid)
@@ -506,7 +516,11 @@ class FinalPass:
                     proof["tag_sync"] = "READBACK_RECONCILED"
                     _store(self.db, self.day, peer_id, "CLUSTER_RESERVE", proof)
                 elif prior["state"] != "CLUSTER_RESERVE":
-                    expected = {"Useful"} if proof.get("historical_screen_run") else CLASSIFICATIONS["READY"]
+                    expected = (
+                        {"Useful"}
+                        if (proof.get("historical_screen_run") or proof.get("precheck_tagged"))
+                        else CLASSIFICATIONS["READY"]
+                    )
                     if not expected <= set(properties["tags"]) or number((properties.get("is") or {}).get("margin")) != proof.get("margin"):
                         return False
                     with self.db:
@@ -628,3 +642,160 @@ def run_daily_final(client, root: Path, ledger: LedgerStore | Path, ny_day: date
                 "cluster_reserve": states.get("CLUSTER_RESERVE", 0), "pending_replacements": replacements,
                 "states": states, "reasons": dict(reasons), "tag_sync": tags, "new_useful": shipments.get("NEW", 0),
                 "same_cluster_upgrades": shipments.get("REPLACEMENT", 0)}
+
+
+def tag_observed_pc_alphas(
+    client,
+    root: Path,
+    ledger: LedgerStore | Path,
+    ny_day: date | str,
+    alpha_ids: tuple[str, ...] | list[str],
+    *,
+    sc_cache: Path = SC_CACHE_DB_PATH,
+    deadline: datetime | None = None,
+) -> dict[str, object]:
+    """Immediately compute local SC, classify PC, and PATCH tags+alias with ZERO /check calls.
+
+    Used outside the 20:00–12:45 CST /check window so every 0-FAIL alpha with observed PC
+    gets tagged (Useful / ATOM_Useful / SC_PASS / SC_IS_HIGHT / PC_IS_HIGHT + SC/PC alias)
+    immediately for retention, while remaining QUEUED for formal /check once the safe window opens.
+    """
+    day = str(ny_day)
+    scoped_ids = tuple(dict.fromkeys(aid for aid in alpha_ids if aid))
+    if not scoped_ids:
+        return {"state": "NO_OBSERVED_ALPHAS", "tagged": {}, "errors": {}}
+    end_by = deadline or (datetime.now(timezone.utc) + timedelta(seconds=180))
+    tagged: dict[str, dict[str, object]] = {}
+    errors: dict[str, str] = {}
+    ledger_path = Path(ledger.db_path if isinstance(ledger, LedgerStore) else ledger)
+    with closing(_connect(ledger)) as db, closing(ScreenStore(ledger_path)) as screen, closing(LocalSCEngine(sc_cache)) as cache:
+        _capture(db, day, alpha_ids=scoped_ids)
+        live = ScreenEvidence(screen, client, cache, deadline=end_by)
+        validator = ExprValidator()
+        category_maps: dict[tuple[str, str], dict[str, str]] = {}
+        useful_pool: dict[str, list[str]] | None = None
+        placeholders = ",".join("?" for _ in scoped_ids)
+        rows = db.execute(f"""
+            SELECT t.*, f.state AS final_state, f.evidence_json
+            FROM sim_tasks t
+            LEFT JOIN job_os_daily_final f ON f.ny_day=? AND f.alpha_id=t.alpha_id
+            WHERE t.status='COMPLETED_FULL' AND t.simulation_mode='FULL' AND t.delay=1
+              AND t.alpha_id IN ({placeholders})
+            ORDER BY t.margin DESC, t.sharpe DESC, t.completed_at_utc DESC
+        """, (day, *scoped_ids)).fetchall()
+        seen: set[str] = set()
+        for row in rows:
+            if datetime.now(timezone.utc) >= end_by:
+                break
+            aid = row["alpha_id"]
+            if aid in seen:
+                continue
+            seen.add(aid)
+            saved = screen.db.execute("""
+                SELECT payload_json, observed_at_utc FROM screen_reads
+                WHERE alpha_id=? AND endpoint='pc' AND state='OK'
+                ORDER BY observed_at_utc DESC LIMIT 1
+            """, (aid,)).fetchone()
+            pc_data = read_json(saved["payload_json"], {}) if saved else {}
+            pc_val = number(pc_data.get("max"))
+            if pc_val is None or not (-1 <= pc_val <= 1):
+                errors[aid] = "PC_NOT_OBSERVED"
+                continue
+            _, details, _ = live.request(f"/alphas/{aid}")
+            if not details or details.get("id") != aid or details.get("status") != "UNSUBMITTED" or is_submitted(details):
+                errors[aid] = f"ALPHA_NOT_UNSUBMITTED:{details.get('status') if details else 'EMPTY'}"
+                continue
+            region, universe = row["region"], row["universe"]
+            source = read_json(row["settings_json"], {})
+            historical = check_rows({"checks": read_json(row["checks_json"], [])})
+            prelim_checks = merge_checks(historical, check_rows(details))
+            atom = infer_alpha_type(prelim_checks, detail=details) == "ATOM"
+            categories: list[str] = []
+            try:
+                if (region, universe) not in category_maps:
+                    category_maps[region, universe] = field_categories(root, region, universe)
+                categories = validated_categories(row["expression"], category_maps[region, universe], source, validator=validator)
+            except (ValueError, OSError, KeyError, TypeError):
+                categories = []
+            sc = live.sc(aid, region, day)
+            sc_val = number(sc.evidence.get("value"))
+            if sc_val is None:
+                errors[aid] = f"SC_UNOBSERVED:{sc.reason}"
+                continue
+            margin = number((details.get("is") or {}).get("margin"))
+            try:
+                pc_hist = parse_pc_histogram_records(pc_data)
+            except (TypeError, ValueError, IndexError, OverflowError, AttributeError):
+                pc_hist = {}
+            old_tags = list(details.get("tags") or [])
+            cat_tags = {f"RA_CAT_{cat.upper()}" for cat in categories}
+            classification = "SC_HIGH"
+            desired: set[str] = set()
+            if sc_val >= SC_LIMIT:
+                classification = "SC_BLOCKED"
+                desired = {"SC_IS_HIGHT"} | cat_tags
+            elif pc_val >= PC_LIMIT:
+                classification = "PC_RESCUE"
+                if pc_hist.get("decision") == "PC_RESCUE_NEAR_SPARSE":
+                    desired = {"SC_PASS", "RA_PC_RESCUE"} | cat_tags
+                else:
+                    desired = {"SC_PASS", "PC_IS_HIGHT"} | cat_tags
+            else:
+                if useful_pool is None:
+                    useful_pool = live.current_useful()
+                conflicts: dict[str, float] = {}
+                if useful_pool is not None:
+                    peers = useful_pool.setdefault(region, [])
+                    pnl = live.pnl(aid, day)
+                    for peer_id in peers:
+                        if peer_id == aid:
+                            continue
+                        pw = pair_value(aid, pnl, peer_id, live.pnl(peer_id, f"{day}-useful"), cache)
+                        if pw is not None and pw >= PAIR_LIMIT:
+                            conflicts[peer_id] = pw
+                runner_up = False
+                for peer_id in conflicts:
+                    _, peer, _ = live.request(f"/alphas/{peer_id}")
+                    peer_margin = number((peer.get("is") or {}).get("margin"))
+                    if peer_margin is not None and margin is not None and peer_margin >= margin:
+                        runner_up = True
+                        break
+                if runner_up:
+                    classification = "CLUSTER_RESERVE"
+                    desired = {"SC_PASS", "RA_CLUSTER_RESERVE"} | cat_tags
+                else:
+                    classification = "PRECHECK_USEFUL"
+                    desired = ({"Useful", "ATOM_Useful"} if atom else {"Useful"}) | cat_tags
+                    if useful_pool is not None and aid not in useful_pool.setdefault(region, []):
+                        useful_pool[region].append(aid)
+
+            merged_tags = list(dict.fromkeys(
+                [tag for tag in old_tags if tag not in RA_TAGS and not tag.startswith("RA_CAT_")] + sorted(desired)
+            ))
+            alias = format_sc_pc_alias(sc_val, pc_val)
+            target: dict[str, object] = {}
+            if set(merged_tags) != set(old_tags):
+                target["tags"] = merged_tags
+            if alias != details.get("name"):
+                target["name"] = alias
+            sync_state = "UNCHANGED"
+            if target:
+                decision = verified_tag_patch(live, aid, target, {"sc": sc_val, "pc": pc_val})
+                sync_state = decision.state
+            ev = read_json(row["evidence_json"], {}) if row["evidence_json"] else {}
+            ev.update(
+                sc=sc_val, pc=pc_val, pc_observed_at_utc=saved["observed_at_utc"],
+                pc_source="MANAGED_PC_REFRESH", pc_histogram=pc_hist,
+                alpha_type="ATOM" if atom else "RA", categories=categories, margin=margin,
+                precheck_tagged=(classification == "PRECHECK_USEFUL"),
+                precheck_classification=classification, precheck_tag_sync=sync_state,
+            )
+            if row["final_state"] is not None:
+                _store(db, day, aid, row["final_state"], ev)
+            tagged[aid] = {
+                "classification": classification, "sc": round(sc_val, 4), "pc": round(pc_val, 4),
+                "alias": alias, "tags": merged_tags, "tag_sync": sync_state,
+                "alpha_type": "ATOM" if atom else "RA", "margin": margin,
+            }
+        db.execute("PRAGMA wal_checkpoint(PASSIVE)")
+    return {"state": "PRECHECK_TAGGED_OUTSIDE_CHECK_WINDOW", "ny_day": day, "tagged": tagged, "errors": errors}

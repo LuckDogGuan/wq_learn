@@ -17,10 +17,13 @@ from wq_research_v2.sc_local import LocalSCEngine, parse_brain_pnl_payload
 READ_COOLDOWN_SECONDS = 300
 EVIDENCE_TTL_MINUTES = 30
 BUSY_DELAY_SECONDS = 10
-# PC（/correlations/prod）是异步计算，回测完成后最多约 5 分钟才出结果。
-# 按 attempts 递增退避重试，总覆盖 15+30+60+120+180 = 405s ≈ 6.75 分钟。
-PC_READ_BACKOFF = (15, 30, 60, 120, 180)
-PC_READ_MAX_ATTEMPTS = 6
+# PC（/correlations/prod）是异步计算，高峰期可能超过 10 分钟才出结果。
+# 按 attempts 递增退避重试，总覆盖 15+30+60+120+180*4 = 945s ≈ 15.75 分钟。
+PC_READ_BACKOFF = (15, 30, 60, 120, 180, 180, 180, 180)
+PC_READ_MAX_ATTEMPTS = 9
+# PnL（/recordsets/pnl）首次访问常返回 200 空体，通常 1–5s 内就绪；短退避防止 300s 冷却阻塞打标。
+PNL_READ_BACKOFF = (2, 3, 5, 10, 15)
+PNL_READ_MAX_ATTEMPTS = 6
 
 
 class ScreenEvidence:
@@ -148,6 +151,9 @@ class ScreenEvidence:
             # 200 空体 = PC 异步计算未完成，按 attempts 递增退避，覆盖约 5 分钟计算窗口
             cooldown = PC_READ_BACKOFF[min(attempts - 1, len(PC_READ_BACKOFF) - 1)]
             max_attempts = PC_READ_MAX_ATTEMPTS
+        elif kind == "pnl" and not usable and code == 200 and not data:
+            cooldown = PNL_READ_BACKOFF[min(attempts - 1, len(PNL_READ_BACKOFF) - 1)]
+            max_attempts = PNL_READ_MAX_ATTEMPTS
         state = "OK" if usable else ("PENDING" if attempts < max_attempts else "UNOBSERVED")
         with db:
             db.execute("""INSERT INTO screen_reads VALUES (?,?,?,?,?,?,?,?,?)
@@ -198,10 +204,31 @@ class ScreenEvidence:
 
     def pnl(self, alpha_id: str, revision: str):
         pnl = self.cache.get_cached_pnl(alpha_id)
-        if pnl is None:
+        if pnl is not None:
+            return pnl
+        for _ in range(PNL_READ_MAX_ATTEMPTS):
             self.read(alpha_id, "pnl", revision)
             pnl = self.cache.get_cached_pnl(alpha_id)
-        return pnl
+            if pnl is not None:
+                return pnl
+            saved = self.store.db.execute(
+                "SELECT state, http_status, payload_json, eligible_after_utc FROM screen_reads "
+                "WHERE alpha_id=? AND endpoint='pnl' AND source_revision=?",
+                (alpha_id, revision),
+            ).fetchone()
+            if (saved is None or saved["state"] != "PENDING" or saved["http_status"] != 200
+                    or read_json(saved["payload_json"], {}) != {} or not saved["eligible_after_utc"]):
+                break
+            eligible_at = datetime.fromisoformat(saved["eligible_after_utc"])
+            now = datetime.now(timezone.utc)
+            wait = (eligible_at - now).total_seconds()
+            if wait > 15:
+                break
+            if self.deadline is not None and now + timedelta(seconds=max(0.0, wait) + 1.0) >= self.deadline:
+                break
+            if wait > 0:
+                time.sleep(wait + 0.05)
+        return None
 
     def current_useful(self) -> dict[str, list[str]] | None:
         by_region = {}

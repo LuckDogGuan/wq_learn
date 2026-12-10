@@ -253,7 +253,8 @@ def test_invalid_pc_reaches_bounded_limit_and_next_candidate_runs(screening):
     assert run()["states"] == {"PENDING_PC": 1, "QUEUED": 1}
     with closing(final._connect(ledger)) as db, db:
         db.execute("""UPDATE job_os_daily_final SET evidence_json=json_set(evidence_json,
-            '$.pc_attempts', 5, '$.pc_eligible_after', '2000-01-01T00:00:00+00:00') WHERE alpha_id='invalid'""")
+            '$.pc_attempts', ?, '$.pc_eligible_after', '2000-01-01T00:00:00+00:00') WHERE alpha_id='invalid'""",
+            (final.PC_READ_MAX_ATTEMPTS - 1,))
     assert run()["states"] == {"PC_UNOBSERVED": 1, "READY": 1}
     assert ("GET", "/alphas/invalid/check") not in client.calls
     assert ("PATCH", "/alphas/later") in client.calls

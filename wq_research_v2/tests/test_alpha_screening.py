@@ -366,3 +366,52 @@ def test_busy_delay_applies_to_other_endpoints_without_overlapping(monkeypatch, 
         assert transport.get("/users/self/alphas").status_code == 503
         transport.get("/alphas/two")
         assert platform.calls == [("/alphas/one", 1000), ("/users/self/alphas", 1420), ("/alphas/two", 1430)]
+
+
+def test_pnl_retries_empty_200_warmup_without_long_cooldown(monkeypatch, tmp_path):
+    class Platform:
+        def __init__(self):
+            self.calls = 0
+
+        def get(self, endpoint, **kwargs):
+            self.calls += 1
+            if endpoint == "/alphas/fresh1/recordsets/pnl":
+                if self.calls == 1:
+                    r = requests.Response()
+                    r.status_code = 200
+                    r._content = b""
+                    return r
+                dates = pd.date_range("2026-01-01", periods=80).strftime("%Y-%m-%d").tolist()
+                return response(200, {"records": [[d, float(i)] for i, d in enumerate(dates)]})
+            if endpoint == "/alphas/emptyRec/recordsets/pnl":
+                return response(200, {"records": []})
+            raise AssertionError(endpoint)
+
+    sleeps = []
+    from wq_research_v2 import alpha_screen_evidence as ase_mod
+
+    base_now = datetime(2026, 12, 10, 6, 0, 0, tzinfo=timezone.utc)
+    clock_state = {"offset": 0.0}
+
+    class FakeDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            dt = base_now + timedelta(seconds=clock_state["offset"])
+            return dt if tz is None else dt.astimezone(tz)
+
+    def fake_sleep(seconds):
+        sleeps.append(seconds)
+        clock_state["offset"] += seconds
+
+    monkeypatch.setattr(ase_mod, "datetime", FakeDatetime)
+    monkeypatch.setattr(ase_mod.time, "sleep", fake_sleep)
+    platform = Platform()
+    with closing(ScreenStore(tmp_path / "screen.db")) as store, closing(LocalSCEngine(tmp_path / "cache.db")) as cache:
+        ev = ScreenEvidence(store, platform, cache, pace=0)
+        pnl = ev.pnl("fresh1", "rev1")
+        assert pnl is not None and len(pnl) == 80
+        assert len(sleeps) == 1 and 2.0 <= sleeps[0] <= 2.5
+        # Explicit {"records": []} must NOT retry in a tight loop
+        before = len(sleeps)
+        assert ev.pnl("emptyRec", "rev1") is None
+        assert len(sleeps) == before

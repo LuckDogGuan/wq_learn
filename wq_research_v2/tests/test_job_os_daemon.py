@@ -386,8 +386,9 @@ def test_theme_priority_mixes_unless_handoff_is_explicit(tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("blocked", [False, True])
 def test_automatic_pc_runs_after_submitted_wave_only_under_exclusive_lock(tmp_path, monkeypatch, blocked):
-    from wq_research_v2 import job_os_exclusive_pc
+    from wq_research_v2 import job_os_daily_final, job_os_exclusive_pc
 
+    monkeypatch.setattr(job_os_daily_final, "is_pc_skip_window", lambda *_a, **_kw: False)
     root, path, manager, _, control = job_fixture(tmp_path, batches=2)
 
     def enqueue_pc():
