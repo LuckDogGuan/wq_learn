@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import runpy
@@ -51,6 +52,20 @@ def test_cli_pause_status_and_remote_shell_quoting(tmp_path):
     assert "WorkingDirectory" in remote[2]
     with pytest.raises(ValueError, match="invalid SSH host"):
         ssh_command("-oProxyCommand=other", [])
+
+
+def test_scheduled_live_status_requires_service_and_fresh_progress():
+    script = Path(__file__).resolve().parents[2] / "scripts" / "ops" / "wq_os_ctl.py"
+    cli = runpy.run_path(str(script))
+    remote = cli["_ssh_command"]("guangzhou", ["--ssh", "guangzhou", "status", "--summary", "--require-live"],
+                                 require_service=True)[-1]
+    assert remote.startswith("systemctl is-active --quiet worldquant-route1-eur.service")
+    assert shlex.split(remote)[-2:] == ["status", "--summary"]
+    check = cli["_require_live_progress"]
+    now = datetime.now(timezone.utc)
+    check({"progress": {"observed_at_cst": now.isoformat()}})
+    with pytest.raises(ValueError, match="heartbeat is stale"):
+        check({"progress": {"observed_at_cst": (now - timedelta(minutes=17)).isoformat()}})
 
 
 def test_cli_status_summary_omits_job_details_and_counts_rows(tmp_path, capsys):

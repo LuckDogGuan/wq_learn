@@ -58,6 +58,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="action", required=True)
     status = commands.add_parser("status")
     status.add_argument("--summary", action="store_true", help="aggregate queue and limit drain blocker details")
+    status.add_argument("--require-live", action="store_true", help="reject a stopped Guangzhou service or a stale heartbeat")
     inventory = commands.add_parser("inventory", help="list recorded D1 evidence by region and candidate state")
     inventory.add_argument("--category", choices=("all", "ready", "improve", "pc-review", "tower", "hold"), default="all")
     inventory.add_argument("--region", type=str.upper)
@@ -142,7 +143,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _ssh_command(host: str, arguments: list[str]) -> list[str]:
+def _ssh_command(host: str, arguments: list[str], *, require_service: bool = False) -> list[str]:
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.@-]*", host):
         raise ValueError("invalid SSH host")
     forwarded = list(arguments)
@@ -153,14 +154,29 @@ def _ssh_command(host: str, arguments: list[str]) -> list[str]:
         if argument.startswith("--ssh="):
             del forwarded[index]
             break
+    if "--require-live" in forwarded:
+        forwarded.remove("--require-live")
     command = ('release=$(systemctl show worldquant-route1-eur.service -p WorkingDirectory --value) && '
                'test -n "$release" && cd "$release" && exec ' + shlex.join([*REMOTE_ENTRY, *forwarded]))
+    if require_service:
+        command = ('systemctl is-active --quiet worldquant-route1-eur.service || '
+                   '{ echo "Guangzhou JobOS service is not active" >&2; exit 2; }; ' + command)
     ssh = ["ssh"]
-    if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1":
+    if require_service or os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1":
         ssh.extend(["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"])
         if config := os.environ.get("WQ_AGY_SSH_CONFIG"):
             ssh.extend(["-F", config])
     return [*ssh, host, command]
+
+
+def _require_live_progress(status: dict) -> None:
+    observed_at = (status.get("progress") or {}).get("observed_at_cst")
+    if not observed_at:
+        raise ValueError("Guangzhou JobOS has not published a heartbeat")
+    age = (datetime.now(timezone.utc) - datetime.fromisoformat(observed_at)).total_seconds()
+    # JobOS can wait 15 minutes for a synchronous simulation poll.
+    if age > 16 * 60:
+        raise ValueError(f"Guangzhou JobOS heartbeat is stale: {observed_at}")
 
 
 def _set_runtime(control, args) -> dict:
@@ -401,6 +417,9 @@ def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
     parser = _parser()
     args = parser.parse_args(arguments)
+    require_live = args.action == "status" and args.require_live
+    if require_live and args.ssh != "guangzhou":
+        parser.error("--require-live requires --ssh guangzhou")
     receipt = None
     if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1":
         read_only = args.action in ("status", "inventory") or (
@@ -416,12 +435,14 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("Route 7: JobOS already returned a receipt for this run")
     try:
         if args.ssh:
-            command = _ssh_command(args.ssh, arguments)
-            timeout = 30 if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1" else None
-            if receipt is None:
+            command = _ssh_command(args.ssh, arguments, require_service=require_live or receipt is not None)
+            timeout = 30 if require_live or os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1" else None
+            if receipt is None and not require_live:
                 return subprocess.run(command, check=False, timeout=timeout).returncode
             completed = subprocess.run(command, stdout=subprocess.PIPE, encoding="utf-8", check=False, timeout=timeout)
-            if completed.returncode == 0:
+            if completed.returncode == 0 and require_live:
+                _require_live_progress(json.loads(completed.stdout))
+            if completed.returncode == 0 and receipt is not None:
                 job = json.loads(completed.stdout)
                 fields = ("job_id", "region", "universe", "stage_band", "state", "batch_prefix", "planned_items")
                 record = {key: job[key] for key in fields}
@@ -446,6 +467,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             result = _job_command(JobOSManager(args.db), control, args)
     except subprocess.TimeoutExpired:
+        if args.action == "status":
+            parser.exit(2, "JobOS SSH status request timed out.\n")
         parser.exit(2, "JobOS SSH request timed out; check the original job ID before sending anything again.\n")
     except (KeyError, OSError, ValueError, TypeError) as exc:
         parser.exit(2, f"{exc}\n")

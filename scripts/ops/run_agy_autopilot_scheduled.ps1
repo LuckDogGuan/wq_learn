@@ -8,7 +8,8 @@ param(
     [int]$MaxTurns = 4,
     [double]$MaxHours = 2.5,
     [int]$TurnTimeout = 1500,
-    [string]$DirectionFile = ""
+    [string]$DirectionFile = "",
+    [switch]$PreflightOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -42,6 +43,20 @@ try {
     Remove-Item Env:ANTIGRAVITY_AGENT -ErrorAction SilentlyContinue
     Remove-Item Env:ANTIGRAVITY_APP_DATA_DIR -ErrorAction SilentlyContinue
 
+    $LastLog = Join-Path $LogDir "last_scheduled_${SlotLabel}.log"
+    try {
+        $JobStatus = & python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary --require-live 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ($JobStatus -join "`n") }
+        $Progress = ($JobStatus -join "`n" | ConvertFrom-Json).progress
+        Write-SchedLog "JOBOS: state=$($Progress.state) observed=$($Progress.observed_at_cst) dispatch_remaining=$($Progress.usage.dispatch_remaining) api_remaining=$($Progress.usage.api_remaining) official_activity=$($Progress.usage.official_activity) official_activity_at=$($Progress.usage.official_activity_observed_at_utc) final=$($Progress.daily_final.state)"
+    } catch {
+        $Blocked = "WAITING_JOBOS: $($_.Exception.Message)"
+        Write-SchedLog $Blocked
+        Set-Content -LiteralPath $LastLog -Value $Blocked -Encoding UTF8
+        exit 2
+    }
+    if ($PreflightOnly) { exit 0 }
+
     $ArgsList = @(
         "scripts/ops/launch_agy_autopilot.py",
         "--mode", $Mode,
@@ -62,7 +77,6 @@ try {
         $ArgsList += "--force-sprint"
     }
 
-    $LastLog = Join-Path $LogDir "last_scheduled_${SlotLabel}.log"
     Write-SchedLog "START: mode=$Mode gens=$MaxGenerations turns=$MaxTurns hours=$MaxHours dir=$DirShort"
     Set-Content -Path $LastLog -Value "STATUS=RUNNING`nSTARTED_CST=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`nSLOT=$SlotLabel`nPID=$PID`nDIR=$DirShort" -Encoding UTF8
     $Output = & python @ArgsList 2>&1

@@ -28,7 +28,8 @@
    - 常规回测外层总计最多 4 槽，GLB 最多 3 槽，内批 4/6/8。仅在 GLB 高倍率主题活跃或用户点名时调度 GLB。
    - ARC 是人工独占试点。四个子区共用该账号回测资源，每次最多 1 个外槽，内批为 6 或 8。先暂停并排空本机和广州的常规回测、PC 与提交前检查，整批确认终态后再放下批。
 3. **AGY CLI 全自动执行与自动学习**
-   - 每轮先用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary` 读回现场，准备并校验作业后通过同一入口入队。每轮可交接一个 QUICK/FULL 作业，一个作业可绑定多个 spec。
+   - Windows 定时任务先用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary --require-live` 核对服务和快照，再启动 `agy.exe`。服务异常或快照过期时，在 `scheduler.log` 记录 `WAITING_JOBOS` 并结束该轮。入队前再核对服务，每轮最多交接一个已校验的 QUICK/FULL 作业。
+   - 巡检分别记录快照时间、JobOS 派发余额、平台余额、官方活动计数和正式终检状态。`Useful` 预检标签与 `READY` 台账状态分别汇报。
    - 广州 JobOS 接管取队列、回测切换与日终终检。路线⑦的控制入口拒绝暂停、恢复、运行独占 PC 和修改线上调度；已收到入队回执时，本轮直接收尾。回执不明确时按原 job ID 核对，下一巡检再读进展。
    - 常规 `agy.exe` 单轮上限 25 分钟。SSH 使用本机配置、非交互连接，单次请求上限 30 秒。换代交接固定五节、最多 40 行，保留作业 ID、回执、实证与下一步。
    - `EXCLUSIVE_PC` 是单独的人工排障入口。常规精选走 `S34/FULL`，广州日终流程在确认回测额度与在途收口后处理正式检查。ARC 也由人工单独安排。
