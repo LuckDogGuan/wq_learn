@@ -201,3 +201,12 @@
 - `[TRACK:agy_os_autopilot_v1]` 用户 15:54 指令"内槽稍微提高 1-2 个"（当时 GLB 为 **2 外槽 × 4 内槽**，目标 3×4；其他区混跑 4×8）。允许批量 `(4/6/8)` 下取 `4+2=6`（5 不可用）；GLB 批量为代码固定值 `JOB_OS_GLB_BATCH_SIZE`，`set-batch` 热调会被固定锁拒绝，故走"本地改常量 → 波次边界排空（16:05:21 `PAUSED`、在途 0）→ sha256 哈希校验安装（备份 `backups/glb_batch6_20261211`）→ 重启服务 → `set-batch --region GLB:6` 对齐存储 → `resume-all`"部署链。
 - `[TRACK:agy_os_autopilot_v1]` **16:08:33 CST 实测**：恢复后首个 `THEME-18-GLB-2716d77cf0e8461482-p8-011` 即 **6 条批**、`201` 受理、**零 429**；`region_batch_sizes.GLB=6` 回读确认，GLB 现为 **2 外槽 × 6 内槽**（`region_caps.GLB=2` 外槽未动，目标 3×6）。
 - `[TRACK:agy_os_autopilot_v1]` 仓库同步：`AGENTS.md` 红线行改 `GLB<=3 solo+6/batch`、[run_config.json](../goal/run_config.json) `region_batch_sizes/fixed_batch_sizes/hard_caps GLB=6 + solo_max_3x6 + 3×6 note`、`agy_autopilot.py` 巡检提示词、`test_repo_guardrails/test_agy_autopilot_and_mix/test_multiday_queue`（16 条按 6+6+4 拆批）对齐，全量 **341 通过**。风险提示：GLB 有"took too much resource"历史（INEFF-64/65/66），若 6 条批再发资源超限丢批则建议回落 4。
+
+## 2026-12-11 17:08–18:20 CST · 用户指令容量实验 3×6 / 3×8 / 2×8 三档实测 + 僵尸解锁 AUTO-PC + 定档 3×6
+
+- `[TRACK:agy_os_autopilot_v1]` **三档递进实测（用户 17:08 指令"找合适方式"）**：
+  - **Trial A · 3×6（17:10 热调 `set-slots GLB:3`，免重启）**：3 并发 6 条批稳定受理（7×201/0×429），4 批全 `COMPLETED_QUICK` **零资源报错**，耗时 152–316s，子并发 18/波 → **通过**；
+  - **Trial B · 3×8（17:29 排空部署常量 8，备份 `backups/glb_batch8_20261211`）**：平台受理无压力（8×201/0×429、3 并发 8 条批），但 **5 批落定 2 批 `RESULTS_UNOBSERVED` 资源超限 = 40%**，超 30% 红线 → **否决**；完成批耗时 141–289s；
+  - **Trial C · 2×8（17:47 热调回 `set-slots GLB:2`）**：窗口被 S34 派生 FULL 与 REF 作业占用，未采集到足量 8 条 QUICK 新样本；但 **INEFF-64 历史实锤**（12-10 19:22 同为 8 条批 × ~2 外槽：284/628 = 45.2% 资源超限）已足够否决 8 条容器 → **诊断结论：资源报错根因是 8 条单容器过重，与外槽数无关**。
+- `[TRACK:agy_os_autopilot_v1]` **定档 `3×6`（18:15 排空恢复部署常量 6 + `set-slots GLB:3`，与清僵尸合并同一暂停窗）**：有效吞吐 18/波 × 0 报错居首（2×6≈10、3×8≈14 且烧指纹、2×8 历史 45% 报错）。
+- `[TRACK:agy_os_autopilot_v1]` **关键解锁：AUTO-PC 被僵尸批卡死**：`S3-REF-380b…` FULL 完成后自动入队 `AUTO-PC-B-S3-REF-380b…-00000`（priority=1，自动 PC 管线本身工作正常），但排空门禁剩 2 个无 progress_url 的 completion-unconfirmed 僵尸批（`af37…p8-001/-005`，探针永远无从确认），守护自 17:58 起 `WAITING_FOR_JOB` 零发单。18:1x 以 `confirm-drained` 标准入口人工确认（各 4 行，证据：同代批次已 404/僵尸 DELETE 全数终局、无平台残留）→ 门禁清零，AUTO-PC 恢复独占运行后再回 3×6 常规波。
