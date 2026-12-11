@@ -24,7 +24,7 @@ def test_runtime_defaults_roundtrip_and_caps(tmp_path):
     updated = replace(default, paused=True, max_slots=2, region_caps={"glb": 4, "eur": 9})
     control.save(updated)
     assert control.load() == updated
-    assert control.load().region_caps == {"GLB": 2, "EUR": 4}
+    assert control.load().region_caps == {"GLB": 3, "EUR": 4}
     assert list(tmp_path.iterdir()) == [path]
     path.write_text('{"paused":"false"}', encoding="utf-8")
     with pytest.raises(ValueError, match="boolean"):

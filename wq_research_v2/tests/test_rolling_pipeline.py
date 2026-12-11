@@ -89,17 +89,16 @@ def test_weighted_semaphore_enforces_global_and_per_region_caps() -> None:
     assert sem2.try_acquire(1, region="USA") is True
     assert sem2.available == 0
 
-    # Hard thread ceiling: GLB <= 2 threads, other regions <= 4 threads (even with huge max_slots/max_per_region!)
+    # Regional thread ceilings also apply when the global capacity is larger.
     sem3 = WeightedSlotSemaphore(max_slots=12, max_per_region=8, region_caps={"GLB": 6, "USA": 6})
     assert sem3.region_caps["GLB"] == 2
     assert sem3.region_caps["USA"] == 4
-    # GLB allows up to 2 concurrent threads (4 slots at weight=2), 3rd GLB thread MUST be blocked!
-    assert sem3.try_acquire(2, region="GLB") is True
-    assert sem3.try_acquire(2, region="GLB") is True
+    for _ in range(2):
+        assert sem3.try_acquire(2, region="GLB") is True
     assert sem3.region_threads_in_flight("GLB") == 2
     assert sem3.try_acquire(2, region="GLB") is False
-    sem3.release(2, region="GLB")
-    sem3.release(2, region="GLB")
+    for _ in range(2):
+        sem3.release(2, region="GLB")
     # Non-GLB (USA) allows up to 4 concurrent threads, 5th USA thread MUST be blocked!
     for _ in range(4):
         assert sem3.try_acquire(1, region="USA") is True

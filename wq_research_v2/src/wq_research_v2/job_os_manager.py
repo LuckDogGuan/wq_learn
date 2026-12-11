@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from wq_research_v2.config_loader import LEDGER_DB_PATH
+from wq_research_v2.sim_runner import JOB_OS_GLB_BATCH_SIZE
 
 SIM_BANDS = ("S12", "S34")
 RUNNABLE = ("PENDING", "RUNNING")
@@ -25,7 +26,7 @@ class QueueCapacityError(ValueError):
 
 
 def job_os_batch_size(region: str, universe: str) -> int:
-    return 8
+    return JOB_OS_GLB_BATCH_SIZE if region.upper() == "GLB" else 8
 
 
 SCHEMA = """
@@ -534,7 +535,7 @@ class JobOSManager:
     ) -> list[ManagedJob]:
         """Select up to `max_slots` distinct-region runnable jobs for concurrent mixing.
 
-        GLB always runs solo (never mixed with other regions; max 2 outer slots x 8 inner slots).
+        GLB always runs solo.
         When GLB is top-priority/next scheduled, returns `[glb_job]` so the daemon runs it solo.
         When a non-GLB region leads, returns up to `max_slots` non-GLB regions strictly excluding GLB.
         """

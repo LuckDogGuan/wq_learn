@@ -36,6 +36,7 @@ class Transport:
         self.pc = {}
         self.histograms = {}
         self.empty_checks = set()
+        self.computing_checks = set()
         self.pending_diversity = set()
         self.fail_readback = set()
 
@@ -57,6 +58,11 @@ class Transport:
         if suffix == ["check"]:
             if aid in self.empty_checks:
                 return response({})
+            if aid in self.computing_checks:
+                self.computing_checks.remove(aid)
+                pending = response({})
+                pending.headers["Retry-After"] = "1"
+                return pending
             checks = CHECKS + [{"name": name, "result": "PASS"} for name in (
                 "SELF_CORRELATION", "PROD_CORRELATION", "REGULAR_SUBMISSION")]
             if aid in self.pending_diversity:
@@ -183,6 +189,7 @@ def test_local_precheck_closes_only_proven_blocks_and_honors_deadline(screening)
 def test_daily_final_reuses_fresh_managed_pc_but_still_runs_normal_check(screening):
     add, run, client, _, ledger = screening
     add("refreshed", .004, settings={**SETTINGS, "testPeriod": "P0Y0M"})
+    client.computing_checks.add("refreshed")
     with closing(ScreenStore(ledger.db_path)) as store, store.db:
         store.db.execute("INSERT INTO screen_reads VALUES (?,?,?,?,?,?,?,?,?)", (
             "refreshed", "pc", "OK", '{"max": 0.61}', "jobos-pc:request", 1, 200,
@@ -190,7 +197,7 @@ def test_daily_final_reuses_fresh_managed_pc_but_still_runs_normal_check(screeni
         ))
     assert run()["states"] == {"READY": 1}
     assert ("GET", "/alphas/refreshed/correlations/prod") not in client.calls
-    assert ("GET", "/alphas/refreshed/check") in client.calls
+    assert client.calls.count(("GET", "/alphas/refreshed/check")) == 2
     with closing(final._connect(ledger.db_path)) as db:
         proof = json.loads(db.execute("SELECT evidence_json FROM job_os_daily_final").fetchone()[0])
     assert proof["pc"] == .61

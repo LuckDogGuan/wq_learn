@@ -39,6 +39,7 @@ from wq_research_v2.auth_session import BrainAuthSession
 from wq_research_v2.batch_audit_logger import build_batch_audit_report, render_batch_audit_markdown
 from wq_research_v2.blacklist_registry import BlacklistRegistry
 from wq_research_v2.config_loader import LEDGER_DB_PATH
+from wq_research_v2.job_os_quota import QUOTA_RESERVATION_SQL
 from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.pc_breakout_lab import S3_ALPHA0_VERIFIED_FIELDS
 from wq_research_v2.quota_tracker import NY_TZ, QuotaTracker, current_est_platform_date
@@ -2353,9 +2354,11 @@ def _job_os_usage(ledger: LedgerStore, day: str) -> dict[str, Any]:
         counts = dict(ledger._conn.execute(
             "SELECT simulation_mode, COUNT(*) FROM ("
             "SELECT simulation_mode FROM sim_tasks WHERE submitted_at_utc >= ? AND submitted_at_utc < ? "
+            f"AND {QUOTA_RESERVATION_SQL} "
             "UNION ALL SELECT simulation_mode FROM sim_tasks "
             "WHERE est_platform_date = ? AND submitted_at_utc IS NULL AND status IN "
-            "('SUBMITTED','PENDING_RECONCILE','COMPLETED_QUICK','COMPLETED_FULL','RESULTS_UNOBSERVED')) "
+            "('SUBMITTED','PENDING_RECONCILE','COMPLETED_QUICK','COMPLETED_FULL','RESULTS_UNOBSERVED') "
+            f"AND {QUOTA_RESERVATION_SQL}) "
             "GROUP BY simulation_mode",
             (start_utc, end_utc, day),
         ).fetchall())
@@ -2593,6 +2596,7 @@ def run_job_os_loop(
         None, ledger, quota, blacklist_registry=BlacklistRegistry(ledger),
         max_slots=4, max_per_region=4, post_stagger_sec=post_stagger_sec, max_post_429_retries=0,
         poll_interval_sec=4.0, poll_timeout_sec=900.0, stall_timeout_sec=600.0,
+        glb_slot_weight=1,
     )
     callbacks = JobCallbackEngine(
         manager, root / "job_reports", inbox_dir=root / "normal_inbox",

@@ -612,7 +612,9 @@ def test_mid_wave_drain_probe_preempts_for_pending_auto_pc(tmp_path: Path, monke
     root = tmp_path / "job_os"
     db = tmp_path / "ledger.db"
     control = RuntimeControl(root / "runtime_control.json")
-    control.save(RuntimeSnapshot(max_slots=1))
+    # pc_skip_hours_cst=(13, 13) disables the real-clock afternoon PC skip window so the
+    # mid-wave AUTO-PC preemption is deterministic whenever the suite runs.
+    control.save(RuntimeSnapshot(max_slots=1, pc_skip_hours_cst=(13, 13)))
     metadata = root / "metadata"
     metadata.mkdir(parents=True)
     (metadata / "EUR.json").write_text(json.dumps({

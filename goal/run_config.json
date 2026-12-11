@@ -62,8 +62,8 @@
   "concurrency_limits": {
     "glb_max_threads": 3,
     "other_regions_max_threads": 4,
-    "enforced_in_code": "wq_research_v2/src/wq_research_v2/sim_runner.py (MAX_THREADS_GLB=2, MAX_THREADS_OTHER_REGION=4) & daemon_ra_runner.py (parse_region_caps)",
-    "rule": "GLB 最多 2 个外层槽且固定内层 8 条、单独运行绝不混区；其他所有地区最多 4 个外层槽（严禁突破）"
+    "enforced_in_code": "wq_research_v2/src/wq_research_v2/sim_runner.py (JOB_OS_GLB_MAX_THREADS=3, JOB_OS_GLB_BATCH_SIZE=4, MAX_THREADS_OTHER_REGION=4)",
+    "rule": "GLB 单区运行，最多 3 个外层槽、每批固定 4 条。全局最多 4 个外层槽。"
   },
   "schedule_and_redundancy": {
     "sa_review_interval_minutes": 35,
@@ -310,11 +310,11 @@
     "batch_size_policy": {
       "allowed_values": [4, 6, 8],
       "default_batch_size": 8,
-      "region_batch_sizes": {"GLB": 8},
-      "fixed_batch_sizes_by_region": {"GLB": 8},
-      "hard_caps_by_region": {"GLB": 8},
-      "glb_cap_rationale": "2026-12-10 用户定死策略：GLB 外层最多 2 槽、内层固定 8 槽且单独运行绝不与其他地区混区，避免慢速 GLB 拖死快区并发槽位。",
-      "cli": "python scripts/ops/wq_os_ctl.py --ssh guangzhou set-batch --size 8 --region GLB:8"
+      "region_batch_sizes": {"GLB": 4},
+      "fixed_batch_sizes_by_region": {"GLB": 4},
+      "hard_caps_by_region": {"GLB": 4},
+      "glb_cap_rationale": "2026-12-11 调整为 GLB 单区最多 3 个外槽、每批固定 4 条，以降低单批资源压力。",
+      "cli": "python scripts/ops/wq_os_ctl.py --ssh guangzhou set-batch --size 8 --region GLB:4"
     },
     "auto_exclusive_pc_policy": {
       "enabled": true,
@@ -334,12 +334,12 @@
       "atom_vs_ra": "严格区分单数据集 ATOM（验 LOW_2Y_SHARPE、跳 IS_LADDER_SHARPE、成单标 Useful+ATOM_Useful）与多数据集 RA（验 IS_LADDER_SHARPE、跳 LOW_2Y_SHARPE、成单标 Useful）；自动忽略 sim 阶段 DATA_DIVERSITY=PENDING 与 HT_*/CLUSTER_TEST 非阻断项。",
       "region_hard_checks": {
         "ASI": ["LOW_ASI_JPN_SHARPE", "LOW_ROBUST_UNIVERSE_SHARPE(.WITH_RATIO)", "LOW_ROBUST_UNIVERSE_RETURNS", "maxTrade=ON", "no_hump"],
-        "GLB": ["LOW_GLB_AMER_SHARPE", "LOW_GLB_APAC_SHARPE", "LOW_GLB_EMEA_SHARPE", "solo_max_2x8", "TOPDIV3000禁STATISTICAL/CROWDING/SLOW"],
+        "GLB": ["LOW_GLB_AMER_SHARPE", "LOW_GLB_APAC_SHARPE", "LOW_GLB_EMEA_SHARPE", "solo_max_3x4", "TOPDIV3000禁STATISTICAL/CROWDING/SLOW"],
         "CHN": ["Sharpe>=2.08", "Returns>=8%", "LOW_RETURNS", "LOW_ROBUST_UNIVERSE_*", "禁盲翻"],
         "OTHERS": ["EUR/USA/GBR/IND/HKG/KOR/DEU/JPN/AMR 按各区 Margin 底线与 maxTrade 要求执行"]
       }
     },
-    "multi_region_mix_note": "永久铁律（总在途 = 外层并发槽 × 内层每批条数）：外层并发槽 max_slots 严格锁定 <=4 槽；GLB 定死外层最多 2 槽、内层固定 8 槽且单独运行绝不混区；非 GLB 快区各<=4 槽且可在 set-mix on 下互混满载 4 槽（内批 4/6/8，默认 8 条/批），兼顾稳定性并打满 4,800 日额。",
+    "multi_region_mix_note": "全局外层最多 4 槽。GLB 按 3×4 独立调度。其他地区可混跑，内批允许 4/6/8，默认 8 条/批。",
     "stage12_range": [2000, 2500],
     "stage34_range": [1500, 2000],
     "inspect_cron": "10 8,13,19 * * *",

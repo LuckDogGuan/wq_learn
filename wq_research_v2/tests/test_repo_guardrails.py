@@ -98,6 +98,7 @@ def test_d1_only_and_decision3_enforced_in_validator() -> None:
 
 def test_region_concurrency_caps_glb_3_others_4() -> None:
     from wq_research_v2.runtime_control import RuntimeSnapshot
+    from wq_research_v2.sim_runner import SimRunner
 
     assert max_threads_for_region("GLB") == 2
     for reg in ("EUR", "USA", "GBR", "IND", "ASI", "CHN"):
@@ -106,7 +107,13 @@ def test_region_concurrency_caps_glb_3_others_4() -> None:
     sem = WeightedSlotSemaphore(max_slots=8, region_caps={"GLB": 8, "EUR": 8})
     assert sem.region_caps["GLB"] == 2
     assert sem.region_caps["EUR"] == 4
-    assert RuntimeSnapshot(region_batch_sizes={"GLB": 4}).effective_batch_size("GLB") == 8
+    assert RuntimeSnapshot(region_batch_sizes={"GLB": 8}).effective_batch_size("GLB") == 4
+    runner = SimRunner(None, None, None, max_slots=4, max_per_region=4, glb_slot_weight=1)
+    weight = runner.slot_weight_for_region("GLB")
+    for _ in range(3):
+        assert runner.semaphore.try_acquire(weight, region="GLB")
+    assert runner.semaphore.available == 1
+    assert not runner.semaphore.try_acquire(weight, region="GLB")
 
     # Permanent Scheme B iron rule: JobOS outer concurrent slots strictly <= 4
     with pytest.raises(ValueError, match="1 to 4"):

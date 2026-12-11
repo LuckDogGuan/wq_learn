@@ -52,6 +52,24 @@ class _MockClient:
         return _MockResponse(404, {})
 
 
+@pytest.mark.parametrize(("retry_after", "expected_wait"), [("1", 4.0), ("5", 5.0)])
+def test_progress_poll_uses_configured_minimum_and_platform_hint(monkeypatch, retry_after, expected_wait):
+    client = _MockClient()
+    responses = iter([
+        _MockResponse(200, {"status": "RUNNING"}, {"Retry-After": retry_after}),
+        _MockResponse(200, {"status": "COMPLETE", "alpha": "AID001"}),
+    ])
+    waits = []
+    monkeypatch.setattr(client, "get", lambda *args, **kwargs: next(responses))
+    monkeypatch.setattr("wq_research_v2.sim_runner.time.sleep", waits.append)
+    runner = SimRunner(client, None, QuotaTracker(), poll_interval_sec=4.0)
+
+    result = runner._poll_progress_raw([], "/simulations/SIM1")
+
+    assert result["kind"] == "DONE"
+    assert waits == [expected_wait]
+
+
 def test_weighted_slot_semaphore_glb_consumes_two_slots() -> None:
     sem = WeightedSlotSemaphore(max_slots=4)
     assert sem.acquire(weight=2, timeout=0.1) is True

@@ -25,11 +25,11 @@
    - **本地溢出兜底 `workbuddy-local`（`http://127.0.0.1:7863/v1`）**：凭据仅存仓库外 `~/.gemini/config/workbuddy_local.env`（严禁入库）；当 DSH 额度吃紧或 429 时，探测 `127.0.0.1:7863/v1` 可用后动态切入 `workbuddy/deepseek-v4-pro` / `flash` 接力。
 2. **后台 Job-OS 多地区混跑（解决 GLB 慢、打满 4,800 日额）**
    - 开启混跑：`python scripts/ops/wq_os_ctl.py [--ssh guangzhou] set-mix on`
-   - 常规回测外层总计最多 4 槽，GLB 最多 3 槽，内批 4/6/8。仅在 GLB 高倍率主题活跃或用户点名时调度 GLB。
+   - 常规回测外层总计最多 4 槽。GLB 单独运行，最多 3 个外槽、每批固定 4 条。其他地区内批 4/6/8。仅在 GLB 高倍率主题活跃或用户点名时调度 GLB。
    - ARC 是人工独占试点。四个子区共用该账号回测资源，每次最多 1 个外槽，内批为 6 或 8。先暂停并排空本机和广州的常规回测、PC 与提交前检查，整批确认终态后再放下批。
 3. **AGY CLI 全自动执行与自动学习**
    - Windows 定时任务先用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary --require-live` 核对服务和快照，再启动 `agy.exe`。服务异常或快照过期时，在 `scheduler.log` 记录 `WAITING_JOBOS` 并结束该轮。入队前再核对服务，每轮最多交接一个已校验的 QUICK/FULL 作业。
-   - 巡检分别记录快照时间、JobOS 派发余额、平台余额、官方活动计数和正式终检状态。`Useful` 预检标签与 `READY` 台账状态分别汇报。
+   - 巡检分别记录快照时间、JobOS 派发余额、平台请求头当日最低余额、官方活动计数和正式终检状态。`Useful` 预检标签与 `READY` 台账状态分别汇报。
    - 广州 JobOS 接管取队列、回测切换与日终终检。路线⑦的控制入口拒绝暂停、恢复、运行独占 PC 和修改线上调度；已收到入队回执时，本轮直接收尾。回执不明确时按原 job ID 核对，下一巡检再读进展。
    - 常规 `agy.exe` 单轮上限 25 分钟。SSH 使用本机配置、非交互连接，单次请求上限 30 秒。换代交接固定五节、最多 40 行，保留作业 ID、回执、实证与下一步。
    - `EXCLUSIVE_PC` 是单独的人工排障入口。常规精选走 `S34/FULL`，广州日终流程在确认回测额度与在途收口后处理正式检查。ARC 也由人工单独安排。

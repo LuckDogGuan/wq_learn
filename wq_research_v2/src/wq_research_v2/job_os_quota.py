@@ -14,6 +14,8 @@ from wq_research_v2.quota_tracker import NY_TZ, current_est_platform_date
 ACTIVITY_ENDPOINT = "/users/self/activities/simulations"
 ACTIVITY_REFRESH_SECONDS = 300
 PLATFORM_DAILY_RESERVE = 200
+# A final POST 429 has no simulation receipt. Keep the ledger row for audit only.
+QUOTA_RESERVATION_SQL = "(status <> 'RESULTS_UNOBSERVED' OR COALESCE(error_reason, '') <> 'Unobserved after 1 reconcile: POST HTTP 429')"
 
 
 def _day_bounds(day: str) -> tuple[str, str]:
@@ -228,15 +230,17 @@ class JobOSQuota:
     def _attempts_since(self, day: str, timestamp: str) -> int:
         start, end = _day_bounds(day)
         return self.ledger._conn.execute(
-            "SELECT COUNT(*) FROM sim_tasks WHERE submitted_at_utc >= ? AND submitted_at_utc < ?",
+            "SELECT COUNT(*) FROM sim_tasks WHERE submitted_at_utc >= ? AND submitted_at_utc < ? "
+            f"AND {QUOTA_RESERVATION_SQL}",
             (max(timestamp, start), end),
         ).fetchone()[0]
 
     def _header_reservations(self, day: str, header_at: str) -> int:
         start, end = _day_bounds(day)
         return self.ledger._conn.execute(
-            """SELECT COUNT(*) FROM sim_tasks
+            f"""SELECT COUNT(*) FROM sim_tasks
             WHERE submitted_at_utc >= ? AND submitted_at_utc < ?
+              AND {QUOTA_RESERVATION_SQL}
               AND (submitted_at_utc >= ? OR status IN ('SUBMITTED', 'PENDING_RECONCILE'))""",
             (start, end, header_at),
         ).fetchone()[0]

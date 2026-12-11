@@ -11,14 +11,15 @@ from pathlib import Path
 
 from wq_research_v2.config_loader import DATA_DIR, LEDGER_DB_PATH
 from wq_research_v2.job_os_manager import DailyStageBudget
-from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED, max_threads_for_region
+from wq_research_v2.sim_runner import (
+    JOB_OS_COMPLETION_UNCONFIRMED, JOB_OS_GLB_BATCH_SIZE, JOB_OS_GLB_MAX_THREADS, max_threads_for_region,
+)
 
 DEFAULT_CONTROL_PATH = DATA_DIR / "job_os" / "runtime_control.json"
 PLATFORM_LOCK_FILENAME = "platform_worker.lock.db"
 ALLOWED_BATCH_SIZES = (4, 6, 8)
-# Operator iron rule: GLB runs solo (never mixed) with max 2 outer slots and fixed 8 inner slots.
-FIXED_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": 8}
-MAX_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": 8}
+FIXED_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": JOB_OS_GLB_BATCH_SIZE}
+MAX_BATCH_SIZE_BY_REGION: dict[str, int] = dict(FIXED_BATCH_SIZE_BY_REGION)
 
 
 class WorkerPoolBusyError(ValueError):
@@ -128,7 +129,7 @@ class RuntimeSnapshot:
             if not isinstance(region, str) or not region.strip() or type(cap) is not int or cap < 1:
                 raise ValueError("region caps require a region and a positive integer")
             region = region.strip().upper()
-            caps[region] = min(cap, max_threads_for_region(region))
+            caps[region] = min(cap, max_threads_for_region(region, glb_max_threads=JOB_OS_GLB_MAX_THREADS))
         object.__setattr__(self, "region_caps", caps)
         if not isinstance(self.region_batch_sizes, dict):
             raise ValueError("region_batch_sizes must be an object")

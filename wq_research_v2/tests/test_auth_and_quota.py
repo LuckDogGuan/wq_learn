@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+from email.utils import format_datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -9,7 +10,7 @@ import pytest
 
 from wq_research_v2.auth_session import BiometricsRequiredError, BrainAuthSession
 from wq_research_v2.ledger_store import LedgerStore
-from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date
+from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date, extract_ratelimit_headers
 
 
 class _FakeResp:
@@ -41,7 +42,12 @@ def test_quota_tracker_records_headers_and_share_core_429_backoff(tmp_path: Path
     ledger = LedgerStore(tmp_path / "ledger.db")
     sleeps: list[float] = []
     now = [100.0]
-    qt = QuotaTracker(ledger, clock=lambda: now[0], sleeper=lambda s: sleeps.append(s))
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    qt = QuotaTracker(ledger, clock=lambda: now[0], sleeper=sleep)
 
     # Normal 201 captures limit/remaining/reset
     snap1 = qt.observe_response(
@@ -58,10 +64,51 @@ def test_quota_tracker_records_headers_and_share_core_429_backoff(tmp_path: Path
     assert waited == pytest.approx(12.0, abs=0.1)
     assert sleeps and sleeps[-1] == pytest.approx(12.0, abs=0.1)
 
-    # 429 with no headers uses Share Core ladder (attempt 1 -> 10s)
-    snap3 = qt.observe_response("/simulations", _FakeResp(429, {}))
-    assert qt.compute_wait_seconds(snap3, attempt=1) == 10.0
+    qt.observe_response("/simulations/running-batch", _FakeResp(200))
+    qt.observe_response("/simulations", _FakeResp(429))
+    assert qt.wait_if_circuit_open() == 30.0
+    qt.observe_response("/simulations", _FakeResp(201))
+    qt.observe_response("/simulations", _FakeResp(429))
+    assert qt.wait_if_circuit_open() == 10.0
     ledger.close()
+
+
+def test_sim_post_wait_honors_long_platform_hints_and_grows_without_headers():
+    now = datetime.datetime(2026, 12, 11, 5, 0, tzinfo=datetime.timezone.utc)
+    retry_at = format_datetime(now + datetime.timedelta(seconds=420), usegmt=True)
+    qt = QuotaTracker()
+    for headers in ({"Retry-After": "420", "X-RateLimit-Reset": "60"}, {"Retry-After": retry_at}):
+        hint = extract_ratelimit_headers("/simulations", 429, headers, now_utc=now)
+        assert qt.compute_wait_seconds(hint) == 420.0
+    no_hint = extract_ratelimit_headers("/simulations", 429, {}, now_utc=now)
+    assert [qt.compute_wait_seconds(no_hint, attempt) for attempt in range(6)] == [10, 30, 60, 120, 240, 240]
+
+
+def test_cooldown_rechecks_new_wait_and_yields_to_a_stop():
+    now = [0.0]
+
+    def sleep(seconds):
+        now[0] += seconds
+        if now[0] == 10.0:
+            qt.observe_response("/simulations", _FakeResp(429))
+
+    qt = QuotaTracker(clock=lambda: now[0], sleeper=sleep)
+    qt.observe_response("/simulations", _FakeResp(429))
+    assert qt.wait_if_circuit_open(should_stop=lambda: now[0] >= 10) == 10.0
+    assert qt.wait_if_circuit_open() == 30.0
+
+
+def test_progress_query_keeps_its_own_retry_after_during_simulation_post_backoff():
+    now = [0.0]
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    qt = QuotaTracker(clock=lambda: now[0], sleeper=sleep)
+    qt.observe_response("/simulations", _FakeResp(429, {"Retry-After": "240"}))
+    qt.observe_response("/simulations/running-batch", _FakeResp(429, {"Retry-After": "5"}))
+    assert qt.wait_if_circuit_open(simulation_post=False) == 5.0
+    assert qt.wait_if_circuit_open() == 235.0
 
 
 def test_auth_session_blocks_submit_and_unconfirmed_patch_and_handles_biometrics() -> None:

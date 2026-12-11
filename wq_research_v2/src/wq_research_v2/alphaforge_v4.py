@@ -786,6 +786,22 @@ def locate_agy_executable() -> Optional[str]:
     return None
 
 
+HANDOFF_VERDICT_MAX_CHARS = 200
+
+
+def _compact_case_verdict(verdict: Any, max_chars: int = HANDOFF_VERDICT_MAX_CHARS) -> str:
+    """Collapse and truncate a ledger verdict so the startup handoff stays a compact pointer.
+
+    The handoff only points readers at full ledger entries by `case_id`; unbounded
+    verdict text (e.g. multi-clause INEFF case write-ups) would blow the <5000-byte
+    CLI output budget that `forge handoff` promises.
+    """
+    text = " ".join(str(verdict or "").split())
+    if len(text) <= max_chars:
+        return text
+    return text[:max_chars].rstrip() + "…"
+
+
 def build_startup_handoff() -> dict[str, Any]:
     """Project the current direction and latest cases without loading full logs into the prompt."""
     config = json.loads((REPO_ROOT / "goal/run_config.json").read_text(encoding="utf-8-sig"))
@@ -802,7 +818,10 @@ def build_startup_handoff() -> dict[str, Any]:
             for batch in inspection.get("closed_wave", [])
         ],
         "latest_cases": {
-            kind: [{key: case[key] for key in ("case_id", "verdict")} for case in ledger[kind][-3:]]
+            kind: [
+                {"case_id": case["case_id"], "verdict": _compact_case_verdict(case.get("verdict"))}
+                for case in ledger[kind][-3:]
+            ]
             for kind in ("effective_cases", "ineffective_cases")
         },
     }

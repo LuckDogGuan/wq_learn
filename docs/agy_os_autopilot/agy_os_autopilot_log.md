@@ -134,3 +134,64 @@
     - `-001`（8 FULL）：围绕 `omRgx305` 沿 `Fitness = Sharpe * sqrt(|Returns| / max(TO, 0.125))` 拐点单轴攻克 **双2（`Fit>2.00`）+ `Mgn>=10bp`**（`ts_zscore(252/504)`、`d=0/5`、`signed_power(1.5/2.0)`、`SECTOR` 中性化、`sector` 分组）；
     - `-002`（8 FULL）：4 条高胜率变体（`W252+d0/d5`、`ts_rank(126)`、低 SC 对偶 `reverse(min(rank(reverse(A)), rank(reverse(B))))`）+ 4 条正交低 PC 高 Margin 2.0× 塔 pair（`model39` 17.7bp / `model25` 51.6bp / `risk60` 59.6bp × `imb5(126)`）。
 - `[TRACK:agy_os_autopilot_v1]` **下轮观察点**：① 核对今晚 `20:00 CST` 广州日终终检对 `omRgx305`/`YP8gVVEA`/`2r9Ngg65` 的正式 `READY` 收口；② 读回 `S3-ASI-OMRG-D2-MGN10-20261210` 16 条 FULL 验收双2 + `>=10bp` 簇升级与第二正交低 PC 簇；③ 下轮将满 `36.0h` 触发最高优先级模板审计轮动，并复查 GLB `batch=8` 资源报错率是否回落。
+
+
+---
+
+## 2026-12-11 08:25 CST · 常规巡检 + `omRgx305` 正式 `READY=1` 落袋 (`EFF-62`) + 昨日冻结根因排雷 (`INEFF-65`) + `ASI.json` 全验 V2 重投 (`S3-ASI-OMRG-D2-MGN10-V2-20261211`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实况与额度巡检**（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `8.84h`）：
+  - **快照与运行态**：首次巡检快照 `2026-12-11T07:59:37+08:00` → 入队前复核快照 `2026-12-11T08:22:09+08:00`，服务 `RUNNING`（`paused=false, max_slots=4, GLB_cap=2, 其余=4, mix=on, batch=8, GLB_batch=8, daily_final_enabled=true`）；
+  - **分口径余额与活动**：`dispatch_remaining = 592 → 336`（`daily_used = 4,208 → 4,464 / 4,800`，其中 `stage12 = 4,143 → 4,399`、`stage34 = 65`，距 `13:00 CST` 换日约 `4.6h`）、平台请求头当日最低余额 `api_remaining = 4,826`、官方活动计数 `official_activity = 1,692`（`fresh=true`，观测于 `2026-12-10T22:23:43Z`）；
+  - **队列深度**：余量 `19,961` 条（`remaining_days = 5.68d`, `runway_days = 4.16d`, `refill_needed = false`：GLB `8,042` / EUR `6,220` / USA `4,768` / ASI `811`），暂无需 S12 补队。
+  - **终检状态与可交库存（正式 `READY` 与 `Useful` 预检分开汇报）**：
+    - **日终终检**：`job_os_daily_final`（`ny_day=2026-12-10`）状态 `PENDING`（`candidates=277, processed=1, QUEUED=273, READY=1, CLUSTER_RESERVE=1, PC_RESCUE=1, PYRAMID_BLOCKED=1, tag_sync.SYNCED=3, same_cluster_upgrades=1`）；
+    - **正式 `READY = 1`（`inventory --category ready`）**：**`omRgx305`**（`ASI/MINVOL1M`, `fundamental44+imbalance5`, `2.0×` 塔 `ASI/D1/IMBALANCE + ASI/D1/FUNDAMENTAL`，`Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, SC=0.1376, PC=0.5509`，`formal_state=READY` 于 `2026-12-10T15:35:43Z`；`pc.status=STALE` / `pc_refresh_due=true` 需提交前现场确认 PC）；
+    - **`Useful` 预检标签单独汇报**：`omRgx305`（`PRECHECK_USEFUL` + `readback_tags=['RA_CAT_FUNDAMENTAL', 'RA_CAT_IMBALANCE', 'RA_READY', 'Useful']`）、`YP8gVVEA`（`PRECHECK_USEFUL` 预检后归入 `CLUSTER_RESERVE`，`readback_tags=['RA_CAT_FUNDAMENTAL', 'RA_CAT_IMBALANCE', 'RA_CLUSTER_RESERVE', 'SC_PASS']`）、`XgN3nJY0`（`PRECHECK_USEFUL` 后 `PYRAMID_BLOCKED`）；
+    - **`pc-review = 4`（含双2 置顶）**：**【双2】`MPd1216k`**（`GLB/TOPDIV3000`, `dl_riskfree_returns`, `Sh=2.35, Fit=2.18, TO=14.94%, Mgn=17.23bp, 2Y=2.62, EMEA=1.18 PASS`, `SC=0.3519, PC=0.8385`, `PC_RESCUE`, `rescue_eligible=False`）、`WjYxmdWd`（`EUR/TOP1200`, `2.0×`, `PC=0.7295`）、`YP8gVVEA`（`ASI`, `CLUSTER_RESERVE`, `PC=0.5266`）、`2r9Ngg65`（`ASI`, `QUEUED`, `PC=0.5041`）；`improve = 6,774`。
+- `[TRACK:agy_os_autopilot_v1]` **实证归因与唯一主卡点定位（`EFF-62` / `INEFF-65`）**：
+  - **昨日冻结根因**：`S3-ASI-OMRG-D2-MGN10-20261210` 于 `2026-12-10T15:16:27Z` 启动 0.09s 即 `FROZEN`（`Missing category evidence for region_value_momentum_rank_float`），实查确认 `-002.json` 中 3 个 `model39/model25` 字段不在广州实盘 `/root/worldquont/data/job_os/metadata/ASI.json`（961 字段）中，导致 16 条实验 `0/16` 未跑；
+  - **GLB 通道观测**：夜间 GLB 小批 `S3-REF-*` 虽 15/19 完结且 `MPd1216k` 以 `COUNTRY + group_neutralize(..., country)` 首次破 `EMEA=1.18`，但单字段 `20d` 概率标签 `PC=0.8385` 强拥挤，且近 6h GLB `batch=8` QUICK 仍有 `1,448` 次 `HTTP 429` + `584` 次资源超限报错，故本轮锁定 `ASI/MINVOL1M` 零报错通道解冻重投。
+- `[TRACK:agy_os_autopilot_v1]` **标准入口已入队（1 项，2×8=16 FULL，`priority=1`, `handoff=NEXT_BATCH`）**：
+  - **Job ID**：`S3-ASI-OMRG-D2-MGN10-V2-20261211` | **地区/池**：`ASI/MINVOL1M` | **状态**：`PENDING`（`2026-12-11T00:24:26.568815Z` 广州收执）
+  - **设计**（[PLAN.md](specs/20261211_asi_omrg_d2_mgn10_v2/PLAN.md)，16/16 通过本地 `ExprValidator` + 广州实盘 `_validate_normal_spec` + `/root/worldquont/data/job_os/metadata/ASI.json` `validated_categories` + `LedgerStore.has_completed_fingerprint` `errs=0, fp_dups=0`）：
+    - `-001`（8 FULL）：`omRgx305` 单轴攻双2（`Fit>2.00`）+ `Mgn>=10bp`（`W252/W504`, `d=0/5`, `signed_power 1.5/2.0`, `SECTOR`, `sector`）；
+    - `-002`（8 FULL）：4 条高胜率变体（`W252+d0/d5`, `ts_rank(126)`, 对偶 `reverse(min(rank(reverse(A)), rank(reverse(B))))`）+ 4 条 `ASI.json` 已验正交点塔 pair（`shortinterest5` `max_price_decrease_ratio` × `imb5(126/252)`，`risk60` `lending_fee_bid_rate` × `imb5(126/252)`）。
+- `[TRACK:agy_os_autopilot_v1]` **下轮观察点**：13:10 CST 换日后巡检读回 `S3-ASI-OMRG-D2-MGN10-V2-20261211` 16 条 FULL 实测（验收双2 + `>=10bp` 同簇升级及第二正交低 PC 点塔簇），并跟进 `omRgx305` 提交前 PC 刷新状态与 GLB 批8 通道报错率变化。
+
+---
+
+## 2026-12-11 12:12 CST · 常规巡检 + `GLB batch=8` 占槽 93% HTTP 429 级联风暴定位 (`INEFF-66`) + 保护指纹暂缓入队 (`AUTOPILOT_WAIT_NEXT_WINDOW`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实况与分口径额度巡检**（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `12.67h`）：
+  - **快照与运行态**：`2026-12-11T12:02:16+08:00`，服务 `RUNNING`（`paused=false, max_slots=4, GLB_cap=2, EUR/GBR/USA/IND/ASI=4, mix=on, batch=8, GLB_batch=8, daily_final_enabled=true`），当前活跃仅 `GLB` (`THEME-18-GLB-62c880d274262ffb96`)，`platform_drain_blocker_count=26`；
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 612`（`daily_used = 4,188 / 4,800`，本地累计 `stage12=6,719, stage34=84, total=6,803`，距 `13:00 CST` 纽约换日不足 `1h`）、平台请求头当日最低余额 `api_remaining = 4,826`、官方活动计数 `official_activity = 1,717`（`fresh=true`，观测于 `2026-12-11T03:07:14Z`）；
+  - **队列深度**：余量 `17,641` 条（`remaining_days = 5.22d`, `runway_days = 3.68d`, `refill_needed = false`：EUR `6,220` / GLB `5,730`+在跑 `96` / USA `4,768` / ASI `811`，`PENDING S34 = 0`），无需 S12 补队。
+  - **终检状态与可交库存（正式 `READY` 与 `Useful` 预检分开汇报，双2置顶）**：
+    - **日终终检**：`job_os_daily_final`（`ny_day=2026-12-10`）状态 `PENDING`（`candidates=277, processed=1, QUEUED=273, READY=1, CLUSTER_RESERVE=1, PC_RESCUE=1, PYRAMID_BLOCKED=1, tag_sync.SYNCED=3, same_cluster_upgrades=1`）；
+    - **正式 `READY = 1`（`inventory --category ready`）**：**`omRgx305`**（`ASI/MINVOL1M`, `fundamental44+imbalance5`, `2.0×` 塔 `ASI/D1/IMBALANCE + ASI/D1/FUNDAMENTAL`，`Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, SC=0.1376, PC=0.5509`，`formal_state=READY` 于 `2026-12-10T15:35:43Z`，`pc.status=STALE` / `pc_refresh_due=true` 待提单前现场确认）；
+    - **`Useful` 预检/回读标签单独汇报**：`omRgx305`（`readback_tags=['RA_CAT_FUNDAMENTAL', 'RA_CAT_IMBALANCE', 'RA_READY', 'Useful']`）、`YP8gVVEA`（`CLUSTER_RESERVE`, `readback_tags=['RA_CAT_FUNDAMENTAL', 'RA_CAT_IMBALANCE', 'RA_CLUSTER_RESERVE', 'SC_PASS']`）、`MPd1216k`（`PC_RESCUE`, `readback_tags=['RA_CAT_OTHER', 'RA_PC_RESCUE', 'SC_PASS']`）、`XgN3nJY0`（`PYRAMID_BLOCKED`, `tag_sync=null`）；
+    - **`pc-review = 4`（双2 置顶）**：**【双2】`MPd1216k`**（`GLB/TOPDIV3000`, `dl_riskfree_returns`, `Sh=2.35, Fit=2.18, TO=14.94%, Mgn=17.23bp, 2Y=2.62, EMEA=1.18 PASS`, `SC=0.3519, PC=0.8385`, `PC_RESCUE`, `rescue_eligible=False`）、`WjYxmdWd`（`EUR/TOP1200`, `2.0×`, `PC=0.7295`）、`YP8gVVEA`（`ASI`, `2.0×`, `CLUSTER_RESERVE`, `PC=0.5266`）、`2r9Ngg65`（`ASI`, `2.0×`, `QUEUED`, `PC=0.5041`）；`improve = 6,777`。
+- `[TRACK:agy_os_autopilot_v1]` **唯一主卡点定位（`INEFF-66`）**：
+  - 上轮 `08:24 CST` 入队的 `S3-ASI-OMRG-D2-MGN10-V2-20261211`（16 FULL）于 `08:32:58 CST` 启动后 **4.2 秒** 即完结，**`0/16` 完成、`16/16` 全数 `RESULTS_UNOBSERVED`（`Unobserved after 1 reconcile: POST HTTP 429`）**，且 16 个精确指纹已永久计入 `LedgerStore.has_completed_fingerprint`；
+  - `ratelimit_events` 与 `sim_tasks` 实证：自 `2026-12-10T22:00Z`（`06:00 CST`）起 `POST /simulations` 持续爆发 **~90% HTTP 429**（`22Z–04Z` 累计 `482` 次 `429` vs `45` 次 `201`，当前 `04Z` 小时仍 `13/14 = 92.9%`），而 `201` 响应头 `remaining_val=5000`；根因为 `GLB priority=1` 队列（21 作业 / 2,526 条）在 `GLB_batch=8` 下频繁命中 `600s Poll stalled at progress=0.15/0.35`（近 4h `112` 条）与资源超限（`64` 条），超时弃标后继续发单导致滞留平台的慢 GLB 批占满并发槽（近 4h GLB QUICK 仅 `24` 完成 vs `2,640` 未观测，成功率 `<0.9%`）。
+- `[TRACK:agy_os_autopilot_v1]` **本轮决策（严守边界，暂缓入队）**：严禁修改线上调度状态，且在当前 `92.9%` `HTTP 429` 级联风暴中盲投新 `priority=1` FULL 将在数秒内再度烧毁高价值候选指纹；叠加距 `13:00 CST` 纽约换日仅剩 `<1h` 且队列充足（`5.22d`），本轮 **不入队**，输出 `AUTOPILOT_WAIT_NEXT_WINDOW`。
+- `[TRACK:agy_os_autopilot_v1]` **下轮观察与人工运维建议**：建议人工择机将广州 `GLB` 内批由 `8` 降为 `4`（`wq_os_ctl.py --ssh guangzhou set-batch --region GLB 4`）以阻断 600s 占槽死循环；`13:10 CST` 巡检先确认近 30 分钟 `POST /simulations` 429 占比回落至 `<20%` 后，再投递避开 V2 已损指纹的 `S3-ASI-OMRG-D2-MGN10-V3`（`tr=0.06` 或 `decay=2/4` 正交变体 + `imbalance5+shortinterest5` / `fundamental44+imbalance5` 2.0× 点塔双2冲刺）。
+
+## 2026-12-11 12:24 CST · GLB 槽位目标与 429 恢复验收
+
+- `[TRACK:agy_os_autopilot_v1]` GLB 单区运行的目标参数改为 **3×4**，即最多 3 个外槽、每批 4 条，同波只跑 GLB。当前生产规则仍固定为最多 2 个外槽、每批 8 条。每个 GLB 外槽占 2 个全局槽位，当前全局上限是 4。`set-batch --region GLB:4` 已被现有固定批量规则拒绝，3×4 尚未在线生效。
+- `[TRACK:agy_os_autopilot_v1]` BRAIN 对恢复后的 GLB 发单明确返回 `CONCURRENT_SIMULATION_LIMIT_EXCEEDED`。本地把最终返回 429 的请求算进了额度，已上线修复。按同一份广州台账重算，纽约日已用由 7,043 条更正为 3,019 条，排除 4,024 条有明确 429 拒绝证据的预占。历史状态和回执继续保留。
+- `[TRACK:agy_os_autopilot_v1]` AGY「验收广州全量AUTO-PC与自动打标 + 双2推进」的前序 27 条均可在 `inventory --category all` 查到，当前为 26 条 `HOLD`、1 条 `PC_REVIEW`。后续 ASI 冲刺的 `omRgx305` 已进入 `inventory --category ready`，记录 SC 0.1376、PC 0.5509，提交前需刷新 PC。`YP8gVVEA`、`2r9Ngg65` 可用 `--category pc-review` 查询。
+- `[TRACK:agy_os_autopilot_v1]` 12:35 CST，旧批结束后，广州已部署并重启至 GLB **3×4**，运行配置已回读确认。GLB 继续单独运行，全局外槽上限为 4。旧 8 条规格按每次最多 4 条发送，保留已登记作业与 Alpha 记录。
+- `[TRACK:agy_os_autopilot_v1]` 12:39 CST，广州启用独立的发单 429 退避。进度轮询成功不会清零发单退避，发单受理后才清零。12:40 CST 平台受理一批 4 条，后续并发拒绝的退避已递增至 60 秒。
+- `[TRACK:agy_os_autopilot_v1]` 13:09 CST，广州热切到 **2×4** 试跑。换日后抽查 52 条 GLB 表达式，均通过语法和类别校验。过去约 24 小时的 49 个成功四条 QUICK 批次，从发单到入库中位耗时 3 分 21 秒，P90 为 7 分 28 秒。576 次发单 429 均未携带 `Retry-After`。13:21 CST 启用新退避，优先遵守平台等待头，缺少等待头时按 10、30、60、120、240 秒递增。13:23 CST 已观察到实际退避达到 240 秒，平台仍返回并发限制，广州继续按 2×4 运行。
+- `[TRACK:agy_os_autopilot_v1]` 13:28 CST，广州上线独立的回测进度查询退避。已受理批次两次进度查询至少间隔 4 秒，平台给出更长的 `Retry-After` 时按平台值。进度接口 429 只等待其查询侧退避。发单退避期间约每 15 秒巡查广州台账，13:23 到 13:27 的两轮发单间隔实测约 241 秒，仍返回平台并发限制。
+
+## 2026-12-11 14:42–14:56 CST · 429 恢复后只读验收 + 受理批终局 + 测试收口（接续 13:31 中断点）
+
+- `[TRACK:agy_os_autopilot_v1]` **429 风暴确认消退**：近 45 分钟 `POST /simulations` **0 次 429、14 次全 201 受理**；`06Z` 小时（14:00–15:00 CST）`14×201 / 0×429`，对照风暴期 `05Z` 为 `18×201 / 25×429`。进度轮询全 200、单批查询间隔 ≥4 秒生效，发单退避仅在平台并发拒绝时递增，`wait_applied=0` 常态化。
+- `[TRACK:agy_os_autopilot_v1]` **13:31 受理批终局（唯一遗留通道问题）**：`THEME-18-GLB-8b4836292ba8044676-p8-001`（4 条，`05:31:33Z` 受理）最终 `RESULTS_UNOBSERVED`（`Sim ERROR: Your simulation probably took too much resource.`），`-p8-002`（4 条）同落 `RESULTS_UNOBSERVED`（通用 Sim ERROR）。换日以来 156 条未观测全部来自 `THEME-18-GLB-*` 批（风暴期 429 拒单 + 资源超限 + `progress=0.35` 600s 停滞），而 64 条 `COMPLETED_QUICK`（10 批）与 `S3-REF-*` 在途 3 条均正常——**GLB/TOPDIV3000 通道在 2×4 下仍丢批**，429 修复未解决其资源超限根因，维持 INEFF-64/65/66 的"暂缓人工投递 GLB 大批"结论。
+- `[TRACK:agy_os_autopilot_v1]` **受理后额度扣减核验通过**：`daily_used=120/4,800`（恰为 30 批 ×4 条），平台 `remaining_val` 随每次 201 受理由 4,968 → 4,957 单调递减，`api_remaining=4,962`、`official_activity=80 (fresh)`、`dispatch_remaining=4,680`；`QUOTA_RESERVATION_SQL` 修复实证生效（最终 429 拒单仅留痕台账、不占派发额度）。
+- `[TRACK:agy_os_autopilot_v1]` **READY 库存复核（不提交）**：正式 `READY=1` 仍为 **`omRgx305`**（ASI/MINVOL1M，`fundamental44+imbalance5` 2.0× 塔，`SC=0.1376, PC=0.5509`，`pc_refresh_due=true` 提单前需现场刷新 PC）；今日无新增 READY，日终队列 `QUEUED=649`，`pc-review=4`（双2 `MPd1216k` 置顶）。
+- `[TRACK:agy_os_autopilot_v1]` **测试收口（codex 会话遗留 2 失败）**：① `test_mid_wave_drain_probe_preempts_for_pending_auto_pc` 自引入提交 `7818152` 起即红——根因是 `priority_scope` 的真实时钟 `pc_skip_hours_cst=(13,15)` 跳窗使 AUTO-PC 在 13:00–15:00 CST 必被推迟，测试改为 `RuntimeSnapshot(pc_skip_hours_cst=(13,13))` 确定性禁窗后全时段可绿；② `test_agy_cli_command_and_dsh_brief_generation` 因未提交的 INEFF-66 长 verdict 撑爆 `forge handoff` 5,000 字节上限，新增 `_compact_case_verdict`（200 字符截断）恢复摘要紧凑不变量。

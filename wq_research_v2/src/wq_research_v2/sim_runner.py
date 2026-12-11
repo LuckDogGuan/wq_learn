@@ -2,7 +2,7 @@
 
 Key invariants:
 - Hard asserts settings["delay"] == 1 and visualization == False
-- Weighted SlotSemaphore: GLB atomically acquires 2 slots; all other regions acquire 1 slot
+- JobOS four-item GLB batches acquire one slot. The standalone runner still charges GLB two.
 - Packs 2..10 items per multi-sim batch (auto-rebalances trailing singleton batch)
 - Pre-flight ExprValidator (10 hard gates) + Ledger dedup + Blacklist check
 - Reconcile-once-never-resend on network/timeout/429/missing-ID -> RESULTS_UNOBSERVED
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 import threading
 import time
 import uuid
@@ -19,19 +20,20 @@ from typing import Any, Callable, Optional
 
 from wq_research_v2.expr_validator import ExprValidator
 from wq_research_v2.ledger_store import LedgerStore
-from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date
+from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date, retry_after_seconds
 
 
 MAX_THREADS_GLB = 2
+JOB_OS_GLB_MAX_THREADS = 3
+JOB_OS_GLB_BATCH_SIZE = 4
 MAX_THREADS_OTHER_REGION = 4
 JOB_OS_COMPLETION_UNCONFIRMED = "JobOS: platform completion unconfirmed"
 TERMINAL_SIMULATION_STATUSES = {"COMPLETE", "WARNING", "ERROR", "FAIL"}
 
 
-def max_threads_for_region(region: Optional[str]) -> int:
-    """Hard per-region concurrent thread ceiling: GLB <= 2 threads, all other regions <= 4 threads."""
+def max_threads_for_region(region: Optional[str], *, glb_max_threads: int = MAX_THREADS_GLB) -> int:
     if str(region or "").strip().upper() == "GLB":
-        return MAX_THREADS_GLB
+        return glb_max_threads
     return MAX_THREADS_OTHER_REGION
 
 
@@ -39,8 +41,7 @@ class WeightedSlotSemaphore:
     """Thread-safe global + per-region weighted semaphore.
 
     Enforces:
-    - Global concurrent slot cap (`max_slots`, e.g. 4; GLB atomically consumes weight=2)
-    - Hard per-region thread cap: GLB <= 2 concurrent threads, all other regions <= 4 concurrent threads
+    - Global capacity and each region's concurrent batch cap
     - Optional tighter per-region caps (`max_per_region` / `region_caps`)
     """
 
@@ -50,13 +51,15 @@ class WeightedSlotSemaphore:
         *,
         max_per_region: Optional[int] = None,
         region_caps: Optional[dict[str, int]] = None,
+        glb_max_threads: int = MAX_THREADS_GLB,
     ) -> None:
         if max_slots < 2:
             raise ValueError("max_slots must be >= 2 to support GLB 2-slot batches")
         self.max_slots = int(max_slots)
+        self.glb_max_threads = glb_max_threads
         self.max_per_region = int(max_per_region) if max_per_region is not None and max_per_region > 0 else self.max_slots
         self.region_caps: dict[str, int] = {
-            str(k).upper(): min(max_threads_for_region(str(k)), max(1, int(v)))
+            str(k).upper(): min(max_threads_for_region(str(k), glb_max_threads=glb_max_threads), max(1, int(v)))
             for k, v in (region_caps or {}).items()
             if int(v) > 0
         }
@@ -79,7 +82,7 @@ class WeightedSlotSemaphore:
             self.max_per_region = max_slots if max_per_region is None else max(1, min(max_per_region, max_slots))
             if region_caps is not None:
                 self.region_caps = {
-                    region.upper(): max(1, min(cap, max_threads_for_region(region)))
+                    region.upper(): max(1, min(cap, max_threads_for_region(region, glb_max_threads=self.glb_max_threads)))
                     for region, cap in region_caps.items()
                 }
             self._cond.notify_all()
@@ -102,7 +105,7 @@ class WeightedSlotSemaphore:
             return False
         if region:
             reg = str(region).upper()
-            hard_thread_cap = max_threads_for_region(reg)
+            hard_thread_cap = max_threads_for_region(reg, glb_max_threads=self.glb_max_threads)
             cfg_thread_cap = self.region_caps.get(reg, self.max_per_region)
             eff_thread_cap = max(1, min(int(cfg_thread_cap), hard_thread_cap))
             if self._region_threads_in_flight.get(reg, 0) + 1 > eff_thread_cap:
@@ -228,6 +231,7 @@ class SimRunner:
         poll_interval_sec: float = 5.0,
         poll_timeout_sec: float = 720.0,
         stall_timeout_sec: float = 240.0,
+        glb_slot_weight: int = 2,
     ) -> None:
         self.client = client
         self.ledger = ledger
@@ -236,6 +240,7 @@ class SimRunner:
         self.blacklist = blacklist_registry
         self.max_slots = max(2, min(8, int(max_slots)))
         self.max_per_region = int(max_per_region) if max_per_region is not None and max_per_region > 0 else self.max_slots
+        self.glb_slot_weight = glb_slot_weight
         self.region_caps = {str(k).upper(): max(1, int(v)) for k, v in (region_caps or {}).items() if int(v) > 0}
         self.post_stagger_sec = max(0.0, float(post_stagger_sec))
         self.max_post_429_retries = max(0, int(max_post_429_retries))
@@ -243,6 +248,7 @@ class SimRunner:
             self.max_slots,
             max_per_region=self.max_per_region,
             region_caps=self.region_caps,
+            glb_max_threads=JOB_OS_GLB_MAX_THREADS if glb_slot_weight == 1 else MAX_THREADS_GLB,
         )
         self._post_lock = threading.Lock()
         self._last_post_monotonic = 0.0
@@ -250,9 +256,8 @@ class SimRunner:
         self.poll_timeout_sec = float(poll_timeout_sec)
         self.stall_timeout_sec = max(0.0, float(stall_timeout_sec))
 
-    @staticmethod
-    def slot_weight_for_region(region: str) -> int:
-        return 2 if str(region).upper() == "GLB" else 1
+    def slot_weight_for_region(self, region: str) -> int:
+        return self.glb_slot_weight if str(region).upper() == "GLB" else 1
 
     def prepare_batch_tasks(
         self,
@@ -405,16 +410,18 @@ class SimRunner:
         self.ledger.update_batch_progress(batch_id, "DONE")
         return summary
 
-    def _pace_post_submission(self) -> None:
-        """Enforce global POST /simulations pacing so concurrent threads never collide on the same second."""
-        if self.post_stagger_sec <= 0:
-            return
+    def _pace_post_submission(self, should_stop: Callable[[], bool] | None = None) -> bool:
+        """Apply the latest backoff at the shared POST submission gate."""
         with self._post_lock:
+            self.quota.wait_if_circuit_open(should_stop=should_stop)
+            if should_stop is not None and should_stop():
+                return False
             now = time.monotonic()
             wait = (self._last_post_monotonic + self.post_stagger_sec) - now
             if wait > 0:
                 time.sleep(wait)
             self._last_post_monotonic = time.monotonic()
+            return True
 
     def _run_chunk(
         self,
@@ -424,6 +431,7 @@ class SimRunner:
         *,
         already_acquired: bool = False,
         pre_post_guard: Callable[[str, list[dict[str, Any]]], bool] | None = None,
+        should_stop: Callable[[], bool] | None = None,
     ) -> dict[str, int] | None:
         region = str(chunk[0]["region"]).upper() if chunk else ""
         managed = pre_post_guard is not None
@@ -450,8 +458,8 @@ class SimRunner:
 
             resp = None
             for attempt in range(self.max_post_429_retries + 1):
-                self.quota.wait_if_circuit_open()
-                self._pace_post_submission()
+                if not self._pace_post_submission(should_stop):
+                    return None
                 if pre_post_guard is not None and not pre_post_guard(batch_id, chunk):
                     return None
                 if pre_post_guard is not None:
@@ -488,6 +496,14 @@ class SimRunner:
 
             if resp is None or resp.status_code not in (200, 201):
                 code = resp.status_code if resp is not None else "NONE"
+                if managed and code == 429:
+                    try:
+                        response_body = resp.json()
+                    except ValueError:
+                        response_body = {}
+                    detail = response_body.get("detail") if isinstance(response_body, dict) else None
+                    if isinstance(detail, str) and re.fullmatch(r"[A-Za-z_ .-]{1,96}", detail):
+                        print(f"[JOB-OS] POST /simulations HTTP 429 region={region} detail={detail}", flush=True)
                 _release_slot_once()
                 rejected = resp is not None and 400 <= resp.status_code < 500 and resp.status_code != 408
                 return self._reconcile_once_chunk(
@@ -532,9 +548,15 @@ class SimRunner:
             except Exception as exc:
                 return {"kind": "FAIL", "reason": f"Poll exception: {type(exc).__name__}"}
 
+            retry_after = retry_after_seconds(resp.headers.get("Retry-After") or resp.headers.get("retry-after"))
             if resp.status_code == 429:
-                self.quota.wait_if_circuit_open()
-                time.sleep(max(2.0, self.poll_interval_sec))
+                waited = self.quota.wait_if_circuit_open(
+                    simulation_post=False,
+                    should_stop=lambda: time.monotonic() >= deadline,
+                )
+                remaining = min(deadline - time.monotonic(), max(self.poll_interval_sec, retry_after or 0.0) - waited)
+                if remaining > 0:
+                    time.sleep(remaining)
                 continue
             if resp.status_code >= 500:
                 return {"kind": "FAIL", "reason": f"Poll HTTP {resp.status_code}"}
@@ -547,7 +569,6 @@ class SimRunner:
                     data = {}
 
             status = str(data.get("status", "")).upper()
-            retry_after = resp.headers.get("Retry-After") or resp.headers.get("retry-after")
 
             # Track progress movement to detect BRAIN server-side stuck zombies (e.g. progress=0.15 forever)
             prog = data.get("progress")
@@ -563,12 +584,10 @@ class SimRunner:
                         "cancel_zombie": True,
                     }
 
-            if retry_after:
-                try:
-                    wait = max(0.5, min(float(retry_after), 30.0))
-                except ValueError:
-                    wait = self.poll_interval_sec
-                time.sleep(wait)
+            if retry_after is not None:
+                remaining = deadline - time.monotonic()
+                if remaining > 0:
+                    time.sleep(min(remaining, max(self.poll_interval_sec, retry_after)))
                 continue
 
             if status in TERMINAL_SIMULATION_STATUSES or data.get("alpha") or data.get("children"):
@@ -774,6 +793,7 @@ class SimRunner:
                                 kwargs = {"already_acquired": True}
                                 if pre_post_guard is not None:
                                     kwargs["pre_post_guard"] = pre_post_guard
+                                    kwargs["should_stop"] = should_stop
                                 fut = pool.submit(self._run_chunk, bid, chunk, w, **kwargs)
                                 active_futs[fut] = (bid, reg, len(chunk), time.monotonic())
                                 dispatched = True

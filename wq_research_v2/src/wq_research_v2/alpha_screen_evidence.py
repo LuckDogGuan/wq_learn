@@ -113,6 +113,20 @@ class ScreenEvidence:
             data = {}
         return result.status_code, data if isinstance(data, dict) else {}, cooldown
 
+    def final_checks(self, endpoint: str) -> tuple[int | None, list[dict]]:
+        code = None
+        while True:
+            try:
+                result = self.get(endpoint, timeout=30, allow_reauth=False)
+            except requests.RequestException:
+                return code, []
+            code = result.status_code
+            checks = check_rows(read_json(result.text, {})) if result.ok else []
+            retry_after = self._retry_after_seconds(result)
+            if checks or code != 200 or not retry_after:
+                return code, checks
+            self.paused_until = max(self.paused_until, time.monotonic() + retry_after)
+
     def read(self, alpha_id: str, kind: str, source_revision: str) -> dict:
         db = self.store.db
         saved = db.execute("SELECT * FROM screen_reads WHERE alpha_id=? AND endpoint=?", (alpha_id, kind)).fetchone()

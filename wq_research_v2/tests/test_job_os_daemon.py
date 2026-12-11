@@ -447,16 +447,16 @@ def test_persisted_daily_floor_stops_with_no_platform_calls(tmp_path, monkeypatc
     assert progress["usage"]["api_remaining"] == int(headers["X-RateLimit-Remaining-Day"])
 
 
-def test_worker_lock_and_glb_single_slot_block_all_platform_calls(tmp_path, monkeypatch):
+def test_worker_lock_blocks_glb_before_single_slot_dispatch(tmp_path, monkeypatch):
     root, path, _, _, control = job_fixture(tmp_path, region="GLB", universe="TOP3000")
     posts, requests = install_transport(monkeypatch)
-    daemon.run_job_os_loop(root, path, region_order=("GLB",), max_batches=1)
-    assert json.loads((root / "progress.json").read_text(encoding="utf-8"))["state"] == "WAITING_FOR_SLOTS"
-    control.save(replace(control.load(), max_slots=4))
+    assert control.load().max_slots == 1
     with platform_worker_lock(root / "platform_worker.lock.db"):
         daemon.run_job_os_loop(root, path, region_order=("GLB",), max_batches=1)
     assert json.loads((root / "progress.json").read_text(encoding="utf-8"))["state"] == "WAITING_FOR_WORKER_POOL"
     assert posts == requests == []
+    daemon.run_job_os_loop(root, path, region_order=("GLB",), max_batches=1)
+    assert len(posts) == 1
 
 
 def test_available_above_floor_sends_only_the_remaining_child(tmp_path, monkeypatch):

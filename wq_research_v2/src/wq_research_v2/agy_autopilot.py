@@ -354,7 +354,7 @@ def build_generation_prompt(
     ).render_compact_markdown(max_bytes=2000)
 
     mix_note = (
-        "常规 JobOS 可按运行状态混跑（外层总计最多 4 槽、GLB 最多 3 槽，内批 4/6/8）。GLB 只在活跃高倍率主题期或用户明确指定时加入。"
+        "常规 JobOS 外层总计最多 4 槽。GLB 单独运行，最多 3 个外槽、每批 4 条，仅在活跃高倍率主题期或用户指定时加入。其他地区可混跑，内批 4/6/8。"
         if cfg.multi_region_mix
         else "按单地区顺序推进 JobOS 队列。"
     )
@@ -379,7 +379,7 @@ def build_generation_prompt(
     return (
         f"你是 WorldQuant BRAIN 路线 ⑦「AGY+JobOS 全自动锻造学习闭环」(`{AUTOPILOT_TRACK_ID}`) 第 {generation} 代主控 Agent（仅运行于 `agy.exe` CLI）。\n"
         "### 执行边界：AGY 准备与入队，广州 JobOS 接管\n"
-        "- 巡检和入队前都用 `wq_os_ctl.py --ssh guangzhou status --summary --require-live` 核对服务和快照。命令失败时记录原因并结束本轮。分开汇报快照时间、派发余额 `dispatch_remaining`、平台余额 `api_remaining`、官方活动计数和终检状态。\n"
+        "- 巡检和入队前都用 `wq_os_ctl.py --ssh guangzhou status --summary --require-live` 核对服务和快照。命令失败时记录原因并结束本轮。分开汇报快照时间、派发余额 `dispatch_remaining`、平台请求头当日最低余额 `api_remaining`、官方活动计数和终检状态。\n"
         "- 用 `wq_os_ctl.py --ssh guangzhou inventory --category ready` 查正式可交证据、`--category improve` 查精修、`--category pc-review` 查 PC 缺口。`Useful` 预检标签单独汇报。必要时通过标准入口 `enqueue` 一项已校验的 QUICK/FULL 作业。\n"
         "- 禁止 `pause-all`、`resume-all`、`run-pc`、`EXCLUSIVE_PC` 与修改线上调度状态；也禁止用 SSH、MCP 或脚本绕过入口直接运行回测、PC、正式 Check。FULL 终检交给广州的日终流程。\n"
         "- 收到回执后立即汇报 job ID、地区和状态并结束本轮。不要轮询等待回测或终检。下次定时巡检再读结果。回执不明时按原 job ID 查证，禁止重发。\n\n"

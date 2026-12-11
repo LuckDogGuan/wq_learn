@@ -1,9 +1,11 @@
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 import json
 
 import pytest
 import requests
 
+from wq_research_v2.daemon_ra_runner import _job_os_usage
 from wq_research_v2.job_os_manager import DailyStageBudget
 from wq_research_v2.job_os_quota import ACTIVITY_ENDPOINT, JobOSQuota, daily_activity_count
 from wq_research_v2.ledger_store import LedgerStore
@@ -213,9 +215,22 @@ def test_header_floor_carries_attempts_newer_than_header_and_open_posts(tmp_path
     submit_attempt(ledger, "openbeforeheader", AT - timedelta(seconds=1), "SUBMITTED")
     submit_attempt(ledger, "acceptedbeforeheader", AT - timedelta(seconds=2))
     submit_attempt(ledger, "afterheader", AT + timedelta(seconds=1))
-    local = {"total": 3, "api_remaining": 205}
+    submit_attempt(ledger, "rejected", AT + timedelta(seconds=2), "RESULTS_UNOBSERVED",
+                   "Unobserved after 1 reconcile: POST HTTP 429")
+    local = _job_os_usage(ledger, DAY)
+    assert local["total"] == 3
     assert quota.reconcile(DAY, local, BUDGET, offered=1)["dispatch_remaining"] == 2
     ledger.close()
+
+
+def test_activity_counts_only_accepted_or_ambiguous_posts(tmp_path):
+    with closing(LedgerStore(tmp_path / "ledger.db")) as ledger:
+        quota = quota_at(ledger, [0])
+        quota.refresh(ActivityClient([[DAY, 4798]]), DAY)
+        submit_attempt(ledger, "unknown", AT + timedelta(seconds=1), "RESULTS_UNOBSERVED", "Missing Location header")
+        submit_attempt(ledger, "rejected", AT + timedelta(seconds=2), "RESULTS_UNOBSERVED",
+                       "Unobserved after 1 reconcile: POST HTTP 429")
+        assert quota.reconcile(DAY, _job_os_usage(ledger, DAY), BUDGET)["dispatch_remaining"] == 1
 
 
 @pytest.mark.parametrize("rows", [

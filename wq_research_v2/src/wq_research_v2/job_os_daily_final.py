@@ -343,8 +343,7 @@ class FinalPass:
                 return "PC_UNOBSERVED"
         pc = correlation(evidence["pc"], PC_LIMIT, {})
         _store(self.db, self.day, aid, "CHECK_STARTED", evidence)
-        check_http, final_payload, _ = self.live.request(f"{endpoint}/check", allow_reauth=False)
-        checks = check_rows(final_payload)
+        check_http, checks = self.live.final_checks(f"{endpoint}/check")
         evidence.update(checks=checks, check_http=check_http)
         if not checks:
             _store(self.db, self.day, aid, "PENDING_CHECK", {**evidence, "reason": "CHECK_UNOBSERVED"})

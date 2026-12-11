@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-12-10T19:22:00+08:00",
+  "updated_at": "2026-12-11T12:12:00+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -499,6 +499,14 @@
       "verdict": "[有效 · ts_zscore(imb5_score, 126/66) + min(rank, rank) 双破 Robust 硬线与 PC 拥挤壁垒] 1) ASI/MINVOL1M 首次产出 3 条 0-FAIL + PC_PASS_STRICT (PC=0.5041-0.5509, >=0.60 桶为 0) + 低 SC (0.138-0.187) + 2.0x Tower (ASI/D1/IMBALANCE + ASI/D1/FUNDAMENTAL) 候选待今晚 20:00 CST 广州日终终检：omRgx305 (COUNTRY d3 tr0.08, Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, Lad=2.16/2.02, JPN=1.58, Rob=2.68/2.59, RobRet=4.48%/4.26%, SC=0.138, PC=0.5509, PRECHECK_USEFUL)、YP8gVVEA (Sh=2.67, Fit=1.56, TO=12.42%, Mgn=6.90bp, SC=0.170, PC=0.5266, PRECHECK_USEFUL)、2r9Ngg65 (Sh=2.44, Fit=1.35, TO=12.34%, Mgn=6.22bp, SC=0.187, PC=0.5041, CLUSTER_RESERVE)；2) S3-ASI-OMRG-D2-MGN10-20261210（16 FULL，ASI/MINVOL1M，priority=1，handoff=NEXT_BATCH）已收广州 PENDING 回执。",
       "metric_delta": "对比同家族原版 vRZvWeb3 (raw imb5_score, Sh=3.00/Fit=2.01/Mgn=14.4bp, Robust 2.60/2.70 FAIL) 与纯单集 ATOM 1YOzxz8z/N1LRZppo (PC=0.814)，omRgx305 将 imb5 支路升级为 ts_zscore(ts_backfill(imb5_score, 21), 126) 后：Robust 比例由 86.7% 升至 93.1% (+0.09 冗余 PASS)、PC 由 0.814 直降至 0.5509 (-0.263, alphas_ge_060=0)，同时内层 group=industry 优于 country*industry (+0.21 Sh, +0.21 Fit, +1.80bp)。",
       "reusable_rule": "1) ASI/MINVOL1M 上用 ts_zscore(ts_backfill(imb5_score, 21), 126/252) 剥离低流动漂移后再与第二高覆盖类别（fnd44/model39/model25/risk60）做 min(rank, rank)，可同步解决 Robust 比例不达标与单集 imb5 PC 拥挤；2) 当 TO 已低于 12.5% 拐点（如 omRgx305 TO=10.88%）时，优先沿 |Returns| 分子轴（长窗 ts_zscore 252/504、d=0、signed_power 1.5/2.0、宽分组/宽中性化 sector/SECTOR）或温和降 TO(d=5) 冲击双2 + Margin>=10bp。"
+    },
+    {
+      "case_id": "EFF-62",
+      "region_dataset": "[V][C] ASI/MINVOL1M omRgx305 正式通过广州日终终检成为 READY=1 (2.0x Tower) + GLB MPd1216k 双2 突破 EMEA=1.18 + 解冻重投 S3-ASI-OMRG-D2-MGN10-V2-20261211，2026-12-11 08:24 CST",
+      "controlled_change": "核查广州 2026-12-10 晚间日终终检（job_os_daily_final）与夜间 S34 FULL 实测，并修复 S3-ASI-OMRG-D2-MGN10-20261210 冻结根因后构造 100% 通过广州 /root/worldquont/data/job_os/metadata/ASI.json 实盘 validated_categories 与 LedgerStore.has_completed_fingerprint 去重零错的 2x8=16 FULL 作业 S3-ASI-OMRG-D2-MGN10-V2-20261211（-001 保留 omRgx305 单轴双2/10bp 8 条；-002 保留 4 条高胜率变体并替换 3 个缺目录字段为 ASI.json 已验正交高潜力两类组合：shortinterest5 max_price_decrease_ratio x imb5(126/252) 与 risk60 lending_fee_bid_rate x imb5(126/252)），经 wq_os_ctl.py 标准入口入队。",
+      "verdict": "[有效 · 正式 READY=1 落袋 + GLB EMEA 破线实证 + V2 16 FULL 零错入队] 1) ASI/MINVOL1M 2.0x 塔候选 omRgx305（fundamental44+imbalance5）于 2026-12-10T15:35:43Z 通过广州正式终检成为唯一 READY=1（Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, SC=0.1376, PC=0.5509, readback_tags=RA_CAT_FUNDAMENTAL/RA_CAT_IMBALANCE/RA_READY/Useful；注 pc_refresh_due=true 待提单前现场复核 PC），同簇 YP8gVVEA 确认 CLUSTER_RESERVE（SC=0.170, PC=0.5266）；2) GLB/TOPDIV3000 夜间小批自动精修 15/19 COMPLETED_FULL，其中双2 ATOM MPd1216k（COUNTRY d=0 tr=0.06, group_neutralize(winsorize(ts_mean(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), 5), std=3), country)）打出 Sh=2.35, Fit=2.18, TO=14.94%, Mgn=17.23bp, 2Y=2.62, EMEA=1.18 PASS，首次以 COUNTRY + group_neutralize(..., country) 突破 GLB EMEA 1.00 硬线（其余 RA 全过，仅 PC=0.8385 未过）；3) S3-ASI-OMRG-D2-MGN10-V2-20261211（16 FULL，ASI/MINVOL1M，priority=1，handoff=NEXT_BATCH）已收广州 PENDING 回执（2026-12-11T00:24:26Z）。",
+      "metric_delta": "正式可交库存 READY 由 0 增至 1（omRgx305, 2.0x Tower）；GLB dl_riskfree_returns EMEA 由前期峰值 0.92 (zqgW3gEG) 提升至 1.18 (+0.26, MPd1216k PASS)；V2 16 FULL 经实盘 ASI.json 961 字段目录与 payload_fingerprint 核验 16/16 errs=0, fp_dups=0。",
+      "reusable_rule": "1) 凡向广州 JobOS 入队，必须直接调用实盘部署目录的 load_field_metadata(Path('/root/worldquont/data/job_os'), region, universe) + validated_categories + LedgerStore.has_completed_fingerprint 逐条核验，避免单个未入库字段导致整批 FROZEN；2) GLB/TOPDIV3000 突破 EMEA>=1.00 的有效形态已实证为 group_neutralize(winsorize(ts_mean(..., 5), std=3), country) + COUNTRY 中性化，后续待 GLB 批8 通道稳定后应将该结构迁移至低拥挤 60day/双集字段以规避单字段 PC=0.8385。"
     }
   ],
   "ineffective_cases": [
@@ -1024,6 +1032,22 @@
       "verdict": "[无效/纯 imb5 ATOM 拥挤止损与 GLB 批8 暂缓] 1) 全部 8 条 0-FAIL 纯单集 imbalance5 ATOM（0mxzkZeq PC=0.7809、d5YROZ1J 0.7915、JjovxGQn 0.7941、qMO6WN0O 0.7952、N1LRZppo 0.8135、O0Rx3p9R 0.8142、1YOzxz8z 0.8143、P0xOVppJ 0.8186）均落入 PC_ABANDON_CROWDED_OR_FAR（ge070=7-10，060-070=69-102），纯单集 imb5_score 调 decay/COUNTRY/126 窗无法将 PC 压至 0.70 以下；2) S3-R4-ASI-RSK60-MULTI 8/8 完结项全数卡在 LOW_ROBUST_UNIVERSE_SHARPE（最高 A1e7XjYW adv20>0.45 达 1.92/1.78/59.6bp，Robust 仍 1.67/1.73 FAIL），纯 adv20/cap 门控无法单独过 Robust；3) 近 3 小时 GLB/TOPDIV3000 batch=8 QUICK 仍有 284/628 (45.2%) 命中 Sim ERROR: Your simulation probably took too much resource.，GLB FULL 仅 1 条/批跑通（KPvGR5rp/ZYgEzM5d），暂缓向 GLB 投递 8 条批 FULL。",
       "metric_delta": "纯 imb5 ATOM PC 区间 [0.7809, 0.8186] (8/8 FAIL >=0.70)；S3-R4-ASI-RSK60 RA_PASS=0/12 (4 条 CROWDING/RAM/FAST/SF 因服务重启落入 RESULTS_UNOBSERVED)；近 3h GLB QUICK 资源报错率 284/628=45.2%。",
       "reusable_rule": "1) 严禁继续对纯单集 imb5_score ATOM 单轴调 decay/tr/中性化企图降 PC，必须改用两类 min(rank, rank)（已实证降 PC -0.26 至 0.50-0.55）；2) GLB/TOPDIV3000 在 batch=8 资源报错率回落或确认批大小恢复稳定前，不在常规轮硬投 8 条批 GLB FULL。"
+    },
+    {
+      "case_id": "INEFF-65",
+      "region_dataset": "[V][C] S3-ASI-OMRG-D2-MGN10-20261210 因 ASI.json 缺 3 个字段启动即 FROZEN (0/16) + GLB 单字段 20d 概率标签 PC=0.8385 拥挤与批8 429/资源报错，2026-12-11 08:24 CST",
+      "controlled_change": "排查广州 managed_jobs/job_events/daemon_20261204.log 中 S3-ASI-OMRG-D2-MGN10-20261210 冻结事件，及近 6 小时 (18:00Z-00:00Z) GLB/TOPDIV3000 运行健康与 MPd1216k PC 实测。",
+      "verdict": "[无效/目录漏检冻结与 GLB 拥挤/批8 限流] 1) S3-ASI-OMRG-D2-MGN10-20261210 于 2026-12-10T15:16:27Z 启动 0.09s 即触发 FROZEN (Invalid JobOS batch specification)，根因为 -002.json 中 region_value_momentum_rank_float、industry_value_momentum_rank_float、ev_to_ebitda_relative_score 未在 /root/worldquont/data/job_os/metadata/ASI.json（961 字段）登记，导致 -001 虽已写 8 条 QUEUED 但整批 0/16 未回测；2) GLB/TOPDIV3000 单字段 4 算子 ATOM MPd1216k 虽双2 且 EMEA=1.18 PASS，但实测 PC=0.8385（PC_RESCUE, rescue_eligible=False），同时近 6h GLB QUICK 出现 1,448 次 HTTP 429 与 584 次 Sim ERROR: Your simulation probably took too much resource.，线上 GLB_batch=8 配置下仍不宜人工投递 8 条批 GLB FULL。",
+      "metric_delta": "S3-ASI-OMRG-D2-MGN10-20261210 执行率 0/16 (FROZEN)；MPd1216k PC=0.8385 (>0.70 FAIL)；近 6h GLB QUICK 有效完成 527 vs 429=1,448 + 资源报错=584。",
+      "reusable_rule": "1) 严禁仅凭历史 sim_tasks 出现过就假定字段在 /root/worldquont/data/job_os/metadata/<REGION>.json 中存在，入队前必须对实盘 metadata 快照执行 validated_categories 全量零错校验；2) GLB dl_riskfree_returns 单字段 4 算子 20day 概率标签存在强 PC 拥挤（0.8385），后续攻 GLB 须选低 ac 字段或跨集降 PC，且避开 batch=8 资源超限窗口。"
+    },
+    {
+      "case_id": "INEFF-66",
+      "region_dataset": "[V][C] GLB batch=8 600s 轮询超时泄漏平台并发槽引发持续 90%+ POST HTTP 429 风暴，致 S3-ASI-OMRG-D2-MGN10-V2-20261211 16/16 秒损为 RESULTS_UNOBSERVED，2026-12-11 12:12 CST",
+      "controlled_change": "巡检 2026-12-11 08:24 CST 入队的 S3-ASI-OMRG-D2-MGN10-V2-20261211 (16 FULL) 及近 16 小时广州 ratelimit_events (/simulations) 与近 4 小时 sim_tasks 完结/报错分布。",
+      "verdict": "[无效/平台并发槽泄漏致 429 级联风暴，暂停盲投保护指纹] 1) S3-ASI-OMRG-D2-MGN10-V2-20261211 于 2026-12-11T00:32:58Z 启动后仅 4.2s 即收尾（00:33:02Z），16/16 全数返回 Unobserved after 1 reconcile: POST HTTP 429 落入不可变 RESULTS_UNOBSERVED，同时永久占用 LedgerStore.has_completed_fingerprint 去重指纹；2) ratelimit_events 实证自 2026-12-10T22:00Z (06:00 CST) 起 POST /simulations 持续爆发 ~90% HTTP 429（22Z..04Z 累计 482 次 429 vs 45 次 201，当前 04Z 小时仍 13 次 429 vs 1 次 201），而 201 响应头 remaining_val 始终为 5000 且 official_activity=1,717；根因为 GLB priority=1 队列以 batch=8 连续命中 600s Poll stalled at progress=0.15/0.35（近 4h 112 条=14 批）与资源超限（64 条），JobOS 超时弃标 RESULTS_UNOBSERVED 后立即补发，导致滞留后端的慢 GLB 批持续占满平台并发槽（platform_drain_blocker_count=26），近 4h GLB QUICK 仅 24 条完成 vs 2,640 条 RESULTS_UNOBSERVED（成功率 <0.9%，如 THEME-18-GLB-8251b4c4edf02ec4ed 128/128 秒损）；3) 距 13:00 CST 换日不足 1h 且在 93% 429 级联中，本轮严守只读调度边界且暂缓入队，避免继续烧毁高价值 S34 候选指纹。",
+      "metric_delta": "S3-ASI-OMRG-D2-MGN10-V2-20261211: 0/16 COMPLETED_FULL, 16/16 RESULTS_UNOBSERVED (POST HTTP 429)；近 4h 全区 COMPLETED_QUICK=24 / COMPLETED_FULL=1 vs RESULTS_UNOBSERVED=2,658（HTTP 429=2,481, Poll stalled=113, Resource error=64）；当前小时 POST /simulations 429 占比 13/14 (92.9%)。",
+      "reusable_rule": "1) 入队高价值 S34 FULL 前，除 status --summary 外须核对近 30 分钟 ratelimit_events(/simulations) 的 HTTP 429 占比；若连续 429 占比 >=50% 或 GLB batch=8 持续 600s poll-stall 占槽，严禁向 priority=1 盲投入队以免瞬间烧毁 payload_fingerprint（RESULTS_UNOBSERVED 永久计入 has_completed_fingerprint）；2) 后续重投 omRgx305 双2/10bp 与正交点塔 V3 时，须待 429 回落（建议人工将 GLB batch 从 8 调回 4 并排空滞留槽）且对 V2 已损的 16 个精确指纹改用正交参数微调（如 truncation=0.06 或 decay=2/4）避免被 dedup 跳过。"
     }
   ]
 }

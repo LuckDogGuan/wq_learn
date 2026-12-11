@@ -1,7 +1,6 @@
 """Real-time BRAIN quota header tracking, EST/EDT platform day clock, and 429 circuit breaker.
 
-Absorbs Share Core's verified (3, 10, 25, 45, 60, 60) backoff ladder and
-Retry-After / RateLimit-Reset / X-RateLimit-Reset header priority.
+Platform response headers take precedence over local backoff schedules.
 """
 from __future__ import annotations
 
@@ -11,11 +10,13 @@ import math
 import threading
 import time
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Mapping, Optional
 from zoneinfo import ZoneInfo
 
 NY_TZ = ZoneInfo("America/New_York")
 DEFAULT_BACKOFF_SCHEDULE = (3.0, 10.0, 25.0, 45.0, 60.0, 60.0)
+SIM_POST_BACKOFF_SCHEDULE = (10.0, 30.0, 60.0, 120.0, 240.0)
 
 
 def current_est_platform_date(now_utc: Optional[datetime.datetime] = None) -> str:
@@ -41,6 +42,20 @@ def _parse_float(value: Any) -> Optional[float]:
 def _parse_int(value: Any) -> Optional[int]:
     val = _parse_float(value)
     return int(val) if val is not None else None
+
+
+def retry_after_seconds(value: str | None, now_utc: datetime.datetime | None = None) -> float | None:
+    if not value:
+        return None
+    seconds = _parse_float(value)
+    if seconds is not None:
+        return seconds if seconds >= 0 else None
+    try:
+        retry_at = parsedate_to_datetime(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    now = now_utc or datetime.datetime.now(datetime.timezone.utc)
+    return max(0.0, (retry_at - now).total_seconds()) if retry_at.tzinfo is not None else None
 
 
 @dataclass(frozen=True)
@@ -83,7 +98,7 @@ def extract_ratelimit_headers(
     reset_val = _parse_float(
         lowered.get("x-ratelimit-reset") or lowered.get("ratelimit-reset")
     )
-    retry_after_val = _parse_float(lowered.get("retry-after"))
+    retry_after_val = retry_after_seconds(lowered.get("retry-after"), dt)
 
     return RateLimitSnapshot(
         observed_at_utc=dt.isoformat(),
@@ -106,16 +121,20 @@ class QuotaTracker:
         ledger_store: Any = None,
         *,
         backoff_schedule: tuple[float, ...] = DEFAULT_BACKOFF_SCHEDULE,
+        sim_post_backoff_schedule: tuple[float, ...] = SIM_POST_BACKOFF_SCHEDULE,
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
     ) -> None:
         self._ledger = ledger_store
         self._backoff = backoff_schedule
+        self._sim_post_backoff = sim_post_backoff_schedule
         self._clock = clock
         self._sleep = sleeper
         self._lock = threading.Lock()
         self._cooldown_until: float = 0.0
+        self._sim_post_cooldown_until: float = 0.0
         self._consecutive_429: int = 0
+        self._consecutive_sim_post_429: int = 0
         self.last_snapshot: Optional[RateLimitSnapshot] = None
 
     def compute_wait_seconds(
@@ -124,20 +143,20 @@ class QuotaTracker:
         attempt: int = 0,
     ) -> float:
         """Share Core priority: Retry-After > RateLimit-Reset/X-RateLimit-Reset > backoff ladder."""
-        ladder_idx = min(max(0, attempt), len(self._backoff) - 1)
-        fallback = self._backoff[ladder_idx]
+        ladder = self._sim_post_backoff if snapshot.endpoint == "/simulations" else self._backoff
+        fallback = ladder[min(max(0, attempt), len(ladder) - 1)]
 
-        if snapshot.retry_after_val is not None and snapshot.retry_after_val > 0:
-            return min(max(snapshot.retry_after_val, 1.0), 300.0)
+        if snapshot.retry_after_val is not None:
+            return max(snapshot.retry_after_val, 1.0)
 
         if snapshot.reset_val is not None and snapshot.reset_val > 0:
             # Handle either relative seconds or unix epoch timestamp
             if snapshot.reset_val > 1_000_000_000:
                 delta = snapshot.reset_val - time.time()
                 if delta > 0:
-                    return min(max(delta, 1.0), 300.0)
+                    return max(delta, 1.0)
             else:
-                return min(max(snapshot.reset_val, 1.0), 300.0)
+                return max(snapshot.reset_val, 1.0)
 
         return fallback
 
@@ -147,18 +166,29 @@ class QuotaTracker:
             http_status=getattr(response, "status_code", 0),
             headers=getattr(response, "headers", {}),
         )
+        simulation_post = endpoint == "/simulations"
         wait_applied = 0.0
         with self._lock:
             self.last_snapshot = snap
             if snap.http_status == 429:
-                wait_applied = self.compute_wait_seconds(snap, attempt=self._consecutive_429)
-                self._consecutive_429 += 1
-                self._cooldown_until = max(self._cooldown_until, self._clock() + wait_applied)
+                if simulation_post:
+                    wait_applied = self.compute_wait_seconds(snap, attempt=self._consecutive_sim_post_429)
+                    self._consecutive_sim_post_429 += 1
+                else:
+                    wait_applied = self.compute_wait_seconds(snap, attempt=self._consecutive_429)
+                    self._consecutive_429 += 1
             elif 200 <= snap.http_status < 300:
                 self._consecutive_429 = 0
+                if simulation_post:
+                    self._consecutive_sim_post_429 = 0
                 if snap.remaining_val is not None and snap.remaining_val <= 0:
                     wait_applied = self.compute_wait_seconds(snap, attempt=0)
-                    self._cooldown_until = max(self._cooldown_until, self._clock() + wait_applied)
+            if wait_applied > 0:
+                until = self._clock() + wait_applied
+                if simulation_post:
+                    self._sim_post_cooldown_until = max(self._sim_post_cooldown_until, until)
+                else:
+                    self._cooldown_until = max(self._cooldown_until, until)
 
         if self._ledger is not None:
             self._ledger.record_ratelimit_event(
@@ -175,10 +205,21 @@ class QuotaTracker:
             )
         return snap
 
-    def wait_if_circuit_open(self) -> float:
-        with self._lock:
-            remaining = self._cooldown_until - self._clock()
-        if remaining > 0:
-            self._sleep(remaining)
-            return remaining
-        return 0.0
+    def wait_if_circuit_open(
+        self,
+        *,
+        simulation_post: bool = True,
+        should_stop: Callable[[], bool] | None = None,
+    ) -> float:
+        waited = 0.0
+        while True:
+            with self._lock:
+                until = self._cooldown_until
+                if simulation_post:
+                    until = max(until, self._sim_post_cooldown_until)
+                remaining = until - self._clock()
+            if remaining <= 0 or (should_stop is not None and should_stop()):
+                return waited
+            delay = min(remaining, 10.0) if should_stop is not None else remaining
+            self._sleep(delay)
+            waited += delay
