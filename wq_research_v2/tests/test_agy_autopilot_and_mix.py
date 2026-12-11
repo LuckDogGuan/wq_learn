@@ -362,22 +362,22 @@ def test_runtime_control_dynamic_inner_batch_sizes_and_legacy_load(tmp_path: Pat
     ctrl = RuntimeControl(ctrl_path)
     default = ctrl.load()
     assert default.batch_size == 8
-    assert default.region_batch_sizes == {"GLB": 4}
-    assert default.effective_batch_size("GLB") == 4
+    assert default.region_batch_sizes == {"GLB": 6}
+    assert default.effective_batch_size("GLB") == 6
     assert default.effective_batch_size("eur") == 8
 
     ctrl_path.write_text(json.dumps({"paused": False, "max_slots": 4, "multi_region_mix": True, "region_batch_sizes": {"GLB": 8}}), encoding="utf-8")
     legacy = ctrl.load()
     assert legacy.batch_size == 8
-    assert legacy.region_batch_sizes == {"GLB": 4}
+    assert legacy.region_batch_sizes == {"GLB": 6}
 
     ctrl.save(RuntimeSnapshot(max_slots=4, batch_size=6, region_batch_sizes={"glb": 4, "eur": 8}))
     loaded = ctrl.load()
     assert loaded.batch_size == 6
-    assert loaded.region_batch_sizes == {"GLB": 4, "EUR": 8}
+    assert loaded.region_batch_sizes == {"GLB": 6, "EUR": 8}
     assert loaded.effective_batch_size("USA") == 6
     assert loaded.effective_batch_size("EUR") == 8
-    assert loaded.effective_batch_size("GLB") == 4
+    assert loaded.effective_batch_size("GLB") == 6
 
     for bad in (2, 3, 5, 7, 10):
         with pytest.raises(ValueError, match="batch_size"):
@@ -395,12 +395,12 @@ def test_wq_os_ctl_set_batch_cli_roundtrip(tmp_path: Path, capsys) -> None:
     db_path = tmp_path / "ledger.db"
     rc = wq_os_ctl.main([
         "--db", str(db_path), "--control", str(ctrl_path),
-        "set-batch", "--size", "6", "--region", "GLB:4", "--region", "USA:8",
+        "set-batch", "--size", "6", "--region", "GLB:6", "--region", "USA:8",
     ])
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["batch_size"] == 6
-    assert payload["region_batch_sizes"] == {"GLB": 4, "USA": 8}
+    assert payload["region_batch_sizes"] == {"GLB": 6, "USA": 8}
 
     rc2 = wq_os_ctl.main([
         "--db", str(db_path), "--control", str(ctrl_path),
@@ -409,7 +409,7 @@ def test_wq_os_ctl_set_batch_cli_roundtrip(tmp_path: Path, capsys) -> None:
     assert rc2 == 0
     payload2 = json.loads(capsys.readouterr().out)
     assert payload2["batch_size"] == 6
-    assert payload2["region_batch_sizes"] == {"GLB": 4}
+    assert payload2["region_batch_sizes"] == {"GLB": 6}
 
     with pytest.raises(SystemExit) as exc:
         wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch"])
@@ -419,14 +419,14 @@ def test_wq_os_ctl_set_batch_cli_roundtrip(tmp_path: Path, capsys) -> None:
         wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch", "--region", "GLB:5"])
     assert exc2.value.code == 2
 
-    # GLB keeps four-item batches even when the other regions' size changes.
+    # GLB keeps fixed six-item batches even when the other regions' size changes.
     with pytest.raises(SystemExit) as exc3:
         wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch", "--region", "GLB:8"])
     assert exc3.value.code == 2
     with pytest.raises(SystemExit) as exc4:
         wq_os_ctl.main(["--db", str(db_path), "--control", str(ctrl_path), "set-batch", "--clear-region", "GLB"])
     assert exc4.value.code == 2
-    assert RuntimeSnapshot(region_batch_sizes={"GLB": 8}).effective_batch_size("GLB") == 4
+    assert RuntimeSnapshot(region_batch_sizes={"GLB": 8}).effective_batch_size("GLB") == 6
 
 
 def test_sim_runner_repacks_existing_8_item_spec_and_serializes_same_batch_id(tmp_path: Path) -> None:

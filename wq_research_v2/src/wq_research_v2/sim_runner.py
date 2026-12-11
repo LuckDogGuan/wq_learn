@@ -2,7 +2,7 @@
 
 Key invariants:
 - Hard asserts settings["delay"] == 1 and visualization == False
-- JobOS four-item GLB batches acquire one slot. The standalone runner still charges GLB two.
+- JobOS GLB batches acquire one slot per fixed inner batch size. The standalone runner still charges GLB two.
 - Packs 2..10 items per multi-sim batch (auto-rebalances trailing singleton batch)
 - Pre-flight ExprValidator (10 hard gates) + Ledger dedup + Blacklist check
 - Reconcile-once-never-resend on network/timeout/429/missing-ID -> RESULTS_UNOBSERVED
@@ -25,7 +25,7 @@ from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date
 
 MAX_THREADS_GLB = 2
 JOB_OS_GLB_MAX_THREADS = 3
-JOB_OS_GLB_BATCH_SIZE = 4
+JOB_OS_GLB_BATCH_SIZE = 6
 MAX_THREADS_OTHER_REGION = 4
 JOB_OS_COMPLETION_UNCONFIRMED = "JobOS: platform completion unconfirmed"
 TERMINAL_SIMULATION_STATUSES = {"COMPLETE", "WARNING", "ERROR", "FAIL"}

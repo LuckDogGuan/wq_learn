@@ -107,7 +107,7 @@ def test_region_concurrency_caps_glb_3_others_4() -> None:
     sem = WeightedSlotSemaphore(max_slots=8, region_caps={"GLB": 8, "EUR": 8})
     assert sem.region_caps["GLB"] == 2
     assert sem.region_caps["EUR"] == 4
-    assert RuntimeSnapshot(region_batch_sizes={"GLB": 8}).effective_batch_size("GLB") == 4
+    assert RuntimeSnapshot(region_batch_sizes={"GLB": 8}).effective_batch_size("GLB") == 6
     runner = SimRunner(None, None, None, max_slots=4, max_per_region=4, glb_slot_weight=1)
     weight = runner.slot_weight_for_region("GLB")
     for _ in range(3):

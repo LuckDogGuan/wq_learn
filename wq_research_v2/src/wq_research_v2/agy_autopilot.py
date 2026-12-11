@@ -354,7 +354,7 @@ def build_generation_prompt(
     ).render_compact_markdown(max_bytes=2000)
 
     mix_note = (
-        "常规 JobOS 外层总计最多 4 槽。GLB 单独运行，最多 3 个外槽、每批 4 条，仅在活跃高倍率主题期或用户指定时加入。其他地区可混跑，内批 4/6/8。"
+        "常规 JobOS 外层总计最多 4 槽。GLB 单独运行，最多 3 个外槽、每批 6 条，仅在活跃高倍率主题期或用户指定时加入。其他地区可混跑，内批 4/6/8。"
         if cfg.multi_region_mix
         else "按单地区顺序推进 JobOS 队列。"
     )
