@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -652,6 +653,18 @@ def render_timeline_markdown(state: AutopilotState, cfg: AutopilotConfig) -> str
     return "\n".join(lines)
 
 
+def _initial_quota_reset_delay(result: dict[str, Any]) -> int | None:
+    error = str(result.get("error") or "").lower()
+    if (result.get("status") != "ERROR" or not error.startswith("individual quota reached.")
+            or result.get("response") or any((result.get("usage") or {}).values())):
+        return None
+    reset = re.search(r"\bresets in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?\.?\s*$", error)
+    if not reset or not any(reset.groups()):
+        return None
+    hours, minutes, seconds = (int(part or 0) for part in reset.groups())
+    return hours * 3600 + minutes * 60 + seconds + 1
+
+
 def run_autopilot(
     cfg: AutopilotConfig,
     *,
@@ -725,8 +738,17 @@ def run_autopilot(
                 cwd=REPO_ROOT,
                 queue_receipt_path=receipt_path if enqueue else None,
             )
-            # A write-capable turn can lose its SSH reply after the server registered the job.
             if enqueue:
+                # Only an initial, pre-execution quota rejection can be retried on a write-capable turn.
+                if attempt == 0 and not state.turns and not receipt_path.is_file():
+                    delay = _initial_quota_reset_delay(last_res)
+                    if delay is not None and delay + cfg.turn_timeout_sec + 30 <= deadline - time.monotonic():
+                        state.status = "WAITING_AGY_QUOTA"
+                        _persist()
+                        sleep_fn(delay)
+                        state.status = "RUNNING"
+                        _persist()
+                        continue
                 return last_res
             err_txt = f"{last_res.get('error', '')} {last_res.get('response', '')}".lower()
             is_transient = last_res.get("status") == "ERROR" and any(

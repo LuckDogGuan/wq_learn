@@ -616,6 +616,45 @@ def test_agy_autopilot_does_not_blind_retry_timeout(tmp_path: Path) -> None:
     assert "cid-time" in card
 
 
+@pytest.mark.parametrize(
+    ("reset_in", "had_usage", "had_receipt", "should_retry"),
+    [("49m4s", False, False, True), ("36h", False, False, False),
+     ("49m4s", True, False, False), ("49m4s", False, True, False)],
+)
+def test_agy_autopilot_recovers_initial_quota_rejection(
+    tmp_path, monkeypatch, reset_in, had_usage, had_receipt, should_retry,
+):
+    calls = []
+    waits = []
+    state_path = tmp_path / "quota" / "state.json"
+
+    def fake_cli(cmd, *, env, **kwargs):
+        calls.append(cmd)
+        if len(calls) == 1:
+            if had_receipt:
+                Path(env["WQ_AGY_QUEUE_RECEIPTS"]).write_text('{"job_id":"existing"}\n', encoding="utf-8")
+            error = f"Individual quota reached. Please upgrade your subscription to increase your limits. Resets in {reset_in}."
+            result = {"conversation_id": "rejected", "status": "ERROR", "response": "", "error": error,
+                      "usage": {"input_tokens": 10 if had_usage else 0}}
+            return subprocess.CompletedProcess(cmd, 1, json.dumps(result), "")
+        result = {"conversation_id": "recovered", "status": "SUCCESS", "response": "AUTOPILOT_WAIT_NEXT_WINDOW"}
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(result), "")
+
+    def wait(seconds):
+        waits.append(seconds)
+        assert json.loads(state_path.read_text(encoding="utf-8"))["status"] == "WAITING_AGY_QUOTA"
+
+    monkeypatch.setattr(subprocess, "run", fake_cli)
+    cfg = AutopilotConfig(direction="恢复额度拒绝", agy_bin="agy.exe", mode="continuous", max_generations=1,
+                         max_hours=2.5, runs_root=tmp_path, run_id="quota", latest_status_path=tmp_path / "latest.md")
+    state = run_autopilot(cfg, sleep_fn=wait)
+
+    assert state.status == ("COMPLETED_WAIT_NEXT_WINDOW" if should_retry else "FAILED_ERROR")
+    assert waits == ([2945] if should_retry else [])
+    assert len(calls) == (2 if should_retry else 1)
+    assert all("--conversation" not in cmd for cmd in calls)
+
+
 @pytest.mark.parametrize("write_receipt", [False, True])
 def test_agy_print_timeout_keeps_queue_receipt_and_does_not_retry(tmp_path, monkeypatch, write_receipt):
     calls = []
