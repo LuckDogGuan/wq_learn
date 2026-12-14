@@ -129,7 +129,9 @@ class RuntimeSnapshot:
             if not isinstance(region, str) or not region.strip() or type(cap) is not int or cap < 1:
                 raise ValueError("region caps require a region and a positive integer")
             region = region.strip().upper()
-            caps[region] = min(cap, max_threads_for_region(region, glb_max_threads=JOB_OS_GLB_MAX_THREADS))
+            if region != "GLB":
+                caps[region] = min(cap, max_threads_for_region(region))
+        caps["GLB"] = JOB_OS_GLB_MAX_THREADS
         object.__setattr__(self, "region_caps", caps)
         if not isinstance(self.region_batch_sizes, dict):
             raise ValueError("region_batch_sizes must be an object")

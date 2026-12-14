@@ -63,7 +63,7 @@
     "glb_max_threads": 3,
     "other_regions_max_threads": 4,
     "enforced_in_code": "wq_research_v2/src/wq_research_v2/sim_runner.py (JOB_OS_GLB_MAX_THREADS=3, JOB_OS_GLB_BATCH_SIZE=6, MAX_THREADS_OTHER_REGION=4)",
-    "rule": "GLB 单区运行，最多 3 个外层槽、每批固定 6 条。全局最多 4 个外层槽。"
+    "rule": "GLB 按 12 月 11 日容量实测固定为单区 3×6，即 3 个外层槽、每批最多 6 条。全局最多 4 个外层槽。只有用户明确改档才调整 GLB。"
   },
   "schedule_and_redundancy": {
     "sa_review_interval_minutes": 35,

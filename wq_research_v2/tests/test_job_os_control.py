@@ -26,6 +26,9 @@ def test_runtime_defaults_roundtrip_and_caps(tmp_path):
     assert control.load() == updated
     assert control.load().region_caps == {"GLB": 3, "EUR": 4}
     assert list(tmp_path.iterdir()) == [path]
+    path.write_text('{"region_caps":{"glb":2},"region_batch_sizes":{"glb":8}}', encoding="utf-8")
+    assert control.load().region_caps == {"GLB": 3}
+    assert control.load().region_batch_sizes == {"GLB": 6}
     path.write_text('{"paused":"false"}', encoding="utf-8")
     with pytest.raises(ValueError, match="boolean"):
         control.load()
@@ -66,6 +69,19 @@ def test_scheduled_live_status_requires_service_and_fresh_progress():
     check({"progress": {"observed_at_cst": now.isoformat()}})
     with pytest.raises(ValueError, match="heartbeat is stale"):
         check({"progress": {"observed_at_cst": (now - timedelta(minutes=17)).isoformat()}})
+
+
+def test_cli_rejects_glb_slot_override(tmp_path):
+    script = Path(__file__).resolve().parents[2] / "scripts" / "ops" / "wq_os_ctl.py"
+    control = tmp_path / "runtime.json"
+    cmd = [sys.executable, str(script), "--control", str(control), "--db", str(tmp_path / "queue.db")]
+
+    result = subprocess.run([*cmd, "set-slots", "--slots", "4", "--cap", "glb:2"],
+                            capture_output=True, text=True)
+
+    assert result.returncode != 0
+    assert "GLB slots are locked to 3" in result.stderr
+    assert not control.exists()
 
 
 def test_cli_status_summary_omits_job_details_and_counts_rows(tmp_path, capsys):

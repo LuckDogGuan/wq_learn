@@ -27,7 +27,7 @@ from wq_research_v2.runtime_control import (
     PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker, platform_drain_blockers,
     platform_worker_lock,
 )
-from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED
+from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED, JOB_OS_GLB_MAX_THREADS
 
 DEFAULT_PROGRESS_PATH = DATA_DIR / "job_os" / "progress.json"
 REMOTE_ENTRY = ["/root/miniconda3/bin/python", "scripts/ops/wq_os_ctl.py"]
@@ -193,6 +193,8 @@ def _set_runtime(control, args) -> dict:
     elif action == "set-mix":
         updated = replace(current, multi_region_mix=args.state == "on")
     elif action == "set-slots":
+        if any(region.strip().upper() == "GLB" and cap != JOB_OS_GLB_MAX_THREADS for region, cap in args.cap):
+            raise ValueError(f"GLB slots are locked to {JOB_OS_GLB_MAX_THREADS}")
         updated = replace(
             current,
             max_slots=args.slots,
