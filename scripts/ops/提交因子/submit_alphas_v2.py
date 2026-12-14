@@ -391,12 +391,12 @@ def run_stage3_remote_check(
 def _manual_post_submit_once(bs: BrainAuthSession, alpha_id: str, timeout: int = 30) -> Any:
     """Manual human-invoked single POST /alphas/{id}/submit (never loops or resends)."""
     url = f"{API_BASE_URL}/alphas/{alpha_id}/submit"
-    return bs._session.post(url, timeout=timeout)  # noqa: SLF001
+    return bs.session.post(url, timeout=timeout)  # noqa: SLF001
 
 
 def _manual_get_submit(bs: BrainAuthSession, alpha_id: str, timeout: int = 30) -> Any:
     url = f"{API_BASE_URL}/alphas/{alpha_id}/submit"
-    return bs._session.get(url, timeout=timeout)  # noqa: SLF001
+    return bs.session.get(url, timeout=timeout)  # noqa: SLF001
 
 
 def run_stage4_submit(

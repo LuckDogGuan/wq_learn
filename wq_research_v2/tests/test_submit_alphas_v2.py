@@ -40,7 +40,7 @@ class FakeBrainSession:
     def __init__(self, routes: dict[tuple[str, str], list[FakeResp]]):
         self.routes = {k: list(v) for k, v in routes.items()}
         self.calls: list[tuple[str, str]] = []
-        self._session = self
+        self.session = self
 
     def authenticate(self):
         return True
