@@ -1,0 +1,27 @@
+{
+  "job_id": "S3-ASI-OMRG-D2-MGN10-V3-20261212",
+  "name": "S3-ASI-OMRG-D2-MGN10-V3-20261212",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "stage_band": "S34",
+  "sim_mode": "FULL",
+  "batch_prefix": "S3-ASI-OMRG-D2-MGN10-V3-20261212",
+  "planned_items": 4,
+  "priority": 1,
+  "parent_job_id": null,
+  "auto_derive_s3": true,
+  "spec_paths": [
+    "/root/worldquont/data/job_os/normal_inbox/S3-ASI-OMRG-D2-MGN10-V3-20261212-001.json"
+  ],
+  "spec_hashes": [
+    "1980e63152ee76ba59692ece9c236d8f6993fea41afbb22555c6b1cc77624c7e"
+  ],
+  "alpha_ids": [],
+  "state": "PENDING",
+  "created_at": "2026-12-12T12:59:42.133879+00:00",
+  "updated_at": "2026-12-12T12:59:42.133879+00:00",
+  "started_at": null,
+  "finished_at": null,
+  "handoff": "NEXT_BATCH",
+  "auto_pc": false
+}

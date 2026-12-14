@@ -1,0 +1,76 @@
+{
+  "batch_id": "S3-GLB-D2-TOWER-20261212-001",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "dataset_id": "dl_riskfree_returns",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "decay": 5,
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "simulationMode": "FULL",
+    "testPeriod": "P0Y0M",
+    "neutralization": "COUNTRY"
+  },
+  "items": [
+    {
+      "expression": "min(rank(group_zscore(ts_backfill(pv_mq_5d_return_quantile4_confscore, 21), subindustry)), rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), subindustry)))",
+      "dataset_id": "global_seasonal_model",
+      "primary_field_id": "pv_mq_5d_return_quantile4_confscore",
+      "parent_baseline_alpha_id": "9q8WWOwx",
+      "single_changed_axis": "decay_0_to_5_COUNTRY",
+      "categories": ["model", "other"]
+    },
+    {
+      "expression": "min(rank(group_zscore(ts_backfill(confidence_bucket4_pricevol_5d, 21), subindustry)), rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), subindustry)))",
+      "dataset_id": "global_seasonal_model",
+      "primary_field_id": "confidence_bucket4_pricevol_5d",
+      "parent_baseline_alpha_id": "xAVbwzrl",
+      "single_changed_axis": "decay_0_to_5_COUNTRY",
+      "categories": ["model", "other"]
+    },
+    {
+      "expression": "min(rank(group_zscore(ts_backfill(pv_mq_5d_return_quantile4_confscore, 21), country)), rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)))",
+      "dataset_id": "global_seasonal_model",
+      "primary_field_id": "pv_mq_5d_return_quantile4_confscore",
+      "parent_baseline_alpha_id": "9q8WWOwx",
+      "single_changed_axis": "decay_5_and_inner_country_group",
+      "categories": ["model", "other"]
+    },
+    {
+      "expression": "min(rank(group_zscore(ts_backfill(confidence_bucket4_pricevol_5d, 21), country)), rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)))",
+      "dataset_id": "global_seasonal_model",
+      "primary_field_id": "confidence_bucket4_pricevol_5d",
+      "parent_baseline_alpha_id": "xAVbwzrl",
+      "single_changed_axis": "decay_5_and_inner_country_group",
+      "categories": ["model", "other"]
+    },
+    {
+      "expression": "min(rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), subindustry)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), subindustry)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "mLdoeYzx",
+      "single_changed_axis": "neut_SUBINDUSTRY_to_COUNTRY_d5",
+      "categories": ["fundamental", "other"]
+    },
+    {
+      "expression": "min(rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "mLdoeYzx",
+      "single_changed_axis": "neut_COUNTRY_and_inner_country_d5",
+      "categories": ["fundamental", "other"]
+    }
+  ]
+}

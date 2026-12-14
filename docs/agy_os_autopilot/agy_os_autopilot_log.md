@@ -210,3 +210,52 @@
   - **Trial C · 2×8（17:47 热调回 `set-slots GLB:2`）**：窗口被 S34 派生 FULL 与 REF 作业占用，未采集到足量 8 条 QUICK 新样本；但 **INEFF-64 历史实锤**（12-10 19:22 同为 8 条批 × ~2 外槽：284/628 = 45.2% 资源超限）已足够否决 8 条容器 → **诊断结论：资源报错根因是 8 条单容器过重，与外槽数无关**。
 - `[TRACK:agy_os_autopilot_v1]` **定档 `3×6`（18:15 排空恢复部署常量 6 + `set-slots GLB:3`，与清僵尸合并同一暂停窗）**：有效吞吐 18/波 × 0 报错居首（2×6≈10、3×8≈14 且烧指纹、2×8 历史 45% 报错）。
 - `[TRACK:agy_os_autopilot_v1]` **关键解锁：AUTO-PC 被僵尸批卡死**：`S3-REF-380b…` FULL 完成后自动入队 `AUTO-PC-B-S3-REF-380b…-00000`（priority=1，自动 PC 管线本身工作正常），但排空门禁剩 2 个无 progress_url 的 completion-unconfirmed 僵尸批（`af37…p8-001/-005`，探针永远无从确认），守护自 17:58 起 `WAITING_FOR_JOB` 零发单。18:1x 以 `confirm-drained` 标准入口人工确认（各 4 行，证据：同代批次已 404/僵尸 DELETE 全数终局、无平台残留）→ 门禁清零，AUTO-PC 恢复独占运行后再回 3×6 常规波。
+
+---
+
+## 2026-12-12 08:27 CST · 常规巡检 + GLB 2.0× 双塔 `9q8WWOwx`/`KPvJxgAg` 归因与 `S3-GLB-D2-TOWER-20261212` 18 FULL 备妥（入队前 `--require-live` 拦截 429 保全指纹）
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实时快照与额度分项**（快照时间 `2026-12-12T08:06:40+08:00`，服务 `active / RUNNING`，`paused=false, max_slots=4, GLB=3×6, 其他区=4×8, mix=on, daily_final_enabled=true`）：
+  - **派发余额 `dispatch_remaining`**：`2,774`（本地已用 `2,026 / 4,800`，其中 `stage12=1,877, stage34=149`，距 `13:00 CST` 换日约 `4.5h`）；
+  - **平台请求头当日最低余额 `api_remaining`**：`4,231`；
+  - **官方活动计数 `official_activity`**：`1,788`（`fresh=true`，观测于 `2026-12-12T00:06:37Z`）；
+  - **日终终检 `daily_final`**：今日为空 `{}`；队列总余量 `15,243`（`remaining_days=4.72d, runway_days=3.18d, refill_needed=false`：EUR `6,220` / USA `4,768` / GLB `3,426` / ASI `811`），**`PENDING S34 = 0`**，无需 S12 补队。
+- `[TRACK:agy_os_autopilot_v1]` **分类库存与 `Useful` 预检标签单独汇报**：
+  - **`READY = 1`**：`omRgx305`（`ASI/MINVOL1M`, `fundamental44+imbalance5`, 2.0× 双塔：`Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, SC=0.138, PC=0.5509`，`formal_observed=2026-12-10T15:35Z`，`pc_refresh_due=true` 提单前需现场复核）；
+  - **`Useful` 预检标签（`exclusive_pc.final`, 非正式 `READY`）**：`9q8WWOwx`（`GLB/TOPDIV3000`, `global_seasonal_model+dl_riskfree_returns`, 2.0× 双塔 + 活跃主题：`Sh=3.13, Fit=1.21, TO=60.84%, Mgn=3.01bp, Lad=3.79/2.37, AMER=2.05, EMEA=1.03 PASS, APAC=2.63, SC=0.268, PC=0.693 < 0.70`），2026-12-11 `19:54 CST` 窗外打标 `PRECHECK_USEFUL`（`RA_CAT_MODEL/RA_CAT_OTHER/Useful`，`formal_state=QUEUED`）；
+  - **`PC_REVIEW = 5`**：`YP8gVVEA`（ASI `PC=0.5266`, `CLUSTER_RESERVE`）、**【双2】`MPd1216k`**（GLB ATOM `Sh=2.35, Fit=2.18, TO=14.94%, Mgn=17.23bp, 2Y=2.62, EMEA=1.18`, `PC=0.8385`）、`9q8WWOwx`（`PC=0.693`）、`xAVbwzrl`（`Sh=3.06, Fit=1.17, TO=60.69%, EMEA=1.02, PC=0.7043`）、`mLd62za5`（`Sh=3.11, Fit=1.35, TO=45.10%, EMEA=1.20, PC=0.8101`）；`IMPROVE = 6,940`、`TOWER = 886`。
+- `[TRACK:agy_os_autopilot_v1]` **高赔率双2精修设计与入队前拦截（`EFF-63` / `INEFF-67`）**：
+  - 锁定 `GLB/TOPDIV3000` 唯一主卡点：① `9q8WWOwx` / `xAVbwzrl` 已 0-FAIL + `EMEA>=1.02` 且 `PC≈0.693-0.704`，但 `decay=0` 致 `TO≈61% / Mgn≈3.0bp / Fit≈1.2`（从未测 `decay>0` 或 TVR 降换手）；② 正交两类新双2强种 **`KPvJxgAg`**（`fundamental44+dl_riskfree_returns`, `SUBINDUSTRY d=10`: **双2 `Sh=2.52, Fit=2.00, TO=9.74%, Mgn=16.11bp`**）与 `mLdoeYzx`（`d=5, Sh=2.64, Fit=1.97, Mgn=11.14bp`）仅因 `SUBINDUSTRY` 卡 `EMEA=0.44`（从未测 `COUNTRY`）。
+  - 已生成 [PLAN.md](specs/20261212_glb_d2_tower/PLAN.md) 与 3×6=18 FULL 规格（`S3-GLB-D2-TOWER-20261212-00{1,2,3}.json`），本地 `ExprValidator` + 广州 `GLB-TOPDIV3000.json` 目录 + `sim_tasks` 去重全过（`total=18, errs=0, dups=0`）并备妥于 `/root/worldquont/data/job_os/normal_inbox/`。
+  - **入队前门禁阻断**：执行 `wq_os_ctl.py --ssh guangzhou status --summary --require-live` 两次均返回 `exit=1`（`Guangzhou JobOS heartbeat is stale: 2026-12-12T08:06:40.534344+08:00`）；只读日志 `daemon_20261204.log`（`08:23 CST`）实证连续出现 15+ 条 `[JOB-OS] POST /simulations HTTP 429 region=GLB detail=CONCURRENT_SIMULATION_LIMIT_EXCEEDED`。严守边界未入队、未修改线上调度状态，完整保全 18 条未烧指纹，等待心跳与并发槽恢复后于下窗口直接入队。
+
+## 2026-12-12 晚间 · AGY 额度耗尽后的定时任务补跑
+
+- `[TRACK:agy_os_autopilot_v1]` Windows 三次触发均按时。`08:10 CST` 完成两轮工作和交接，`/learn` 返回 `Individual quota reached`，本地已有学习提案文件并已核阅。`12:00` 和 `19:10` 均在首轮工作报同一额度错误，退出码为 1，未产出业务回执。`19:11` 的额度提示推算重置约为 `12-14 09:00 CST`，实际恢复尚待验证。
+- `[TRACK:agy_os_autopilot_v1]` Codex 子代理通过广州 JobOS 补登上午交接的 `S3-GLB-D2-TOWER-20261212`，`GLB/TOPDIV3000/D1`，`S34/FULL`，18 条（3×6），`priority=1`、`NEXT_BATCH`。入队前服务心跳新鲜、账本近 30 分钟 POST `/simulations` 27 次 201、0 次 429，目标作业不存在、无其他 PENDING/RUNNING S34、三份规格 SHA256 与本地一致、18 条指纹未撞账。`20:54:07` 收到 `PENDING` 回执。`D2` 为 Double-2 研究简称，回测 `delay=1`。18 条均属 PPA-eligible 的短表达式，按 NORMAL RA 定位回测，正式结果依据 RA/ATOM 门禁核验。[广州入队回执](specs/20261212_glb_d2_tower/receipt.json)
+- `[TRACK:agy_os_autopilot_v1]` `20:53:45` 广州 `RUNNING`，当时派发量 `3,260/4,800`、可派 `1,540`、API 余额 `4,354`、官方活动 `3,260`。队列余 `29,527`，按硬日额约 `6.15` 天，未触发少于 3 天的补队条件。`daily_final={}`，自动终检等待平台日额/下限和排空条件。正式 `READY=1`（`omRgx305`，SC `0.1376`、PC `0.5509`，PC 已过刷新期）。`9q8WWOwx` 仍为 `Useful` 预检候选。历史 ASI V2 `S3-ASI-OMRG-D2-MGN10-V2-20261211` 作业层虽已关闭，16 条明细全是 POST 429 后单次对账的 `RESULTS_UNOBSERVED`，0 Alpha ID，沿用 `INEFF-66`。
+- `[TRACK:agy_os_autopilot_v1]` 广州 Q4 今日截至 20:20 的四次已到期任务都有完成回执，22:20 轮次尚未到期。20:20 回执有 433 项等待终检。存量排空审计发现 42 批 `RESULTS_UNOBSERVED` 均已对账一次，账内尚无可放行的独立终态证据。Codex 路线⑥保持暂停，SPC 20:46 已有当日 API 巡检回执。
+
+## 2026-12-13 凌晨 · 用户指令提交 9q8WWOwx（GLB/TOPDIV3000 双塔 3.72× 主题，OS 116→117）
+
+- `[TRACK:agy_os_autopilot_v1]` 23:54 CST 用户显式指令「9q8WWOwx 这个提交」。按红线走统一管线：`pause-all` 收口广州 4 槽 ROLL-3 在途回测 → 等待排空（ROLL-3-USA-001 SUBMITTED 阻塞项自行消散）→ 唯一残留排空阻塞 `THEME-21-GLB-d8892eccf705378eb0-001`（8 条 RESULTS_UNOBSERVED，-000..-005 轮询停滞于 progress=0.35、-006/-007 POST 429）用只读平台证据 `confirm-drained` 放行：GET /users/self/alphas stage=IS 2026-12-11T21:10~22:00Z 实测 81 条、最早创建 21:51:23Z、与该批 8 条表达式（prob_bucket3_pricevol/probability_label2_3quantile_5day/fnd44_score/pv_dailycal_5d/quantile_label_2bucket_20day/fnd44_yoon_wc_accruals）零匹配 → 6 行 drain confirmed。
+- `[TRACK:agy_os_autopilot_v1]` **发现并修复 v2 提交脚本 Stage-4 缺陷**：`submit_alphas_v2.py` `_manual_post_submit_once/_manual_get_submit` 误用 `bs._session`（现属性名为 `bs.session`），首跑在 Stage 0-3 全绿后于 Stage 4 抛 `AttributeError`，**POST 从未发出**（无重复提交风险、按纪律未盲重发）。本地 SSOT 与广州 release（`jobos_dynbatch_20261208`，备份 `submit_alphas_v2.py.bak_20261212_lead`）同步热修 + `py_compile` 验证；`test_repo_guardrails.py` 11/11 PASS。
+- `[TRACK:agy_os_autopilot_v1]` 修复后重跑完整四阶管线（00:04 CST，提交窗口内）：Stage0 元数据 PASS（GLB/TOPDIV3000, mgn=3.01bp, eff=2, <=2 类）→ Stage1 本地 SC=0.2677 PASS（os=116）→ Stage2 远端 SC=0.1786 PASS（>=0.70=0）→ Stage3 官方 `/check` 全绿 PASS（LOW_SHARPE=3.13, Fit=1.21, Ladder=3.79, **SELF_CORRELATION=0.1786, PROD_CORRELATION=0.693**, REGULAR_SUBMISSION=0/4, AMER=2.05/EMEA=1.03/APAC=2.63）→ Stage4 单次 POST 受理，`SUBMITTED (stage=OS)`，总耗时 13.1s。平台双确认 `dateSubmitted=2026-12-12T11:04:24-05:00`（00:04:24 CST），`stage=OS/ACTIVE`，**OS 116→117**。
+- `[TRACK:agy_os_autopilot_v1]` `finally resume-all` 已执行（paused=False）。广州 18 条 `S3-GLB-D2-TOWER-20261212` 精修 FULL 恢复派发；`AUTO-PC-B-S3-GLB-D2-TOWER-20261212-002` 维持 WAITING_FOR_PLATFORM_DRAIN（THEME-21 已 drain-confirmed，下个排空/休眠窗口由守护进程自行启动）。注：9q8WWOwx 原版 TO=60.84%/Mgn=3.01bp 偏弱，若精修批产出更高 Margin 低换手同簇变体，按 Margin 优先原则归 `SC_PASS` 簇登记，不再重复提交本条。
+- `[TRACK:agy_os_autopilot_v1]` 子代理补做了到期的 36 小时模板复盘，分析广州 9,242 条合规 QUICK，其中 9,177 条属于双环。`REG-GLB-04` 和 `REG-GLB-06` 分别有 22/117、21/117 条达到 `|Sharpe| ≥ 1.25`，提名同坐标优先；未发现达到新增黑榜门槛的模板。生产双环游标仍为 8/8，环顺序未发布。节律文件的 `unit_test_run` 属于测试记录，未作为生产轮动完成证据。[模板复盘](catchup/TEMPLATE_REVIEW_20261212.md)
+- `[TRACK:agy_os_autopilot_v1]` 补齐 12/11 午间交接留下、晚间因广州心跳过期而未执行的 ASI V3。`S3-ASI-OMRG-D2-MGN10-V3-20261212` 采用 `ASI/MINVOL1M/D1`、`S34/FULL` 单批 4 条，复用 `omRgx305` 与 `pwxKzQWb` 两个原式，各单轴测试 `decay=2/4`。4 条经广州部署版、ASI 实盘字段目录和 V2/全账本指纹查重，零冲突。入队前近 30 分钟发单 32 次 201、0 次 429。`20:59:42` 收到 `PENDING` 回执，`priority=1`、`NEXT_BATCH`。[规格与对照依据](specs/20261212_asi_omrg_d2_mgn10_v3/PLAN.md) · [广州入队回执](specs/20261212_asi_omrg_d2_mgn10_v3/receipt.json)
+- `[TRACK:agy_os_autopilot_v1]` `20:59:57` 独立读回广州账本，确认 GLB 于 `20:56:20` 启动，3 批各 6 条均已派发，尚待回测结果。ASI 四条已排队。最近一笔 `20:56:20` 服务快照显示日用 `3,292/4,800`、可派 `1,508`、队列余 `29,513`、实际续航约 `6.15` 天，`daily_final` 仍为空。
+- `[TRACK:agy_os_autopilot_v1]` 回查历史定时器，广州 12/11 与 12/12 已到期 Q4 共 9/9 有完成记录。12/07 单次 GLB 主题试点 BASE 已收尾（12 回收、4 未观测），额外 3× 未入队。cnhkmcp 的字段查询实现未转发 `theme`，12/08 官方筛选快照也未证实原试点三组入选。广州 SSH MCP 自动审批拒绝执行精确复核用的远程认证及只读字段查询脚本，拒绝发生在执行前。额外 3× 保持待核。
+
+## 2026-12-13 傍晚 · 用户指令提交 omRgx305 被同簇 OS 拦截（SC_IS_HIGHT 0.873）+ GLB 双塔精修批 18/18 回收与正交新簇点验
+
+- `[TRACK:agy_os_autopilot_v1]` 18:32 CST 用户显式指令「omRgx305 这个提交」。当前处于提交黑窗（13:00-20:00），未执行任何 `/check` 或 POST；只读预检实测 corr(omRgx305, YP8gVVEA)=**0.8725**（2,585 交易日 PnL diff 序列）：同簇姊妹 YP8gVVEA 已于 12-11 14:25 CST 入库 OS，12-10 的 READY=1 系对不含 YP8gVVEA 的旧池验证、已过刷新期失效，SC 0.70 硬线拦截、不可提交。按同 kq82m3gL/j287pqwO 先例即时 `PATCH`：tags=['RA_CAT_FUNDAMENTAL','RA_CAT_IMBALANCE','SC_IS_HIGHT']，别名 `SC 0.873 PC 0.551`，平台回读确认。
+- `[TRACK:agy_os_autopilot_v1]` ASI V3（S3-ASI-OMRG-D2-MGN10-V3-20261212，4/4 COMPLETED_FULL）全部为 omRgx305/pwxKzQWb 同簇 decay 变体，与 OS 内 YP8gVVEA 同样撞车（簇代表已在池）；`vRZZ9Xd3`/`E5NNbPkK` 另挂 LOW_ROBUST_UNIVERSE_SHARPE/RETURNS FAIL。ASI fnd44_benford×imb5 簇提交通道关闭。
+- `[TRACK:agy_os_autopilot_v1]` GLB 双塔精修批（S3-GLB-D2-TOWER-20261212，18/18 COMPLETED_FULL）点验：20/22 全 RA 0-FAIL，含双2 `9q88bgqq`(3.08/2.17/9.9bp)、`A1eeYq1E`(3.03/2.11)、`MPddq9Mk`(2.62/2.16/13.6bp)、`gJXXwmQJ`(2.49/2.10/14.2bp)；但 pv_mq_5d×probability_label1 直系与已入库 `9q8WWOwx` 同字段簇撞车。**唯一正交新簇 = fnd44_cashflow_accruals 迁移族 3 条**：corr vs 9q8WWOwx = 0.452/0.471/0.495（全 <0.68 PASS），彼此互簇 0.96-0.99（只可交其一）：`3q113gbz`（22.54bp, Sh=1.93, Fit=1.51, TO=6.76%, MPd1216k 核×fnd44_cashflow）Margin 优先簇冠军，`kqvvbedO`（17.86bp, Sh=2.04, TO=8.95%）高夏普备选，`akeeMwe2`（12.46bp）第三。EMEA 全干净（LOW_GLB_EMEA_SHARPE 无警）。⚠️ 该簇 probability_label1 支路有生产拥挤前科（同核单集 MPd1216k PC=0.8385），PC 未经过夜 AUTO-PC 实测，20:00 窗口提交管线的官方 `/check` 为最终把关（PC FAIL 则安全中止、不 POST）。
+
+## 2026-12-14 上午 · 分开活动量和日额度后恢复广州回测
+
+- `[TRACK:agy_os_autopilot_v1]` 广州账本在修复前回收 579 条（571 QUICK、8 FULL）。从 12-13 13:00 起算的纽约日已回收 4,710 条。04:43 CST 官方活动接口报 4,800，末段 `POST /simulations` 返回日上限 5,000、当日最低余额 4,329，旧派发逻辑在总活动量到 4,800 后提前进入日终终检。
+- JobOS 上线修复后，平台活动数用于统计，发单按平台日余额、现有 200 条储备及尚未反映在响应头中的申请计算。缺少可信日头时沿用已有回退。09:17 CST 排空并重启广州 `jobos_dynbatch_20261208`，暂停态回读派发余量 4,127，随后恢复原队列。生产文件备份位于 `/root/worldquont/backups/quota_20261214/before`。
+- 09:18 CST 起，平台连续 4 批返回 HTTP 201，共受理 22 条 GLB，其中首批 6 条于 09:20:44 完成入库，其余 16 条在途。最近一批返回余额 4,316。北京时间今天累计回收 585 条（577 QUICK、8 FULL）。
+- Windows 08:10 路线⑦首轮因 AGY 个人额度拒绝退出，提示约 09:00 重置。重置后同模型 CLI 探针成功。首轮零用量且无入队回执的明确额度拒绝，现在会在时间预算允许时等待重置并补试一次。两次按需触发均被 Windows 中断，已清掉退出进程留下的锁。92 项相关测试通过。全量 348/349，现有提交脚本的 `FakeBrainSession` 测试缺 `session` 属性。

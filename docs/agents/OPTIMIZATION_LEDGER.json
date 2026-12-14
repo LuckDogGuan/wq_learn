@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-12-11T12:12:00+08:00",
+  "updated_at": "2026-12-12T08:27:00+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -507,6 +507,22 @@
       "verdict": "[有效 · 正式 READY=1 落袋 + GLB EMEA 破线实证 + V2 16 FULL 零错入队] 1) ASI/MINVOL1M 2.0x 塔候选 omRgx305（fundamental44+imbalance5）于 2026-12-10T15:35:43Z 通过广州正式终检成为唯一 READY=1（Sh=2.88, Fit=1.77, TO=10.88%, Mgn=8.70bp, SC=0.1376, PC=0.5509, readback_tags=RA_CAT_FUNDAMENTAL/RA_CAT_IMBALANCE/RA_READY/Useful；注 pc_refresh_due=true 待提单前现场复核 PC），同簇 YP8gVVEA 确认 CLUSTER_RESERVE（SC=0.170, PC=0.5266）；2) GLB/TOPDIV3000 夜间小批自动精修 15/19 COMPLETED_FULL，其中双2 ATOM MPd1216k（COUNTRY d=0 tr=0.06, group_neutralize(winsorize(ts_mean(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), 5), std=3), country)）打出 Sh=2.35, Fit=2.18, TO=14.94%, Mgn=17.23bp, 2Y=2.62, EMEA=1.18 PASS，首次以 COUNTRY + group_neutralize(..., country) 突破 GLB EMEA 1.00 硬线（其余 RA 全过，仅 PC=0.8385 未过）；3) S3-ASI-OMRG-D2-MGN10-V2-20261211（16 FULL，ASI/MINVOL1M，priority=1，handoff=NEXT_BATCH）已收广州 PENDING 回执（2026-12-11T00:24:26Z）。",
       "metric_delta": "正式可交库存 READY 由 0 增至 1（omRgx305, 2.0x Tower）；GLB dl_riskfree_returns EMEA 由前期峰值 0.92 (zqgW3gEG) 提升至 1.18 (+0.26, MPd1216k PASS)；V2 16 FULL 经实盘 ASI.json 961 字段目录与 payload_fingerprint 核验 16/16 errs=0, fp_dups=0。",
       "reusable_rule": "1) 凡向广州 JobOS 入队，必须直接调用实盘部署目录的 load_field_metadata(Path('/root/worldquont/data/job_os'), region, universe) + validated_categories + LedgerStore.has_completed_fingerprint 逐条核验，避免单个未入库字段导致整批 FROZEN；2) GLB/TOPDIV3000 突破 EMEA>=1.00 的有效形态已实证为 group_neutralize(winsorize(ts_mean(..., 5), std=3), country) + COUNTRY 中性化，后续待 GLB 批8 通道稳定后应将该结构迁移至低拥挤 60day/双集字段以规避单字段 PC=0.8385。"
+    },
+    {
+      "case_id": "EFF-63",
+      "region_dataset": "[V][C] GLB/TOPDIV3000 两类双塔 0-FAIL 预检过线 (9q8WWOwx PC=0.693) + fnd44 双2 强种实证 + S3-GLB-D2-TOWER-20261212 18 FULL 预检零错备妥，2026-12-12 08:27 CST",
+      "controlled_change": "巡检广州 2026-12-11 晚间定档 GLB 3x6 后的 FULL 与 AUTO-PC 产出，核对 9q8WWOwx/xAVbwzrl/mLd62za5 与 KPvJxgAg/mLdoeYzx 实证指标，并按单轴降换手与 COUNTRY EMEA 杠杆生成并预检 S3-GLB-D2-TOWER-20261212（3x6=18 FULL，本地 ExprValidator + 广州 GLB-TOPDIV3000.json + sim_tasks 去重全零错）。",
+      "verdict": "[有效 · GLB 2.0x 双塔首破 PC<0.70 与 EMEA>=1.00 + 正交 fnd44 双2 强种落账] 1) GLB/TOPDIV3000 产出 3 条 0-FAIL 2.0x 双塔候选（global_seasonal_model+dl_riskfree_returns, model+other, COUNTRY d=0）：9q8WWOwx（Sh=3.13, Fit=1.21, TO=60.84%, Mgn=3.01bp, Lad=3.79/2.37, AMER=2.05, EMEA=1.03 PASS, APAC=2.63, SC=0.268, PC=0.693, PRECHECK_USEFUL）、xAVbwzrl（Sh=3.06, Fit=1.17, EMEA=1.02, PC=0.7043）、mLd62za5（Sh=3.11, Fit=1.35, EMEA=1.20, PC=0.8101），前两条均未测 decay>0 或 TVR 降换手，为双2+10bp 最高赔率精修母体；2) 新出正交基本面+ML 双塔双2强种 KPvJxgAg（fundamental44+dl_riskfree_returns, SUBINDUSTRY d=10, Sh=2.52, Fit=2.00, TO=9.74%, Mgn=16.11bp）与 mLdoeYzx（d=5, Sh=2.64, Fit=1.97, TO=14.74%, Mgn=11.14bp），仅因 SUBINDUSTRY 卡 EMEA=0.44，从未测 COUNTRY；3) 3x6=18 FULL 规格已预检零错（errs=0, dups=0）备妥待下次 live 窗即刻入队。",
+      "metric_delta": "GLB 2.0x 双塔 0-FAIL+PC<0.70 预检候选由 0 增至 1（9q8WWOwx, PC=0.693）；fnd44+dlrfr 新增双2种子 KPvJxgAg (Sh=2.52/Fit=2.00/Mgn=16.11bp)；18 FULL 规格预检 total=18, errs=0, dups=0。",
+      "reusable_rule": "GLB/TOPDIV3000 上 min(rank(group_zscore(ts_backfill(global_seasonal_model,21),subindustry)), rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img,21),subindustry))) 配 COUNTRY 中性化可原生双破 EMEA>=1.00 与 PC<0.70（9q8WWOwx），但 decay=0 致 TO=60.8%/Mgn=3.0bp；精修主轴为单轴引入 decay∈{5,10}、ts_target_tvr_decay(0.12/0.15) 与内层 country/MPd1216k 核，并同步将 COUNTRY 迁移至 fnd44_cashflow_accruals 正交双2母体。"
+    },
+    {
+      "case_id": "EFF-64",
+      "region_dataset": "[V][C] 用户指令提交 9q8WWOwx 正式入库 OS#117（GLB/TOPDIV3000 双塔 3.72× 活跃主题）+ submit_alphas_v2 Stage-4 session 访问器热修 + THEME-21 排空阻塞只读证据放行，2026-12-13 00:05 CST",
+      "controlled_change": "1) 23:54 CST 用户显式指令提交 9q8WWOwx，按互斥纪律执行 pause-all -> 排空 -> confirm-drained -> 完整四阶管线 -> finally resume-all；2) 对唯一残留排空阻塞 THEME-21-GLB-d8892eccf705378eb0-001（8 条 RESULTS_UNOBSERVED：-000..-005 停滞于 progress=0.35、-006/-007 POST 429）采集只读平台证据后 confirm-drained 放行 6 行；3) 修复 submit_alphas_v2.py Stage-4 缺陷（bs._session -> bs.session，本地 SSOT + 广州 release jobos_dynbatch_20261208 双端同步，备份 .bak_20261212_lead，test_repo_guardrails.py 11/11 PASS）。",
+      "verdict": "[有效 · 全绿入库 OS#117] 首跑 Stage 0-3 全绿但 Stage 4 抛 AttributeError（POST 从未发出，无重复提交风险）；热修后重跑：Stage0 元数据 PASS（eff=2, <=2 类）-> Stage1 本地 SC=0.2677 (os=116) -> Stage2 远端 SC=0.1786 (>=0.70=0) -> Stage3 官方 /check 全绿（SELF_CORRELATION=0.1786, PROD_CORRELATION=0.693, REGULAR_SUBMISSION=0/4, AMER=2.05/EMEA=1.03/APAC=2.63）-> Stage4 单次 POST 受理 SUBMITTED (stage=OS)，平台双确认 dateSubmitted=2026-12-13T00:04:24 CST，OS 116->117。",
+      "metric_delta": "9q8WWOwx 入库定格：Sh=3.13, Fit=1.21, Ladder=3.79, TO=60.84%, Mgn=3.01bp, SC=0.1786, PC=0.693, 主题 3.72×（GLB TOPDIV3000 2.0× + OTHER Pyramid 1.2×）+ GLB/D1/OTHER 1.2× + GLB/D1/MODEL 1.3× 双塔；广州恢复 RUNNING 后 18 条 S3-GLB-D2-TOWER-20261212 精修 FULL 继续派发，若产出更高 Margin 低换手同簇变体按 Margin 优先归 SC_PASS 簇不再重复提交。",
+      "reusable_rule": "1) submit_alphas_v2.py Stage-4 必须用 BrainAuthSession.session（现属性名，旧 _session 已不存在）；AttributeError 时 POST 未发出属安全空转，修复后直接重跑即可，严禁盲重发；2) 陈旧 RESULTS_UNOBSERVED 排空阻塞可按红线放行：先 pause-all，用只读平台证据（GET /users/self/alphas 按提交时间窗口搜索 + 表达式零匹配 + 429 风暴日志佐证）confirm-drained 记录证据串，一次放行后 exclusive_pc/daily_final/submit 管线即刻解堵。"
     }
   ],
   "ineffective_cases": [
@@ -1048,6 +1064,14 @@
       "verdict": "[无效/平台并发槽泄漏致 429 级联风暴，暂停盲投保护指纹] 1) S3-ASI-OMRG-D2-MGN10-V2-20261211 于 2026-12-11T00:32:58Z 启动后仅 4.2s 即收尾（00:33:02Z），16/16 全数返回 Unobserved after 1 reconcile: POST HTTP 429 落入不可变 RESULTS_UNOBSERVED，同时永久占用 LedgerStore.has_completed_fingerprint 去重指纹；2) ratelimit_events 实证自 2026-12-10T22:00Z (06:00 CST) 起 POST /simulations 持续爆发 ~90% HTTP 429（22Z..04Z 累计 482 次 429 vs 45 次 201，当前 04Z 小时仍 13 次 429 vs 1 次 201），而 201 响应头 remaining_val 始终为 5000 且 official_activity=1,717；根因为 GLB priority=1 队列以 batch=8 连续命中 600s Poll stalled at progress=0.15/0.35（近 4h 112 条=14 批）与资源超限（64 条），JobOS 超时弃标 RESULTS_UNOBSERVED 后立即补发，导致滞留后端的慢 GLB 批持续占满平台并发槽（platform_drain_blocker_count=26），近 4h GLB QUICK 仅 24 条完成 vs 2,640 条 RESULTS_UNOBSERVED（成功率 <0.9%，如 THEME-18-GLB-8251b4c4edf02ec4ed 128/128 秒损）；3) 距 13:00 CST 换日不足 1h 且在 93% 429 级联中，本轮严守只读调度边界且暂缓入队，避免继续烧毁高价值 S34 候选指纹。",
       "metric_delta": "S3-ASI-OMRG-D2-MGN10-V2-20261211: 0/16 COMPLETED_FULL, 16/16 RESULTS_UNOBSERVED (POST HTTP 429)；近 4h 全区 COMPLETED_QUICK=24 / COMPLETED_FULL=1 vs RESULTS_UNOBSERVED=2,658（HTTP 429=2,481, Poll stalled=113, Resource error=64）；当前小时 POST /simulations 429 占比 13/14 (92.9%)。",
       "reusable_rule": "1) 入队高价值 S34 FULL 前，除 status --summary 外须核对近 30 分钟 ratelimit_events(/simulations) 的 HTTP 429 占比；若连续 429 占比 >=50% 或 GLB batch=8 持续 600s poll-stall 占槽，严禁向 priority=1 盲投入队以免瞬间烧毁 payload_fingerprint（RESULTS_UNOBSERVED 永久计入 has_completed_fingerprint）；2) 后续重投 omRgx305 双2/10bp 与正交点塔 V3 时，须待 429 回落（建议人工将 GLB batch 从 8 调回 4 并排空滞留槽）且对 V2 已损的 16 个精确指纹改用正交参数微调（如 truncation=0.06 或 decay=2/4）避免被 dedup 跳过。"
+    },
+    {
+      "case_id": "INEFF-67",
+      "region_dataset": "[V][C] GLB 3x6 于 2026-12-12 08:06-08:23 CST 复发 CONCURRENT_SIMULATION_LIMIT_EXCEEDED (HTTP 429) 致心跳过期，入队前拦截保护 18 指纹，2026-12-12 08:27 CST",
+      "controlled_change": "执行 S3-GLB-D2-TOWER-20261212 入队前强制门禁 wq_os_ctl.py --ssh guangzhou status --summary --require-live，并只读核对广州 daemon_20261204.log。",
+      "verdict": "[无效/GLB 3x6 并发槽 429 复发致心跳过期，严格止损暂缓入队] 1) 2026-12-12 08:06:40 CST 起 progress.json 停止刷新，两次入队前 --require-live 均返回 exit=1（Guangzhou JobOS heartbeat is stale: 2026-12-12T08:06:40.534344+08:00）；2) 只读日志实证 daemon_20261204.log 在 08:23 CST 连续出现 15+ 次 [JOB-OS] POST /simulations HTTP 429 region=GLB detail=CONCURRENT_SIMULATION_LIMIT_EXCEEDED（当前在跑 THEME-23-GLB-65dda977e3ac682b7f）；3) 严守只读调度与 --require-live 红线，未强行入队且未触碰线上调度状态，完整保全 S3-GLB-D2-TOWER-20261212 全部 18 条未烧指纹，留待下轮心跳恢复且 429 清零后直接入队。",
+      "metric_delta": "拦截 18 条 S34 FULL 盲投入队（0 指纹烧损，0 线上状态改动）；GLB 3x6 在 22Z-00Z 零 429 后于 08:06-08:23 CST 再次出现并发槽 429 阻塞心跳 >18min。",
+      "reusable_rule": "入队前必须二次执行 wq_os_ctl.py --ssh guangzhou status --summary --require-live；一旦报 heartbeat is stale 且日志见 CONCURRENT_SIMULATION_LIMIT_EXCEEDED，立即止步不入队以保全高价值 S34 指纹，并在战报中提示人工关注 GLB 外槽/残留槽恢复情况。"
     }
   ]
 }
