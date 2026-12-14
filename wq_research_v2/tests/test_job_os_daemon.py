@@ -12,6 +12,7 @@ import pytest
 
 from wq_research_v2 import daemon_ra_runner as daemon, job_os_daily_final
 from wq_research_v2.job_os_manager import DailyStageBudget, JobOSManager
+from wq_research_v2.job_os_quota import JobOSQuota
 from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.multiday_queue import stage12_settings
 from wq_research_v2.quota_tracker import QuotaTracker, current_est_platform_date
@@ -170,7 +171,7 @@ def test_daily_final_online_requires_confirmed_goal_or_daily_floor(tmp_path, mon
     control.save(replace(control.load(), budget=budget))
     ledger = LedgerStore(path)
     QuotaTracker(ledger).observe_response("/simulations", Response(
-        201, {}, {"X-RateLimit-Limit-Day": "5000", "X-RateLimit-Remaining-Day": str(daily_balance)},
+        201, {}, {"X-RateLimit-Remaining-Day": str(daily_balance)},
     ))
     ledger.close()
     posts, requests = install_transport(monkeypatch, activity=activity)
@@ -184,6 +185,26 @@ def test_daily_final_online_requires_confirmed_goal_or_daily_floor(tmp_path, mon
     if expected == "WAITING_FOR_DAILY_LIMIT":
         assert progress["state"] == expected
     assert any(endpoint.startswith("/alphas/") for endpoint in requests) == (expected == "PENDING")
+
+
+def test_verified_paid_balance_keeps_daemon_dispatching_after_activity_target(tmp_path, monkeypatch):
+    root, path, _, _, _ = job_fixture(tmp_path)
+    posts, _ = install_transport(monkeypatch, activity=4800)
+    ledger = LedgerStore(path)
+    QuotaTracker(ledger).observe_response("/simulations", Response(
+        201, {}, {"X-RateLimit-Limit": "5000", "X-RateLimit-Remaining": "4329"},
+    ))
+    transport = daemon.BrainAuthSession(quota_observer=None)
+    assert JobOSQuota(ledger).refresh(transport, current_est_platform_date()) == 4800
+    ledger.close()
+
+    result = daemon.run_job_os_loop(root, path, region_order=("EUR",), max_batches=1, post_stagger_sec=0)
+
+    assert len(posts) == 1 and result["total_completed"] == 2
+    progress = json.loads((root / "progress.json").read_text(encoding="utf-8"))
+    assert progress["usage"]["official_activity"] == 4800
+    assert progress["usage"]["dispatch_remaining"] > 0
+    assert progress["daily_final"] == {}
 
 
 def test_exclusive_work_waits_across_new_york_days_for_terminal_evidence(tmp_path, monkeypatch, capsys):

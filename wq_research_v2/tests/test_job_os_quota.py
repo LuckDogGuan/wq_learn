@@ -223,6 +223,26 @@ def test_header_floor_carries_attempts_newer_than_header_and_open_posts(tmp_path
     ledger.close()
 
 
+@pytest.mark.parametrize(("limit", "remaining", "expected"), [(5000, 4329, 4126), (5000, 203, 0), (6000, 4329, 3126)])
+def test_verified_daily_header_can_dispatch_past_total_activity_target(tmp_path, limit, remaining, expected):
+    with closing(LedgerStore(tmp_path / "ledger.db")) as ledger:
+        quota = quota_at(ledger, [10])
+        quota.refresh(ActivityClient([[DAY, 4800]]), DAY, force=True, drained_local_total=4844)
+        ledger.record_ratelimit_event(
+            observed_at_utc=AT.isoformat(), est_platform_date=DAY, endpoint="/simulations",
+            http_status=201, limit_val=limit, remaining_val=remaining, reset_val=None,
+            retry_after_val=None, wait_applied_sec=0, raw_headers_json="{}",
+        )
+        submit_attempt(ledger, "accepted_after_header", AT + timedelta(seconds=1))
+
+        usage = quota.reconcile(DAY, {"total": 4844, "api_remaining": remaining}, BUDGET, offered=2)
+
+        assert usage["official_activity"] == 4800
+        assert usage["dispatch_remaining"] == expected
+        assert usage["quota_source"] == "platform_daily_remaining"
+        assert BUDGET.dispatch_allowance("S12", usage, {"S12"}) == expected
+
+
 def test_activity_counts_only_accepted_or_ambiguous_posts(tmp_path):
     with closing(LedgerStore(tmp_path / "ledger.db")) as ledger:
         quota = quota_at(ledger, [0])

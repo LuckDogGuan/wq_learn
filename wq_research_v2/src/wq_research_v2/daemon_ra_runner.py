@@ -2997,11 +2997,12 @@ def run_job_os_loop(
 
             if control.paused or not has_quota:
                 state = "PAUSED" if control.paused else "SLEEP_UNTIL_NY_ROLLOVER"
-                if can_reconcile_cap and not usage.get("official_activity_fresh"):
+                paid_budget_confirmed = usage["quota_source"] == "platform_daily_remaining"
+                if can_reconcile_cap and not paid_budget_confirmed and not usage.get("official_activity_fresh"):
                     state = "WAITING_FOR_QUOTA_EVIDENCE"
                 if not control.paused and state != "WAITING_FOR_QUOTA_EVIDENCE":
-                    platform_goal = (usage["official_activity_fresh"]
-                                     and usage["official_activity"] >= budget.daily_hard_cap)
+                    platform_goal = (paid_budget_confirmed or (usage["official_activity_fresh"]
+                                     and usage["official_activity"] >= budget.daily_hard_cap))
                     close_out(day, usage, control, platform_limit_confirmed=platform_floor or platform_goal)
                     if daily_final.get("state") == "WAITING_FOR_DAILY_LIMIT":
                         state = "WAITING_FOR_DAILY_LIMIT"

@@ -185,23 +185,40 @@ class JobOSQuota:
                     room = min(top_up_room, current_room)
                 source = "platform_activity"
             if header is not None:
-                header_at = ledger._conn.execute(
+                header_row = ledger._conn.execute(
                     """WITH daily_events AS (
                         SELECT observed_at_utc, limit_val, remaining_val,
                             CASE WHEN json_valid(raw_headers_json)
                                 THEN trim(json_extract(raw_headers_json, '$."x-ratelimit-remaining-day"'))
-                            END AS daily
+                            END AS daily,
+                            CASE WHEN json_valid(raw_headers_json)
+                                THEN CAST(json_extract(raw_headers_json, '$."x-ratelimit-limit-day"') AS INTEGER)
+                            END AS daily_limit
                         FROM ratelimit_events
                         WHERE est_platform_date=? AND endpoint='/simulations'
+                          AND http_status IN (201, 429)
                     )
-                    SELECT MAX(observed_at_utc) FROM daily_events WHERE
+                    SELECT observed_at_utc, COALESCE(NULLIF(daily_limit, 0),
+                        CASE WHEN limit_val >= 1000 THEN limit_val END)
+                    FROM daily_events WHERE
                         CASE WHEN daily GLOB '[0-9]*' AND daily NOT GLOB '*[^0-9]*'
-                            THEN CAST(daily AS INTEGER) WHEN limit_val >= 1000 THEN remaining_val END = ?""",
+                            THEN CAST(daily AS INTEGER) WHEN limit_val >= 1000 THEN remaining_val END = ?
+                    ORDER BY observed_at_utc DESC LIMIT 1""",
                     (day, header),
-                ).fetchone()[0]
-                later = self._header_reservations(day, header_at) if header_at else 0
+                ).fetchone()
                 floor = max(budget.daily_reserve, PLATFORM_DAILY_RESERVE)
-                room = min(room, header - floor - later - offered)
+                if header_row is None:
+                    room = min(room, header - floor - offered)
+                else:
+                    header_at, platform_limit = header_row
+                    later = self._header_reservations(day, header_at)
+                    if platform_limit is None:
+                        room = min(room, header - floor - later - offered)
+                    else:
+                        # Activity includes quota-exempt simulations. Reserve against the billed balance.
+                        floor = max(floor, platform_limit - budget.daily_hard_cap)
+                        room = header - floor - later - offered
+                        source = "platform_daily_remaining"
         return {
             **usage,
             "local_total": usage["total"],
