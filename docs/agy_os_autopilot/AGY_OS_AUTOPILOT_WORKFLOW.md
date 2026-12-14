@@ -1,5 +1,7 @@
 # 路线 ⑦：全自动 AGY+JobOS 锻造学习闭环（`agy_os_autopilot_v1`）
 
+> 2026-12-14 起按[每日 4,800 条回测与可提交因子交付计划](DAILY_4800_DELIVERY_PLAN_20261214.md)安排研究。新增回测只考虑 USA、GLB、EUR、ASI。每天完成至少 4,800 条回测，新增独立可提交因子的每日最低目标按 2 → 3 → 4 条逐级提高。逐条优化、逐条复核，未达当期目标继续补不同簇的候选。额外质量升级后置，ARC 暂缓。生产配置和存量队列需单独核验。
+
 > **来源**：独立复制融合 **路线 ①（基础优化 + JobOS 后台服务）** + **路线 ④（AlphaForge 经验复用 + DSH + 论坛知识库）**，所有基线与规则文件已独立拷贝至 `docs/agy_os_autopilot/cloned_sources/`，后续单独修改路线 ① 或路线 ④ 均互不干扰。  
 > **配置文件**：[agy_os_autopilot_config.json](agy_os_autopilot_config.json) · **专属日志**：[agy_os_autopilot_log.md](agy_os_autopilot_log.md) · **启动器**：[launch_agy_autopilot.py](../../scripts/ops/launch_agy_autopilot.py)
 
@@ -25,7 +27,7 @@
    - **本地溢出兜底 `workbuddy-local`（`http://127.0.0.1:7863/v1`）**：凭据仅存仓库外 `~/.gemini/config/workbuddy_local.env`（严禁入库）；当 DSH 额度吃紧或 429 时，探测 `127.0.0.1:7863/v1` 可用后动态切入 `workbuddy/deepseek-v4-pro` / `flash` 接力。
 2. **后台 Job-OS 多地区混跑（解决 GLB 慢、打满 4,800 日额）**
    - 开启混跑：`python scripts/ops/wq_os_ctl.py [--ssh guangzhou] set-mix on`
-   - 常规回测外层总计最多 4 槽。GLB 单独运行，最多 3 个外槽、每批固定 4 条。其他地区内批 4/6/8。仅在 GLB 高倍率主题活跃或用户点名时调度 GLB。
+   - 常规回测外层总计最多 4 槽。GLB 单独运行固定 3×6。其他大区内批 4/6/8。仅在 GLB 高倍率主题活跃或用户点名时调度 GLB。
    - ARC 是人工独占试点。四个子区共用该账号回测资源，每次最多 1 个外槽，内批为 6 或 8。先暂停并排空本机和广州的常规回测、PC 与提交前检查，整批确认终态后再放下批。
 3. **AGY CLI 全自动执行与自动学习**
    - Windows 定时任务先用 `python scripts/ops/wq_os_ctl.py --ssh guangzhou status --summary --require-live` 核对服务和快照，再启动 `agy.exe`。服务异常或快照过期时，在 `scheduler.log` 记录 `WAITING_JOBOS` 并结束该轮。入队前再核对服务，每轮最多交接一个已校验的 QUICK/FULL 作业。
@@ -33,7 +35,7 @@
    - 广州 JobOS 接管取队列、回测切换与日终终检。路线⑦的控制入口拒绝暂停、恢复、运行独占 PC 和修改线上调度；已收到入队回执时，本轮直接收尾。回执不明确时按原 job ID 核对，下一巡检再读进展。
    - 常规 `agy.exe` 单轮上限 25 分钟。SSH 使用本机配置、非交互连接，单次请求上限 30 秒。换代交接固定五节、最多 40 行，保留作业 ID、回执、实证与下一步。
    - `EXCLUSIVE_PC` 是单独的人工排障入口。常规精选走 `S34/FULL`，广州日终流程在确认回测额度与在途收口后处理正式检查。ARC 也由人工单独安排。
-   - **单轮定时模式**（对接每天 3 次巡检 `08:10 / 13:10 / 19:10 CST`）：`--mode once --execute`
+   - **单轮定时模式**（Windows 当前触发时间 `08:10 / 12:00 / 19:10 CST`）：`--mode once --execute`
    - **连续无人值守模式**：`--mode continuous --max-generations 4 --max-hours 4 --execute`
    - **上下文与学习治理**：每轮实时读取 `antigravity-cli/brain/<cid>/.../transcript.jsonl`，达到 **30%**（或单代轮次上限）自动：① 写回 `[有效]/[无效]` 至 `OPTIMIZATION_LEDGER.json` 并生成 `docs/agy_os_autopilot/handoffs/HANDOFF_*.md`；② 自动调用无头 **`/learn`** 并将 `learning_proposal.md` 归档至 `data/alphaforge_v4_runs/<run_id>/learn_proposals/`；③ 自动重启全新 0% `agy.exe` 会话并 `@HANDOFF_*.md` 续跑。
 4. **随时查看历史全过程**
