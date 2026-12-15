@@ -9,15 +9,20 @@ from pathlib import Path
 import pytest
 
 from wq_research_v2.agy_autopilot import (
+    BUSINESS_STATUSES,
     AutopilotConfig,
+    AutopilotState,
     DesktopLaunchBlockedError,
+    build_business_receipt,
     build_generation_prompt,
+    classify_business_status,
     enforce_agy_cli_only,
     evaluate_template_tower_sprint_due,
     inspect_cli_transcript,
     is_antigravity_desktop_env,
     record_template_tower_sprint_completed,
     run_autopilot,
+    write_scheduled_receipt,
 )
 from wq_research_v2.job_os_manager import DailyStageBudget, JobOSManager
 from wq_research_v2.runtime_control import RuntimeControl, RuntimeSnapshot
@@ -644,6 +649,7 @@ def test_agy_autopilot_recovers_initial_quota_rejection(
         waits.append(seconds)
         assert json.loads(state_path.read_text(encoding="utf-8"))["status"] == "WAITING_AGY_QUOTA"
 
+    monkeypatch.delenv("ANTIGRAVITY_AGENT", raising=False)
     monkeypatch.setattr(subprocess, "run", fake_cli)
     cfg = AutopilotConfig(direction="恢复额度拒绝", agy_bin="agy.exe", mode="continuous", max_generations=1,
                          max_hours=2.5, runs_root=tmp_path, run_id="quota", latest_status_path=tmp_path / "latest.md")
@@ -668,6 +674,7 @@ def test_agy_print_timeout_keeps_queue_receipt_and_does_not_retry(tmp_path, monk
                    "error": "print timeout after 20m0s with the turn still in progress; connection interrupted"}
         return subprocess.CompletedProcess(cmd, 1, json.dumps(failure), "")
 
+    monkeypatch.delenv("ANTIGRAVITY_AGENT", raising=False)
     monkeypatch.setattr(subprocess, "run", fake_cli)
     cfg = AutopilotConfig(direction="真实 CLI 超时格式", agy_bin="agy.exe", mode="continuous",
                          runs_root=tmp_path, run_id="timeout", latest_status_path=tmp_path / "latest.md")
@@ -720,3 +727,222 @@ def test_agy_queue_guard_blocks_before_ssh(args, tmp_path, monkeypatch, capsys):
         wq_os_ctl.main(["--ssh", "guangzhou", *args])
     assert exc.value.code == 2
     assert "Route 7" in capsys.readouterr().err
+
+
+def test_classify_business_status_covers_all_five_states() -> None:
+    assert BUSINESS_STATUSES == ("SUCCESS", "PARTIAL", "BLOCKED", "FAILED", "NO_ACTION_REQUIRED")
+
+    # SUCCESS
+    assert classify_business_status("COMPLETED_QUEUE_HANDOFF", has_queue_receipt=True) == "SUCCESS"
+    assert classify_business_status("COMPLETED_GOAL_REACHED") == "SUCCESS"
+    assert classify_business_status("COMPLETED") == "SUCCESS"
+
+    # NO_ACTION_REQUIRED
+    assert classify_business_status("RUNNING", lock_skipped=True) == "NO_ACTION_REQUIRED"
+    assert classify_business_status("FAILED_ERROR", lock_skipped=True, preflight_ok=False) == "NO_ACTION_REQUIRED"
+    assert classify_business_status("COMPLETED_WAIT_NEXT_WINDOW") == "NO_ACTION_REQUIRED"
+
+    # BLOCKED
+    assert classify_business_status("RUNNING", blocked_reason="WAITING_JOBOS: heartbeat stale") == "BLOCKED"
+    assert classify_business_status("WAITING_AGY_QUOTA") == "BLOCKED"
+
+    # PARTIAL (max hours, AI quota/timeout after deterministic preflight, or failed after queue receipt)
+    assert classify_business_status("STOPPED_MAX_HOURS") == "PARTIAL"
+    assert classify_business_status("FAILED_ERROR", preflight_ok=True, has_queue_receipt=False) == "PARTIAL"
+    assert classify_business_status("FAILED_TIMEOUT", preflight_ok=False, has_queue_receipt=True) == "PARTIAL"
+    assert classify_business_status("RUNNING") == "PARTIAL"
+
+    # FAILED (hard failure with neither deterministic preflight nor queue receipt)
+    assert classify_business_status("FAILED_ERROR", preflight_ok=False, has_queue_receipt=False) == "FAILED"
+    assert classify_business_status("FAILED_TIMEOUT", preflight_ok=False, has_queue_receipt=False) == "FAILED"
+
+
+def test_run_autopilot_writes_business_receipt_and_keeps_latest_status_compact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_AGENT", raising=False)
+    runs_root = tmp_path / "runs"
+    latest_md = tmp_path / "LATEST_STATUS.md"
+
+    def runner(prompt: str, *, queue_receipt_path=None, **kwargs):
+        assert queue_receipt_path is not None
+        queue_receipt_path.write_text(
+            json.dumps(
+                {
+                    "job_id": "EUR-FULL-20261214",
+                    "region": "EUR",
+                    "universe": "TOP1200",
+                    "stage_band": "S34",
+                    "state": "PENDING",
+                    "planned_items": 8,
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        return {
+            "returncode": 0,
+            "conversation_id": "cid-receipt-01",
+            "status": "SUCCESS",
+            "response": "EUR-FULL-20261214 queued (8 items).",
+            "duration_seconds": 1.1,
+            "usage": {"input_tokens": 3000, "cache_read_tokens": 5000},
+        }
+
+    cfg = AutopilotConfig(
+        direction="四区可交因子精修入队测试",
+        mode="continuous",
+        max_generations=2,
+        enable_learn=False,
+        agy_bin="agy.exe",
+        run_id="receipt_handoff_run",
+        runs_root=runs_root,
+        handoffs_root=tmp_path / "handoffs",
+        latest_status_path=latest_md,
+    )
+    state = run_autopilot(cfg, turn_runner=runner, sleep_fn=lambda _: None)
+    assert state.status == "COMPLETED_QUEUE_HANDOFF"
+
+    receipt_file = runs_root / "receipt_handoff_run" / "RECEIPT.json"
+    assert receipt_file.is_file()
+    receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
+    expected_keys = {
+        "slot",
+        "run_id",
+        "track_id",
+        "business_status",
+        "internal_status",
+        "lock_state",
+        "started_at_utc",
+        "finished_at_utc",
+        "exit_reason",
+        "last_completed_step",
+        "job_ids",
+        "accepted_items",
+        "conversation_ids",
+        "preflight_summary",
+        "next_action",
+    }
+    assert expected_keys.issubset(receipt.keys())
+    assert receipt["run_id"] == "receipt_handoff_run"
+    assert receipt["internal_status"] == "COMPLETED_QUEUE_HANDOFF"
+    assert receipt["business_status"] == "SUCCESS"
+    assert receipt["job_ids"] == ["EUR-FULL-20261214"]
+    assert receipt["accepted_items"] == 8
+    assert receipt["conversation_ids"] == ["cid-receipt-01"]
+    assert receipt["last_completed_step"] == "JOBOS_QUEUE_HANDOFF"
+
+    card = latest_md.read_text(encoding="utf-8")
+    assert len(card.splitlines()) <= 30
+    assert len(card.encode("utf-8")) <= 2500
+
+
+def test_write_scheduled_receipt_atomic_append_and_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_AGENT", raising=False)
+    log_dir = tmp_path / "sched_runs"
+
+    r1 = {
+        "slot": "0810",
+        "run_id": "",
+        "track_id": "agy_os_autopilot_v1",
+        "business_status": "BLOCKED",
+        "internal_status": "WAITING_JOBOS",
+        "lock_state": "ACQUIRED",
+        "started_at_utc": "2026-12-14T00:10:00+00:00",
+        "finished_at_utc": "2026-12-14T00:10:05+00:00",
+        "exit_reason": "WAITING_JOBOS",
+        "last_completed_step": "02_JOBOS_LIVE_CHECK",
+        "job_ids": [],
+        "accepted_items": 0,
+        "conversation_ids": [],
+        "preflight_summary": {"preflight_ok": False, "jobos_live_ok": False},
+        "next_action": "Check Guangzhou JobOS service manually.",
+    }
+    out1 = write_scheduled_receipt(log_dir, r1)
+    assert out1 == log_dir / "LAST_RECEIPT_0810.json"
+    assert json.loads(out1.read_text(encoding="utf-8"))["business_status"] == "BLOCKED"
+
+    # Second write to same slot replaces LAST_RECEIPT_0810.json atomically and appends JSONL history
+    r2 = {
+        **r1,
+        "run_id": "run_quota_partial",
+        "business_status": "PARTIAL",
+        "internal_status": "FAILED_ERROR",
+        "exit_reason": "Individual quota reached",
+        "last_completed_step": "03_DETERMINISTIC_PREFLIGHT",
+        "preflight_summary": {"preflight_ok": True, "big4_completed_total": 3200, "big4_gap_to_target": 1600},
+    }
+    out2 = write_scheduled_receipt(log_dir, r2)
+    assert out2 == out1
+    assert json.loads(out2.read_text(encoding="utf-8"))["business_status"] == "PARTIAL"
+    assert not list(log_dir.glob(".LAST_RECEIPT_*.tmp"))
+
+    jsonl_lines = (log_dir / "SCHEDULER_RECEIPTS.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(jsonl_lines) == 2
+    assert [json.loads(line)["business_status"] for line in jsonl_lines] == ["BLOCKED", "PARTIAL"]
+
+    with pytest.raises(ValueError, match="Invalid business_status"):
+        write_scheduled_receipt(log_dir, {**r2, "business_status": "NOT_A_VALID_STATE"})
+
+
+def test_agy_autopilot_cli_write_receipt_preserves_preflight_on_ai_quota_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_AGENT", raising=False)
+    from wq_research_v2.agy_autopilot import _cli_main
+
+    log_dir = tmp_path / "runs"
+    run_dir = log_dir / "run_ai_quota_01"
+    run_dir.mkdir(parents=True)
+    # Simulate run_autopilot having persisted a FAILED_ERROR receipt after AI quota exhaustion
+    failed_state = AutopilotState(
+        run_id="run_ai_quota_01",
+        status="FAILED_ERROR",
+        started_at_utc="2026-12-14T00:10:02+00:00",
+        updated_at_utc="2026-12-14T00:10:15+00:00",
+    )
+    run_receipt = build_business_receipt(
+        failed_state,
+        run_dir,
+        exit_reason="FAILED_ERROR: Individual quota reached.",
+    )
+    assert run_receipt["business_status"] == "FAILED"
+    (run_dir / "RECEIPT.json").write_text(json.dumps(run_receipt, ensure_ascii=False), encoding="utf-8")
+
+    # Scheduler invokes --write-receipt with deterministic preflight_summary + preflight_ok=True
+    payload_file = tmp_path / "payload.json"
+    payload_file.write_text(
+        json.dumps(
+            {
+                "slot": "0810",
+                "run_id": "run_ai_quota_01",
+                "lock_state": "ACQUIRED",
+                "preflight_ok": True,
+                "exit_code": 1,
+                "started_at_utc": "2026-12-14T00:10:00+00:00",
+                "finished_at_utc": "2026-12-14T00:10:16+00:00",
+                "preflight_summary": {
+                    "preflight_ok": True,
+                    "daily_acceptance_ok": True,
+                    "big4_completed_total": 4100,
+                    "big4_gap_to_target": 700,
+                    "independent_delivered_count": 1,
+                    "independent_gap": 1,
+                    "zero_supply_regions": ["ASI"],
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8-sig",
+    )
+    rc = _cli_main(["--write-receipt", "--log-dir", str(log_dir), "--input", str(payload_file)])
+    assert rc == 0
+
+    last_receipt = json.loads((log_dir / "LAST_RECEIPT_0810.json").read_text(encoding="utf-8"))
+    assert last_receipt["business_status"] == "PARTIAL"
+    assert last_receipt["internal_status"] == "FAILED_ERROR"
+    assert last_receipt["last_completed_step"] == "03_DETERMINISTIC_PREFLIGHT"
+    assert last_receipt["preflight_summary"]["big4_gap_to_target"] == 700
+    assert last_receipt["preflight_summary"]["zero_supply_regions"] == ["ASI"]

@@ -14,11 +14,13 @@ closed loop (`agy_os_autopilot_v1`):
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -43,6 +45,217 @@ DEFAULT_CADENCE_PATH = DATA_DIR / "agy_os_autopilot" / "cadence_state.json"
 DEFAULT_LATEST_STATUS_PATH = REPO_ROOT / "docs" / "agy_os_autopilot" / "LATEST_STATUS.md"
 DEFAULT_SPRINT_INTERVAL_HOURS = 36.0
 CST_TZ = timezone(timedelta(hours=8))
+
+BUSINESS_STATUSES: tuple[str, ...] = (
+    "SUCCESS",
+    "PARTIAL",
+    "BLOCKED",
+    "FAILED",
+    "NO_ACTION_REQUIRED",
+)
+
+
+def classify_business_status(
+    internal_status: str,
+    *,
+    has_queue_receipt: bool = False,
+    preflight_ok: bool = True,
+    lock_skipped: bool = False,
+    blocked_reason: str = "",
+) -> str:
+    """Map internal autopilot/scheduler state to the unified 5-state business status."""
+    if lock_skipped:
+        return "NO_ACTION_REQUIRED"
+    norm = (internal_status or "").strip().upper()
+    if (blocked_reason or "").strip() or norm == "WAITING_AGY_QUOTA":
+        return "BLOCKED"
+    if norm in ("COMPLETED_QUEUE_HANDOFF", "COMPLETED_GOAL_REACHED", "COMPLETED"):
+        return "SUCCESS"
+    if norm == "COMPLETED_WAIT_NEXT_WINDOW":
+        return "NO_ACTION_REQUIRED"
+    if norm == "STOPPED_MAX_HOURS":
+        return "PARTIAL"
+    if norm.startswith("FAILED_"):
+        return "PARTIAL" if (has_queue_receipt or preflight_ok) else "FAILED"
+    return "PARTIAL"
+
+
+def _read_jobos_receipts(run_dir: Path) -> tuple[list[str], int, bool]:
+    """Extract unique job_ids, accepted_items sum, and presence flag from JOBOS_RECEIPTS.jsonl."""
+    receipt_path = run_dir / "JOBOS_RECEIPTS.jsonl"
+    if not receipt_path.is_file():
+        return [], 0, False
+    job_ids: list[str] = []
+    seen: set[str] = set()
+    accepted_items = 0
+    has_receipt = False
+    try:
+        lines = receipt_path.read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return [], 0, False
+    for line in lines:
+        text = line.strip()
+        if not text:
+            continue
+        try:
+            obj = json.loads(text)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        has_receipt = True
+        jid = str(obj.get("job_id") or "").strip()
+        if jid and jid not in seen:
+            seen.add(jid)
+            job_ids.append(jid)
+        raw_items = obj.get("accepted_items")
+        if raw_items is None:
+            raw_items = obj.get("planned_items")
+        if raw_items is not None:
+            try:
+                accepted_items += int(raw_items)
+            except (TypeError, ValueError):
+                pass
+    return job_ids, accepted_items, has_receipt
+
+
+def _default_next_action(business_status: str, *, has_queue_receipt: bool = False) -> str:
+    if business_status == "SUCCESS" and has_queue_receipt:
+        return "Await JobOS completion and review results in the next scheduled window (do not resend)."
+    if business_status == "SUCCESS":
+        return "Review latest artifacts and await the next scheduled window."
+    if business_status == "NO_ACTION_REQUIRED":
+        return "No action required; wait for the next scheduled window."
+    if business_status == "BLOCKED":
+        return "Verify Guangzhou JobOS service/heartbeat or AGY quota reset before the next window."
+    if business_status == "PARTIAL":
+        return "Inspect preflight_summary/receipts and resume from last_completed_step in the next window (do not duplicate enqueue)."
+    return "Inspect state.json and run logs before retrying."
+
+
+def build_business_receipt(
+    state: "AutopilotState",
+    run_dir: Path,
+    *,
+    slot: str = "manual",
+    preflight_summary: dict[str, Any] | None = None,
+    lock_state: str = "ACQUIRED",
+    exit_reason: str = "",
+    next_action: str = "",
+) -> dict[str, Any]:
+    """Build a structured business receipt for a run_autopilot execution."""
+    job_ids, accepted_items, has_queue_receipt = _read_jobos_receipts(run_dir)
+
+    conversation_ids: list[str] = []
+    seen_cids: set[str] = set()
+    for gen in state.generations:
+        cid = (gen.conversation_id or "").strip()
+        if cid and cid not in seen_cids:
+            seen_cids.add(cid)
+            conversation_ids.append(cid)
+    for turn in state.turns:
+        cid = (turn.conversation_id or "").strip()
+        if cid and cid not in seen_cids:
+            seen_cids.add(cid)
+            conversation_ids.append(cid)
+
+    if preflight_summary is None:
+        preflight_dict: dict[str, Any] = {}
+        preflight_ok = False
+    else:
+        preflight_dict = dict(preflight_summary)
+        preflight_ok = bool(preflight_dict.get("preflight_ok", bool(preflight_dict)))
+
+    norm_lock = (lock_state or "ACQUIRED").strip().upper()
+    lock_skipped = norm_lock in ("HELD_BY_OTHER", "SKIPPED", "LOCK_SKIPPED")
+
+    resolved_exit_reason = (exit_reason or "").strip()
+    if not resolved_exit_reason:
+        last_turn = state.turns[-1] if state.turns else None
+        if state.status.startswith("FAILED_") and last_turn and last_turn.error:
+            resolved_exit_reason = f"{state.status}: {last_turn.error}"
+        elif state.generations and state.generations[-1].rollover_reason:
+            resolved_exit_reason = state.generations[-1].rollover_reason
+        else:
+            resolved_exit_reason = state.status
+
+    blocked_reason = ""
+    if resolved_exit_reason.upper().startswith("WAITING_JOBOS") or preflight_dict.get("jobos_live_ok") is False:
+        blocked_reason = resolved_exit_reason or "WAITING_JOBOS"
+
+    business_status = classify_business_status(
+        state.status,
+        has_queue_receipt=has_queue_receipt,
+        preflight_ok=preflight_ok,
+        lock_skipped=lock_skipped,
+        blocked_reason=blocked_reason,
+    )
+
+    if lock_skipped:
+        last_completed_step = "01_LOCK_CHECK"
+    elif blocked_reason and blocked_reason.upper().startswith("WAITING_JOBOS"):
+        last_completed_step = "02_JOBOS_LIVE_CHECK"
+    elif has_queue_receipt:
+        last_completed_step = "JOBOS_QUEUE_HANDOFF"
+    else:
+        ok_turns = [t for t in state.turns if t.status == "SUCCESS"]
+        if any(t.kind == "learn" for t in ok_turns):
+            last_completed_step = "LEARN_COMPLETED"
+        elif any(t.kind == "handoff" for t in ok_turns):
+            last_completed_step = "HANDOFF_WRITTEN"
+        elif ok_turns:
+            last_ok = ok_turns[-1]
+            last_completed_step = f"GEN{last_ok.generation:02d}_TURN{last_ok.turn_index}_{last_ok.kind.upper()}"
+        elif preflight_ok:
+            last_completed_step = "03_DETERMINISTIC_PREFLIGHT"
+        else:
+            last_completed_step = "AUTOPILOT_INIT"
+
+    resolved_next_action = (next_action or "").strip() or _default_next_action(
+        business_status, has_queue_receipt=has_queue_receipt
+    )
+    finished_at_utc = state.updated_at_utc or datetime.now(timezone.utc).isoformat()
+
+    return {
+        "slot": slot or "manual",
+        "run_id": state.run_id,
+        "track_id": state.track_id,
+        "business_status": business_status,
+        "internal_status": state.status,
+        "lock_state": norm_lock,
+        "started_at_utc": state.started_at_utc,
+        "finished_at_utc": finished_at_utc,
+        "exit_reason": resolved_exit_reason,
+        "last_completed_step": last_completed_step,
+        "job_ids": job_ids,
+        "accepted_items": accepted_items,
+        "conversation_ids": conversation_ids,
+        "preflight_summary": preflight_dict,
+        "next_action": resolved_next_action,
+    }
+
+
+def write_scheduled_receipt(log_dir: Path, receipt: dict[str, Any]) -> Path:
+    """Validate business_status, atomically write LAST_RECEIPT_<slot>.json, and append SCHEDULER_RECEIPTS.jsonl."""
+    status = receipt.get("business_status")
+    if not isinstance(status, str) or status not in BUSINESS_STATUSES:
+        raise ValueError(
+            f"Invalid business_status {status!r}; expected one of {BUSINESS_STATUSES}"
+        )
+    slot_raw = str(receipt.get("slot") or "manual").strip() or "manual"
+    slot_safe = re.sub(r"[^A-Za-z0-9._-]+", "_", slot_raw)
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    last_path = log_dir / f"LAST_RECEIPT_{slot_safe}.json"
+    tmp_path = log_dir / f".LAST_RECEIPT_{slot_safe}.{os.getpid()}.tmp"
+    tmp_path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_path.replace(last_path)
+
+    jsonl_path = log_dir / "SCHEDULER_RECEIPTS.jsonl"
+    line = json.dumps(receipt, ensure_ascii=False, separators=(",", ":")) + "\n"
+    with jsonl_path.open("a", encoding="utf-8") as fh:
+        fh.write(line)
+    return last_path
 
 
 class DesktopLaunchBlockedError(RuntimeError):
@@ -717,6 +930,11 @@ def run_autopilot(
         tmp_latest = latest_status_path.with_suffix(".tmp")
         tmp_latest.write_text(render_latest_status_markdown(state, cfg, run_dir), encoding="utf-8")
         tmp_latest.replace(latest_status_path)
+        receipt_payload = build_business_receipt(state, run_dir)
+        receipt_json_path = run_dir / "RECEIPT.json"
+        tmp_receipt = receipt_json_path.with_suffix(".tmp")
+        tmp_receipt.write_text(json.dumps(receipt_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp_receipt.replace(receipt_json_path)
 
     # Persist RUNNING card immediately so local files exist before Turn 1 finishes
     _persist()
@@ -940,3 +1158,148 @@ def run_autopilot(
         record_template_tower_sprint_completed(run_id, cfg.cadence_path)
     _persist()
     return state
+
+
+def _assemble_scheduled_receipt(payload: dict[str, Any], log_dir: Path) -> dict[str, Any]:
+    """Merge optional run_dir/RECEIPT.json with scheduler payload and classify business_status if omitted."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    run_id = str(payload.get("run_id") or "").strip()
+    base: dict[str, Any] = {}
+    run_dir: Optional[Path] = None
+    if run_id:
+        candidate_dir = log_dir / run_id
+        if candidate_dir.is_dir():
+            run_dir = candidate_dir
+            run_receipt = candidate_dir / "RECEIPT.json"
+            if run_receipt.is_file():
+                try:
+                    loaded = json.loads(run_receipt.read_text(encoding="utf-8-sig"))
+                    if isinstance(loaded, dict):
+                        base = loaded
+                except (OSError, json.JSONDecodeError):
+                    base = {}
+
+    slot = str(payload.get("slot") or base.get("slot") or "manual").strip() or "manual"
+    track_id = str(payload.get("track_id") or base.get("track_id") or AUTOPILOT_TRACK_ID)
+    internal_status = str(base.get("internal_status") or payload.get("internal_status") or "").strip()
+    if not internal_status:
+        exit_code = payload.get("exit_code")
+        internal_status = "COMPLETED" if exit_code == 0 else f"FAILED_EXIT_{exit_code if exit_code is not None else 'UNKNOWN'}"
+
+    lock_state = str(payload.get("lock_state") or base.get("lock_state") or "ACQUIRED").strip().upper()
+    lock_skipped = bool(payload.get("lock_skipped", lock_state in ("HELD_BY_OTHER", "SKIPPED", "LOCK_SKIPPED")))
+
+    preflight_summary = payload.get("preflight_summary")
+    if not isinstance(preflight_summary, dict):
+        preflight_summary = dict(base.get("preflight_summary") or {})
+    if "preflight_ok" in payload:
+        preflight_ok = bool(payload["preflight_ok"])
+    else:
+        preflight_ok = bool(preflight_summary.get("preflight_ok", bool(preflight_summary)))
+
+    job_ids: list[str] = list(payload.get("job_ids") or base.get("job_ids") or [])
+    accepted_items = int(payload.get("accepted_items") if payload.get("accepted_items") is not None else (base.get("accepted_items") or 0))
+    has_queue_receipt = bool(job_ids)
+    if run_dir is not None and not has_queue_receipt:
+        r_jids, r_items, r_has = _read_jobos_receipts(run_dir)
+        if r_has:
+            has_queue_receipt = True
+            if r_jids:
+                job_ids = r_jids
+            if accepted_items == 0 and r_items > 0:
+                accepted_items = r_items
+
+    conversation_ids: list[str] = list(payload.get("conversation_ids") or base.get("conversation_ids") or [])
+    started_at_utc = str(payload.get("started_at_utc") or base.get("started_at_utc") or now_iso)
+    finished_at_utc = str(payload.get("finished_at_utc") or base.get("finished_at_utc") or now_iso)
+    exit_reason = str(payload.get("exit_reason") or base.get("exit_reason") or internal_status)
+    blocked_reason = str(payload.get("blocked_reason") or "")
+    if not blocked_reason and exit_reason.upper().startswith("WAITING_JOBOS"):
+        blocked_reason = exit_reason
+
+    explicit_status = payload.get("business_status")
+    if explicit_status is not None and str(explicit_status).strip() != "":
+        business_status = str(explicit_status).strip()
+    else:
+        business_status = classify_business_status(
+            internal_status,
+            has_queue_receipt=has_queue_receipt,
+            preflight_ok=preflight_ok,
+            lock_skipped=lock_skipped,
+            blocked_reason=blocked_reason,
+        )
+
+    last_completed_step = str(payload.get("last_completed_step") or base.get("last_completed_step") or "").strip()
+    if (not last_completed_step or last_completed_step == "AUTOPILOT_INIT") and preflight_ok and not lock_skipped:
+        last_completed_step = "03_DETERMINISTIC_PREFLIGHT"
+    if not last_completed_step:
+        last_completed_step = "01_LOCK_CHECK" if lock_skipped else "AUTOPILOT_INIT"
+
+    next_action = str(payload.get("next_action") or "").strip()
+    if not next_action:
+        if business_status in BUSINESS_STATUSES:
+            reuse_base = base.get("business_status") == business_status
+            next_action = (
+                str(base.get("next_action") or "").strip() if reuse_base else ""
+            ) or _default_next_action(business_status, has_queue_receipt=has_queue_receipt)
+        else:
+            next_action = ""
+
+    return {
+        "slot": slot,
+        "run_id": run_id,
+        "track_id": track_id,
+        "business_status": business_status,
+        "internal_status": internal_status,
+        "lock_state": lock_state,
+        "started_at_utc": started_at_utc,
+        "finished_at_utc": finished_at_utc,
+        "exit_reason": exit_reason,
+        "last_completed_step": last_completed_step,
+        "job_ids": job_ids,
+        "accepted_items": accepted_items,
+        "conversation_ids": conversation_ids,
+        "preflight_summary": preflight_summary,
+        "next_action": next_action,
+    }
+
+
+def _cli_main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m wq_research_v2.agy_autopilot",
+        description="Lightweight receipt CLI helper for Route 7 scheduled runs.",
+    )
+    parser.add_argument(
+        "--write-receipt",
+        action="store_true",
+        help="Read JSON receipt payload from --input (file path or '-' for stdin) and persist via write_scheduled_receipt.",
+    )
+    parser.add_argument(
+        "--log-dir",
+        type=Path,
+        default=DATA_DIR / "alphaforge_v4_runs",
+        help="Directory for LAST_RECEIPT_<slot>.json and SCHEDULER_RECEIPTS.jsonl.",
+    )
+    parser.add_argument(
+        "--input",
+        default="-",
+        help="JSON payload path or '-' for stdin (default '-').",
+    )
+    args = parser.parse_args(argv)
+    if not args.write_receipt:
+        parser.error("specify --write-receipt")
+    if args.input == "-":
+        raw = sys.stdin.read()
+    else:
+        raw = Path(args.input).read_text(encoding="utf-8-sig")
+    payload = json.loads(raw)
+    if not isinstance(payload, dict):
+        raise ValueError("Receipt input JSON must be an object")
+    receipt = _assemble_scheduled_receipt(payload, args.log_dir)
+    out_path = write_scheduled_receipt(args.log_dir, receipt)
+    print(json.dumps({"written": out_path.as_posix(), "business_status": receipt["business_status"]}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli_main())
