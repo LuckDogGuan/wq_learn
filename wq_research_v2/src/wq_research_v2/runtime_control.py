@@ -17,6 +17,7 @@ from wq_research_v2.sim_runner import (
 
 DEFAULT_CONTROL_PATH = DATA_DIR / "job_os" / "runtime_control.json"
 PLATFORM_LOCK_FILENAME = "platform_worker.lock.db"
+DRAIN_CONFIRMED_PREFIX = "JobOS drain confirmed at "
 ALLOWED_BATCH_SIZES = (4, 6, 8)
 FIXED_BATCH_SIZE_BY_REGION: dict[str, int] = {"GLB": JOB_OS_GLB_BATCH_SIZE}
 MAX_BATCH_SIZE_BY_REGION: dict[str, int] = dict(FIXED_BATCH_SIZE_BY_REGION)
@@ -84,6 +85,171 @@ def platform_drain_blockers(db: sqlite3.Connection) -> list[tuple[str, str]]:
            OR (t.status='RESULTS_UNOBSERVED' AND (t.error_reason LIKE ? OR t.error_reason=?))
         ORDER BY t.batch_id, t.status
     """, (JOB_OS_COMPLETION_UNCONFIRMED + '%', 'JobOS restart: platform completion unconfirmed'))]
+
+
+def platform_drain_audit(db: sqlite3.Connection) -> dict:
+    """Read-only batch-level drain audit separating blocking vs confirmed-drained unobserved batches."""
+    empty = {
+        "can_enter_final": True,
+        "inflight_batch_count": 0,
+        "unconfirmed_unobserved_batch_count": 0,
+        "drain_confirmed_unobserved_batch_count": 0,
+        "inflight_batches": [],
+        "unconfirmed_unobserved_batches": [],
+        "drain_confirmed_unobserved_batches": [],
+    }
+    if db.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('managed_jobs', 'sim_tasks')"
+    ).fetchone()[0] != 2:
+        return empty
+    has_batches = (
+        db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='experiment_batches'").fetchone()
+        is not None
+    )
+    batch_join = "LEFT JOIN experiment_batches b ON b.batch_id = t.batch_id" if has_batches else ""
+    progress_col = "b.progress_url" if has_batches else "NULL"
+    rows = db.execute(
+        f"""
+        SELECT t.batch_id, t.status, t.reconcile_attempts, t.submitted_at_utc, t.error_reason, {progress_col}
+        FROM sim_tasks t
+        {batch_join}
+        WHERE EXISTS (
+            SELECT 1 FROM managed_jobs j
+            WHERE length(j.batch_prefix) > 0
+              AND t.batch_id >= j.batch_prefix
+              AND t.batch_id < substr(j.batch_prefix, 1, length(j.batch_prefix) - 1)
+                               || char(unicode(substr(j.batch_prefix, -1)) + 1)
+        )
+          AND (
+              t.status IN ('SUBMITTED', 'PENDING_RECONCILE')
+              OR (t.status = 'RESULTS_UNOBSERVED' AND (
+                  t.error_reason LIKE ?
+                  OR t.error_reason = ?
+                  OR t.error_reason LIKE ?
+              ))
+          )
+        ORDER BY t.batch_id, t.status
+        """,
+        (
+            JOB_OS_COMPLETION_UNCONFIRMED + "%",
+            "JobOS restart: platform completion unconfirmed",
+            DRAIN_CONFIRMED_PREFIX + "%",
+        ),
+    ).fetchall()
+
+    inflight_acc: dict[str, dict] = {}
+    unconfirmed_acc: dict[str, dict] = {}
+    confirmed_acc: dict[str, dict] = {}
+
+    for row in rows:
+        batch_id, status, reconcile_attempts, submitted_at_utc, error_reason, progress_url = (
+            row[0], row[1], row[2], row[3], row[4], row[5],
+        )
+        attempts = int(reconcile_attempts) if reconcile_attempts is not None else 0
+        has_url = bool(progress_url and str(progress_url).strip())
+        sub_ts = str(submitted_at_utc) if submitted_at_utc else None
+        err_text = str(error_reason) if error_reason else None
+
+        if status in ("SUBMITTED", "PENDING_RECONCILE"):
+            bucket = inflight_acc.setdefault(
+                batch_id,
+                {
+                    "batch_id": batch_id,
+                    "statuses": set(),
+                    "task_count": 0,
+                    "max_reconcile_attempts": 0,
+                    "has_progress_url": False,
+                    "last_submitted_at_utc": None,
+                },
+            )
+            bucket["statuses"].add(status)
+            bucket["task_count"] += 1
+            bucket["max_reconcile_attempts"] = max(bucket["max_reconcile_attempts"], attempts)
+            bucket["has_progress_url"] = bucket["has_progress_url"] or has_url
+            if sub_ts and (bucket["last_submitted_at_utc"] is None or sub_ts > bucket["last_submitted_at_utc"]):
+                bucket["last_submitted_at_utc"] = sub_ts
+        elif status == "RESULTS_UNOBSERVED" and err_text is not None:
+            if err_text.startswith(DRAIN_CONFIRMED_PREFIX):
+                target_acc = confirmed_acc
+            elif (
+                err_text.startswith(JOB_OS_COMPLETION_UNCONFIRMED)
+                or err_text == "JobOS restart: platform completion unconfirmed"
+            ):
+                target_acc = unconfirmed_acc
+            else:
+                continue
+            bucket = target_acc.setdefault(
+                batch_id,
+                {
+                    "batch_id": batch_id,
+                    "task_count": 0,
+                    "max_reconcile_attempts": 0,
+                    "has_progress_url": False,
+                    "last_submitted_at_utc": None,
+                    "error_reason": None,
+                },
+            )
+            bucket["task_count"] += 1
+            bucket["max_reconcile_attempts"] = max(bucket["max_reconcile_attempts"], attempts)
+            bucket["has_progress_url"] = bucket["has_progress_url"] or has_url
+            if sub_ts and (bucket["last_submitted_at_utc"] is None or sub_ts > bucket["last_submitted_at_utc"]):
+                bucket["last_submitted_at_utc"] = sub_ts
+            if bucket["error_reason"] is None:
+                bucket["error_reason"] = err_text
+
+    inflight_batches = [
+        {
+            "batch_id": b["batch_id"],
+            "statuses": sorted(b["statuses"]),
+            "task_count": b["task_count"],
+            "max_reconcile_attempts": b["max_reconcile_attempts"],
+            "has_progress_url": b["has_progress_url"],
+            "last_submitted_at_utc": b["last_submitted_at_utc"],
+            "drain_confirmed": False,
+            "strategy_result_recovered": False,
+            "blocks_final": True,
+        }
+        for b in (inflight_acc[k] for k in sorted(inflight_acc))
+    ]
+    unconfirmed_unobserved_batches = [
+        {
+            "batch_id": b["batch_id"],
+            "task_count": b["task_count"],
+            "max_reconcile_attempts": b["max_reconcile_attempts"],
+            "has_progress_url": b["has_progress_url"],
+            "last_submitted_at_utc": b["last_submitted_at_utc"],
+            "error_reason": b["error_reason"],
+            "drain_confirmed": False,
+            "strategy_result_recovered": False,
+            "blocks_final": True,
+        }
+        for b in (unconfirmed_acc[k] for k in sorted(unconfirmed_acc))
+    ]
+    drain_confirmed_unobserved_batches = [
+        {
+            "batch_id": b["batch_id"],
+            "task_count": b["task_count"],
+            "max_reconcile_attempts": b["max_reconcile_attempts"],
+            "has_progress_url": b["has_progress_url"],
+            "last_submitted_at_utc": b["last_submitted_at_utc"],
+            "error_reason": b["error_reason"],
+            "drain_confirmed": True,
+            "strategy_result_recovered": False,
+            "counted_as_strategy_failure": False,
+            "do_not_recheck_or_resend": True,
+            "blocks_final": False,
+        }
+        for b in (confirmed_acc[k] for k in sorted(confirmed_acc))
+    ]
+    return {
+        "can_enter_final": not inflight_batches and not unconfirmed_unobserved_batches,
+        "inflight_batch_count": len(inflight_batches),
+        "unconfirmed_unobserved_batch_count": len(unconfirmed_unobserved_batches),
+        "drain_confirmed_unobserved_batch_count": len(drain_confirmed_unobserved_batches),
+        "inflight_batches": inflight_batches,
+        "unconfirmed_unobserved_batches": unconfirmed_unobserved_batches,
+        "drain_confirmed_unobserved_batches": drain_confirmed_unobserved_batches,
+    }
 
 
 @contextmanager

@@ -13,19 +13,22 @@ import sys
 import time
 from collections import Counter
 from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, time as clock_time, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "wq_research_v2" / "src"))
 
 from wq_research_v2.config_loader import DATA_DIR, LEDGER_DB_PATH
+from wq_research_v2.job_os_daily_acceptance import (
+    BIG4_REGIONS, build_daily_acceptance_report, summarize_region_supply,
+)
 from wq_research_v2.job_os_manager import PRIORITY_HANDOFF_MODES, JobOSManager
 from wq_research_v2.quota_tracker import current_est_platform_date
 from wq_research_v2.runtime_control import (
     ALLOWED_BATCH_SIZES, DEFAULT_CONTROL_PATH, FIXED_BATCH_SIZE_BY_REGION, MAX_BATCH_SIZE_BY_REGION,
-    PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker, platform_drain_blockers,
-    platform_worker_lock,
+    PLATFORM_LOCK_FILENAME, RuntimeControl, exclusive_platform_worker, platform_drain_audit,
+    platform_drain_blockers, platform_worker_lock,
 )
 from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED, JOB_OS_GLB_MAX_THREADS
 
@@ -65,6 +68,23 @@ def _parser() -> argparse.ArgumentParser:
     inventory.add_argument("--universe", type=str.upper)
     inventory.add_argument("--limit", type=int, default=20)
     inventory.add_argument("--days", type=int, default=30, help="age limit for historical candidate suggestions")
+    inventory.add_argument("--big4-only", action="store_true",
+                           help="restrict inventory output to Big-4 regions (USA, GLB, EUR, ASI)")
+    acceptance = commands.add_parser(
+        "daily-acceptance",
+        help="read-only daily 4,800 backtest and independent delivery acceptance report",
+    )
+    acceptance.add_argument("--ny-day", help="target New York platform day (YYYY-MM-DD)")
+    acceptance.add_argument("--daily-target", type=int, default=4800)
+    acceptance.add_argument("--target-alphas", type=int, default=2)
+    planned = commands.add_parser("submission-plan", help="Manage explicitly scheduled Alpha submissions")
+    operations = planned.add_subparsers(dest="plan_action", required=True)
+    schedule = operations.add_parser("schedule")
+    schedule.add_argument("cst_day", type=date.fromisoformat)
+    schedule.add_argument("--at", type=clock_time.fromisoformat, default=clock_time(20, 0))
+    schedule.add_argument("alpha_ids", nargs="+")
+    operations.add_parser("status").add_argument("--date", type=date.fromisoformat)
+    operations.add_parser("cancel").add_argument("alpha_id")
     commands.add_parser("pause-all")
     commands.add_parser("resume-all")
     final = commands.add_parser("set-final", help="Enable or suspend automatic daily RA finalization")
@@ -311,10 +331,51 @@ def _job_command(manager, control, args) -> dict:
         remaining = manager.remaining_by_job()
         with manager._connection() as db:
             blockers = platform_drain_blockers(db)
+            drain_audit = platform_drain_audit(db)
+            region_supply = summarize_region_supply(
+                db, manager, daily_hard_cap=runtime["budget"]["daily_hard_cap"],
+            )
+            last_submitted_at_utc = None
+            last_completed_at_utc = None
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sim_tasks'"
+            ).fetchone():
+                activity_row = db.execute(
+                    "SELECT MAX(submitted_at_utc), MAX(completed_at_utc) FROM sim_tasks"
+                ).fetchone()
+                if activity_row:
+                    last_submitted_at_utc, last_completed_at_utc = activity_row[0], activity_row[1]
+        observed_at_cst = (progress or {}).get("observed_at_cst")
+        heartbeat_age_sec: float | None = None
+        heartbeat_stale: bool | None = None
+        if observed_at_cst:
+            try:
+                observed_dt = datetime.fromisoformat(str(observed_at_cst))
+                if observed_dt.tzinfo is None:
+                    observed_dt = observed_dt.replace(tzinfo=timezone.utc)
+                heartbeat_age_sec = round(
+                    (datetime.now(timezone.utc) - observed_dt.astimezone(timezone.utc)).total_seconds(), 2
+                )
+                heartbeat_stale = heartbeat_age_sec > 16 * 60
+            except ValueError:
+                heartbeat_age_sec = None
+                heartbeat_stale = None
+        ledger_activity = {
+            "last_submitted_at_utc": last_submitted_at_utc,
+            "last_completed_at_utc": last_completed_at_utc,
+            "heartbeat_observed_at_cst": observed_at_cst,
+            "heartbeat_age_sec": heartbeat_age_sec,
+            "heartbeat_stale": heartbeat_stale,
+        }
         result = {
             "runtime": runtime,
             "remaining_days": sum(remaining.get(job.job_id, 0) for job in jobs if job.stage_band != "EXCLUSIVE_PC")
             / runtime["budget"]["daily_hard_cap"],
+            "executable_remaining_days": region_supply["all_executable_days"],
+            "big4_executable_remaining_days": region_supply["big4_executable_days"],
+            "region_supply": region_supply,
+            "drain_audit": drain_audit,
+            "ledger_activity": ledger_activity,
             "progress": progress,
             "platform_drain_blockers": blockers,
         }
@@ -332,6 +393,13 @@ def _job_command(manager, control, args) -> dict:
             ]
             result["platform_drain_blocker_count"] = len(blockers)
             result["platform_drain_blockers"] = blockers[:10]
+            for batch_list_key in (
+                "inflight_batches",
+                "unconfirmed_unobserved_batches",
+                "drain_confirmed_unobserved_batches",
+            ):
+                if batch_list_key in drain_audit:
+                    drain_audit[batch_list_key] = drain_audit[batch_list_key][:10]
             if progress is not None:
                 progress.pop("jobs", None)
                 daily_final = progress.get("daily_final")
@@ -424,8 +492,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--require-live requires --ssh guangzhou")
     receipt = None
     if os.environ.get("CONTEXT_GUARD_AUTOPILOT") == "1":
-        read_only = args.action in ("status", "inventory") or (
+        read_only = args.action in ("status", "inventory", "daily-acceptance") or (
             args.action == "rotation" and args.rotation_action == "status"
+        ) or (
+            args.action == "submission-plan" and args.plan_action == "status"
         )
         if not read_only:
             receipt_file = os.environ.get("WQ_AGY_QUEUE_RECEIPTS")
@@ -454,11 +524,58 @@ def main(argv: list[str] | None = None) -> int:
             print(completed.stdout, end="")
             return completed.returncode
         control = RuntimeControl(args.control)
-        if args.action == "inventory":
+        if args.action == "submission-plan":
+            from wq_research_v2.job_os_submission_plan import SubmissionPlan
+
+            plan = SubmissionPlan(args.db)
+            if args.plan_action == "schedule":
+                result = plan.schedule(args.cst_day, args.at, args.alpha_ids)
+            elif args.plan_action == "cancel":
+                result = plan.cancel(args.alpha_id)
+            else:
+                result = plan.status(args.date)
+        elif args.action == "daily-acceptance":
+            result = build_daily_acceptance_report(
+                args.db,
+                ny_day=args.ny_day,
+                daily_target=args.daily_target,
+                independent_target=args.target_alphas,
+            )
+        elif args.action == "inventory":
             from wq_research_v2.job_os_inventory import read_inventory
 
+            fetch_limit = (
+                max(args.limit, 100000)
+                if (args.big4_only and not args.region and args.limit >= 1)
+                else args.limit
+            )
             result = read_inventory(args.db, category=args.category, region=args.region, universe=args.universe,
-                                    limit=args.limit, days=args.days, job_root=control.path.parent)
+                                    limit=fetch_limit, days=args.days, job_root=control.path.parent)
+            if args.big4_only:
+                big4_set = set(BIG4_REGIONS)
+                filtered_items = [
+                    row for row in result.get("items", [])
+                    if str(row.get("region") or "").upper() in big4_set
+                ]
+                scope_counts: dict[tuple[str, str], Counter] = {}
+                for row in filtered_items:
+                    scope_key = (row["region"], row["universe"])
+                    bucket = scope_counts.setdefault(scope_key, Counter())
+                    bucket[row["category"]] += 1
+                    if (row.get("tower") or {}).get("eligible"):
+                        bucket["tower_eligible_at_observation"] += 1
+                priority = tuple(result.get("priority_regions") or BIG4_REGIONS)
+                result["counts"] = dict(Counter(row["category"] for row in filtered_items))
+                result["matched"] = len(filtered_items)
+                result["scopes"] = [
+                    {"region": r, "universe": u, **counts}
+                    for (r, u), counts in sorted(
+                        scope_counts.items(),
+                        key=lambda entry: (entry[0][0] not in priority, entry[0]),
+                    )
+                ]
+                result["items"] = filtered_items[:args.limit]
+                result["big4_only"] = True
         elif args.action in (
             "pause-all", "resume-all", "set-slots", "set-batch", "set-budget",
             "set-final", "set-rollout", "set-comparison", "set-mix",
@@ -472,7 +589,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "status":
             parser.exit(2, "JobOS SSH status request timed out.\n")
         parser.exit(2, "JobOS SSH request timed out; check the original job ID before sending anything again.\n")
-    except (KeyError, OSError, ValueError, TypeError) as exc:
+    except (KeyError, OSError, ValueError, TypeError, sqlite3.IntegrityError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, indent=2, ensure_ascii=True))
     return 0

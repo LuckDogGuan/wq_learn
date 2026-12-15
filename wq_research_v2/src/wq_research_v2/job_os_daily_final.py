@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from wq_research_v2.alpha_screen_evidence import EVIDENCE_TTL_MINUTES, PC_READ_MAX_ATTEMPTS, ScreenEvidence
 from wq_research_v2.alpha_screen_rules import (
-    PAIR_LIMIT, PC_LIMIT, SC_LIMIT, check_rows, correlation, infer_alpha_type, number, ra_final, ra_hard,
+    PAIR_LIMIT, PC_LIMIT, SC_LIMIT, check_rows, correlation, evaluate_ra_hard, number, ra_final, ra_hard,
 )
 from wq_research_v2.alpha_screen_store import ScreenStore, encode, read_json, utc_now
 from wq_research_v2.alpha_screening import (
@@ -299,12 +299,16 @@ class FinalPass:
         if effective < 1:
             _store(self.db, self.day, aid, "PYRAMID_BLOCKED", evidence)
             return "PYRAMID_BLOCKED"
-        atom = infer_alpha_type(prelim_checks, detail=details) == "ATOM"
-        evidence["alpha_type"] = "ATOM" if atom else "RA"
-        hard = ra_hard(prelim_checks, atom=atom, region=region)
-        if hard.state != "PASS":
-            result = "RA_BLOCKED" if hard.state == "FAIL" else "PENDING_INPUT"
-            _store(self.db, self.day, aid, result, {**evidence, "checks": prelim_checks, "reason": hard.reason})
+        hard, type_res = evaluate_ra_hard(prelim_checks, region=region, detail=details)
+        if isinstance(details.get("classifications"), list):
+            evidence["classifications"] = details["classifications"]
+        evidence["alpha_type"] = type_res.alpha_type
+        evidence["alpha_type_source"] = type_res.source
+        evidence["alpha_type_votes"] = dict(type_res.votes)
+        if type_res.conflict_reason or hard.state != "PASS":
+            result = "RA_BLOCKED" if (not type_res.conflict_reason and hard.state == "FAIL") else "PENDING_INPUT"
+            reason = type_res.conflict_reason or hard.reason
+            _store(self.db, self.day, aid, result, {**evidence, "checks": prelim_checks, "reason": reason})
             return result
         margin = number((details.get("is") or {}).get("margin"))
         if margin is None:
@@ -352,8 +356,31 @@ class FinalPass:
         if any(check["name"] == "MATCHES_PYRAMID" for check in checks) and (final_effective is None or final_effective < 1):
             _store(self.db, self.day, aid, "PENDING_FINAL", {**evidence, "reason": "FINAL_PYRAMID_UNCONFIRMED"})
             return "PENDING_FINAL"
-        verified_hard = ra_hard(checks, atom=atom, region=region, precheck=False)
-        verdict = ra_final(checks, verified_hard, sc, pc, atom=atom)
+        verified_hard, final_type = evaluate_ra_hard(
+            checks,
+            region=region,
+            detail=details,
+            declared_alpha_type=evidence.get("alpha_type"),
+            precheck=False,
+        )
+        if final_type.conflict_reason:
+            _store(
+                self.db,
+                self.day,
+                aid,
+                "PENDING_FINAL",
+                {
+                    **evidence,
+                    "alpha_type_conflict": final_type.conflict_reason,
+                    "alpha_type_votes": dict(final_type.votes),
+                    "reason": final_type.conflict_reason,
+                },
+            )
+            return "PENDING_FINAL"
+        evidence["alpha_type"] = final_type.alpha_type
+        evidence["alpha_type_source"] = final_type.source
+        evidence["alpha_type_votes"] = dict(final_type.votes)
+        verdict = ra_final(checks, verified_hard, sc, pc, atom=(final_type.alpha_type == "ATOM"))
         if verdict.state not in {"POOL_CHECK", "PC_RESCUE"}:
             result = "PENDING_FINAL" if verdict.state.startswith("PENDING") else verdict.state
             _store(self.db, self.day, aid, result, {**evidence, "reason": verdict.reason})
@@ -718,7 +745,11 @@ def tag_observed_pc_alphas(
             source = read_json(row["settings_json"], {})
             historical = check_rows({"checks": read_json(row["checks_json"], [])})
             prelim_checks = merge_checks(historical, check_rows(details))
-            atom = infer_alpha_type(prelim_checks, detail=details) == "ATOM"
+            _, type_res = evaluate_ra_hard(prelim_checks, region=region, detail=details)
+            if type_res.conflict_reason:
+                errors[aid] = type_res.conflict_reason
+                continue
+            atom = type_res.alpha_type == "ATOM"
             categories: list[str] = []
             try:
                 if (region, universe) not in category_maps:
@@ -795,10 +826,13 @@ def tag_observed_pc_alphas(
             ev.update(
                 sc=sc_val, pc=pc_val, pc_observed_at_utc=saved["observed_at_utc"],
                 pc_source="MANAGED_PC_REFRESH", pc_histogram=pc_hist,
-                alpha_type="ATOM" if atom else "RA", categories=categories, margin=margin,
+                alpha_type=type_res.alpha_type, alpha_type_source=type_res.source,
+                alpha_type_votes=dict(type_res.votes), categories=categories, margin=margin,
                 precheck_tagged=(classification == "PRECHECK_USEFUL"),
                 precheck_classification=classification, precheck_tag_sync=sync_state,
             )
+            if isinstance(details.get("classifications"), list):
+                ev["classifications"] = details["classifications"]
             if row["final_state"] is not None:
                 _store(db, day, aid, row["final_state"], ev)
             tagged[aid] = {

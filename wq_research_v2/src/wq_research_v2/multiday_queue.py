@@ -23,7 +23,14 @@ from wq_research_v2.runtime_control import RotationControl
 
 REGION_UNIVERSES = dict(EUR="TOP1200", USA="TOP3000", GLB="TOP3000", GBR="TOP700", IND="TOP500", ASI="MINVOL1M")
 GLB_REGION_ORDER = tuple(REGION_UNIVERSES)
-ROLLING_REGION_ORDERS = (DEFAULT_REGION_ORDER, GLB_REGION_ORDER)
+BIG4_REGION_ORDER = ("EUR", "USA", "GLB", "ASI")
+BIG4_NO_GLB_REGION_ORDER = ("EUR", "USA", "ASI")
+ROLLING_REGION_ORDERS = (
+    DEFAULT_REGION_ORDER,
+    GLB_REGION_ORDER,
+    BIG4_REGION_ORDER,
+    BIG4_NO_GLB_REGION_ORDER,
+)
 
 
 def load_field_metadata(root: Path, region: str, universe: str) -> dict[str, FieldMeta]:
@@ -377,7 +384,9 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
     if not 0 < low_waterline_days <= target_days <= max_runway_days <= MAX_QUEUE_DAYS:
         raise ValueError(f"Require 0 < low waterline <= target <= max runway <= {MAX_QUEUE_DAYS}")
     if tuple(region_order) not in ROLLING_REGION_ORDERS:
-        raise ValueError("JobOS rolling region order must be EUR,USA,GBR,IND,ASI with optional GLB after USA")
+        raise ValueError(
+            "JobOS rolling region order must be EUR,USA,GBR,IND,ASI or Big-4 EUR,USA,ASI with optional GLB after USA"
+        )
     jobs = manager.list_jobs()
     rotation_path = root / "rotation_state.json"
     state = _rotation_state(root)
@@ -409,6 +418,7 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
 
     desired_addition = int(target_days * daily_hard_cap) - runway if runway > 0 else int(target_days * daily_hard_cap)
     capacity = min(max(0, desired_addition), int(max_runway_days * daily_hard_cap) - total_reserved)
+    suspended_or_frozen_excluded = sum(left for job, left in remaining if job.state in {"SUSPENDED", "FROZEN"})
     status = {
         "remaining_before": runway,
         "theme_remaining_before": theme_runway,
@@ -417,18 +427,41 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
         "theme_queued": 0,
         "jobs": [],
         "blocked": None,
+        "region_order": list(region_order),
+        "big4_only": set(region_order) <= {"USA", "GLB", "EUR", "ASI"},
+        "executable_runway_before": runway,
+        "suspended_or_frozen_excluded": suspended_or_frozen_excluded,
+        "triggered": False,
+        "trigger_reason": "ABOVE_WATERLINE",
     }
+    below_low_waterline = runway < low_waterline_days * daily_hard_cap
     if refresh_scopes:
         capacity = min(int(max_runway_days * daily_hard_cap) - total_reserved, sum(refresh_scopes.values()))
         status["requested"] = max(0, capacity)
-    if (not refresh_scopes and not need_theme_topup and runway >= low_waterline_days * daily_hard_cap) or capacity <= 0:
-        return status
-    if not refresh_scopes and runway >= low_waterline_days * daily_hard_cap and need_theme_topup:
-        # Only top up the active theme slice when total runway is already at/above low waterline
-        capacity = min(capacity, max(0, theme_target_items - theme_runway))
-        status["requested"] = max(0, capacity)
         if capacity <= 0:
+            status["trigger_reason"] = "NO_CAPACITY"
             return status
+        status["triggered"] = True
+        status["trigger_reason"] = "REFRESH_SCOPES"
+    else:
+        if not need_theme_topup and not below_low_waterline:
+            status["trigger_reason"] = "ABOVE_WATERLINE"
+            return status
+        if capacity <= 0:
+            status["trigger_reason"] = "NO_CAPACITY"
+            return status
+        if not below_low_waterline and need_theme_topup:
+            # Only top up the active theme slice when total runway is already at/above low waterline
+            capacity = min(capacity, max(0, theme_target_items - theme_runway))
+            status["requested"] = max(0, capacity)
+            if capacity <= 0:
+                status["trigger_reason"] = "NO_CAPACITY"
+                return status
+            status["triggered"] = True
+            status["trigger_reason"] = "THEME_LOW_WATERLINE"
+        else:
+            status["triggered"] = True
+            status["trigger_reason"] = "BELOW_LOW_WATERLINE"
     if registry is None:
         from wq_research_v2.field_rotation_registry import FieldRotationRegistry
         registry = FieldRotationRegistry(root / "field_scoreboard.json")
@@ -512,6 +545,8 @@ def refill_queue(manager, root: Path, region_order, ledger, daily_hard_cap=None,
             continue
         field_map = load_field_metadata(root, region, universe)
         if not field_map:
+            if region == "GLB" and any(t["region"] == "GLB" for t in ready_themes):
+                continue
             status["blocked"] = f"MISSING_D1_METADATA:{region}/{universe}"
             if refresh_scopes:
                 scope_state["refresh_shortfall"] = scope_state.pop("refresh_remaining", 0)

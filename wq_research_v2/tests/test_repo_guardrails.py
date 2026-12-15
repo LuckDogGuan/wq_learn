@@ -23,7 +23,8 @@ def _iter_src_files() -> list[Path]:
     return sorted(SRC_DIR.glob("*.py"))
 
 
-def test_ast_no_submit_outside_auth_guard() -> None:
+def test_ast_submission_transport_is_exclusive_to_the_explicit_job_os_plan() -> None:
+    callers = []
     for path in _iter_src_files():
         src = path.read_text(encoding="utf-8")
         tree = ast.parse(src, filename=str(path))
@@ -37,11 +38,14 @@ def test_ast_no_submit_outside_auth_guard() -> None:
                 elif isinstance(node.func, ast.Attribute):
                     func_name = node.func.attr
                 assert func_name != "submit_alpha", f"submit_alpha forbidden in {path.name}"
+                if func_name == "_post_planned_alpha_once":
+                    callers.append(path.name)
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 # Allow docstrings/prompt strings mentioning `/submit` only if not an HTTP path template
                 if "/alphas/" in node.value and node.value.rstrip("/").endswith("/submit"):
                     if "ZERO" not in node.value and "Never" not in node.value and "forbidden" not in node.value.lower():
                         raise AssertionError(f"Submit endpoint string literal forbidden in {path.name}: {node.value!r}")
+    assert callers == ["job_os_submission_plan.py"]
 
 
 def test_ast_no_secret_logging_or_insecure_defaults() -> None:

@@ -1,7 +1,7 @@
 from contextlib import closing
 from datetime import datetime, timezone
 
-from wq_research_v2.alpha_screen_rules import QUALITY_REQUIRED, Decision
+from wq_research_v2.alpha_screen_rules import ATOM_CLASS, QUALITY_REQUIRED, Decision, evaluate_ra_hard
 from wq_research_v2.alpha_screen_store import ScreenStore, encode
 from wq_research_v2.job_os_daily_final import enable_daily_final_capture
 from wq_research_v2.job_os_inventory import read_inventory
@@ -130,3 +130,238 @@ def test_imported_screen_evidence_requires_same_run_sync_and_honors_new_platform
     rows = read_inventory(path, as_of=NOW, category="ready")["items"]
     assert [item["alpha_id"] for item in rows] == ["synced"]
     assert rows[0]["source"] == "archive" and rows[0]["ready_requires_live_confirmation"]
+
+
+def _read_detail(db, aid, payload, when=AT):
+    db.execute(
+        "INSERT INTO screen_reads VALUES (?,?,?,?,?,?,?,?,?)",
+        (aid, "detail", "OK", encode(payload), "fixture:detail", 1, 200, when, None),
+    )
+
+
+def test_historical_pc_rescue_atoms_align_between_inventory_and_evaluate_ra_hard(tmp_path):
+    path = tmp_path / "atom-pc-rescue.db"
+    _metadata(tmp_path / "job_os", "EUR", "TOP1200", "EUR.json")
+    atom_checks = [
+        {"name": name, "result": "PASS"} for name in sorted(QUALITY_REQUIRED | {"LOW_2Y_SHARPE"})
+    ] + [PYRAMID]
+    aids = [f"atom_pc_{idx}" for idx in range(9)]
+    with closing(LedgerStore(path)) as ledger:
+        enable_daily_final_capture(ledger, DAY)
+        for idx, aid in enumerate(aids):
+            _seed(ledger, aid, "EUR", "TOP1200", checks=atom_checks, margin=0.003 + idx * 0.0001)
+    with closing(ScreenStore(path)) as store, store.db:
+        for aid in aids:
+            store.db.execute(
+                "INSERT INTO job_os_daily_final VALUES (?,?,?,?,?,?)",
+                (
+                    DAY,
+                    aid,
+                    aid,
+                    "PC_RESCUE",
+                    encode({
+                        "sc": 0.42,
+                        "pc": 0.8385,
+                        "alpha_type": "ATOM",
+                        "categories": ["fundamental"],
+                        "pyramid_effective": 1,
+                        "checks": atom_checks,
+                    }),
+                    AT,
+                ),
+            )
+
+    direct_hard, direct_type = evaluate_ra_hard(atom_checks, region="EUR", detail={}, declared_alpha_type="ATOM")
+    assert direct_hard.state == "PASS"
+    assert direct_hard.evidence["missing"] == []
+    assert direct_type.alpha_type == "ATOM"
+    assert direct_type.conflict_reason is None
+
+    assert read_inventory(path, as_of=NOW, category="ready")["matched"] == 0
+    pc_items = read_inventory(path, as_of=NOW, category="pc-review", limit=20)["items"]
+    assert len(pc_items) == 9
+    for item in pc_items:
+        assert item["hard_state"] == direct_hard.state == "PASS"
+        assert item["missing_checks"] == direct_hard.evidence["missing"] == []
+        assert item["alpha_type"] == direct_type.alpha_type == "ATOM"
+        assert item["evidence_conflict"] is None
+        assert item["category"] == "PC_REVIEW"
+        assert item["blocker"] == "PC_ABOVE_LIMIT"
+        assert item["pc"]["value"] == 0.8385
+
+
+def test_real_ra_missing_ladder_never_falls_back_to_atom_on_single_dataset(tmp_path):
+    path = tmp_path / "ra-missing-ladder.db"
+    _metadata(tmp_path / "job_os", "EUR", "TOP1200", "EUR.json")
+    base_checks = [{"name": name, "result": "PASS"} for name in sorted(QUALITY_REQUIRED)] + [PYRAMID]
+    with closing(LedgerStore(path)) as ledger:
+        enable_daily_final_capture(ledger, DAY)
+        _seed(ledger, "ra_missing_ladder", "EUR", "TOP1200", checks=base_checks)
+    with closing(ScreenStore(path)) as store, store.db:
+        store.db.execute(
+            "INSERT INTO job_os_daily_final VALUES (?,?,?,?,?,?)",
+            (
+                DAY,
+                "ra_missing_ladder",
+                "ra_missing_ladder",
+                "READY",
+                encode({
+                    "sc": 0.42,
+                    "pc": 0.58,
+                    "categories": ["fundamental"],
+                    "pyramid_effective": 1,
+                    "checks": base_checks,
+                }),
+                AT,
+            ),
+        )
+
+    direct_hard, direct_type = evaluate_ra_hard(base_checks, region="EUR", detail={})
+    assert direct_hard.state == "PENDING"
+    assert direct_hard.evidence["missing"] == ["IS_LADDER_SHARPE"]
+    assert direct_type.alpha_type == "RA"
+    assert direct_type.source == "default_ra_unconfirmed"
+    assert direct_type.conflict_reason is None
+
+    assert read_inventory(path, as_of=NOW, category="ready")["matched"] == 0
+    item = read_inventory(path, as_of=NOW, category="all")["items"][0]
+    assert item["dataset_ids"] == ["ds_one"]
+    assert item["hard_state"] == direct_hard.state == "PENDING"
+    assert item["missing_checks"] == direct_hard.evidence["missing"] == ["IS_LADDER_SHARPE"]
+    assert item["alpha_type"] == "RA"
+    assert item["alpha_type_source"] == "default_ra_unconfirmed"
+    assert item["evidence_conflict"] is None
+    assert item["category"] != "READY"
+
+
+def test_atom_missing_low_2y_sharpe_is_pending_in_both_views(tmp_path):
+    path = tmp_path / "atom-missing-2y.db"
+    _metadata(tmp_path / "job_os", "EUR", "TOP1200", "EUR.json")
+    base_checks = [{"name": name, "result": "PASS"} for name in sorted(QUALITY_REQUIRED)] + [PYRAMID]
+    with closing(LedgerStore(path)) as ledger:
+        enable_daily_final_capture(ledger, DAY)
+        _seed(ledger, "atom_detail_missing_2y", "EUR", "TOP1200", checks=base_checks)
+        _seed(ledger, "atom_declared_missing_2y", "EUR", "TOP1200", checks=base_checks)
+    with closing(ScreenStore(path)) as store, store.db:
+        _read_detail(
+            store.db,
+            "atom_detail_missing_2y",
+            {"id": "atom_detail_missing_2y", "status": "UNSUBMITTED", "classifications": [{"id": ATOM_CLASS}]},
+        )
+        store.db.execute(
+            "INSERT INTO job_os_daily_final VALUES (?,?,?,?,?,?)",
+            (
+                DAY,
+                "atom_declared_missing_2y",
+                "atom_declared_missing_2y",
+                "READY",
+                encode({
+                    "sc": 0.42,
+                    "pc": 0.58,
+                    "alpha_type": "ATOM",
+                    "categories": ["fundamental"],
+                    "pyramid_effective": 1,
+                    "checks": base_checks,
+                }),
+                AT,
+            ),
+        )
+
+    hard_detail, type_detail = evaluate_ra_hard(
+        base_checks, region="EUR", detail={"classifications": [{"id": ATOM_CLASS}]}
+    )
+    hard_declared, type_declared = evaluate_ra_hard(
+        base_checks, region="EUR", detail={}, declared_alpha_type="ATOM"
+    )
+    assert hard_detail.state == hard_declared.state == "PENDING"
+    assert hard_detail.evidence["missing"] == hard_declared.evidence["missing"] == ["LOW_2Y_SHARPE"]
+    assert type_detail.alpha_type == type_declared.alpha_type == "ATOM"
+
+    assert read_inventory(path, as_of=NOW, category="ready")["matched"] == 0
+    items = {row["alpha_id"]: row for row in read_inventory(path, as_of=NOW, category="all")["items"]}
+    for aid, expected_source in (
+        ("atom_detail_missing_2y", "detail_classification"),
+        ("atom_declared_missing_2y", "declared_alpha_type"),
+    ):
+        assert items[aid]["hard_state"] == "PENDING"
+        assert items[aid]["missing_checks"] == ["LOW_2Y_SHARPE"]
+        assert items[aid]["alpha_type"] == "ATOM"
+        assert items[aid]["alpha_type_source"] == expected_source
+        assert items[aid]["evidence_conflict"] is None
+        assert items[aid]["category"] != "READY"
+
+
+def test_alpha_type_evidence_conflict_blocks_ready_in_both_views(tmp_path):
+    path = tmp_path / "evidence-conflict.db"
+    _metadata(tmp_path / "job_os", "EUR", "TOP1200", "EUR.json")
+    ladder_checks = [
+        {"name": name, "result": "PASS"} for name in sorted(QUALITY_REQUIRED | {"IS_LADDER_SHARPE"})
+    ] + [PYRAMID]
+    atom_checks = [
+        {"name": name, "result": "PASS"} for name in sorted(QUALITY_REQUIRED | {"LOW_2Y_SHARPE"})
+    ] + [PYRAMID]
+    with closing(LedgerStore(path)) as ledger:
+        enable_daily_final_capture(ledger, DAY)
+        _seed(ledger, "conflict_atom_class_vs_ladder", "EUR", "TOP1200", checks=ladder_checks)
+        _seed(ledger, "conflict_ra_class_vs_declared_atom", "EUR", "TOP1200", checks=atom_checks)
+        _seed(ledger, "conflict_ra_class_vs_2y_check", "EUR", "TOP1200", checks=atom_checks)
+    with closing(ScreenStore(path)) as store, store.db:
+        _read_detail(
+            store.db,
+            "conflict_atom_class_vs_ladder",
+            {"id": "conflict_atom_class_vs_ladder", "status": "UNSUBMITTED", "classifications": [{"id": ATOM_CLASS}]},
+        )
+        _read_detail(
+            store.db,
+            "conflict_ra_class_vs_declared_atom",
+            {"id": "conflict_ra_class_vs_declared_atom", "status": "UNSUBMITTED", "classifications": []},
+        )
+        _read_detail(
+            store.db,
+            "conflict_ra_class_vs_2y_check",
+            {"id": "conflict_ra_class_vs_2y_check", "status": "UNSUBMITTED", "classifications": []},
+        )
+        for aid, proof in (
+            (
+                "conflict_atom_class_vs_ladder",
+                {"sc": 0.42, "pc": 0.58, "categories": ["fundamental"], "pyramid_effective": 1, "checks": ladder_checks},
+            ),
+            (
+                "conflict_ra_class_vs_declared_atom",
+                {"sc": 0.42, "pc": 0.58, "alpha_type": "ATOM", "categories": ["fundamental"], "pyramid_effective": 1, "checks": atom_checks},
+            ),
+            (
+                "conflict_ra_class_vs_2y_check",
+                {"sc": 0.42, "pc": 0.58, "categories": ["fundamental"], "pyramid_effective": 1, "checks": atom_checks},
+            ),
+        ):
+            store.db.execute(
+                "INSERT INTO job_os_daily_final VALUES (?,?,?,?,?,?)",
+                (DAY, aid, aid, "READY", encode(proof), AT),
+            )
+
+    for checks, detail, declared in (
+        (ladder_checks, {"classifications": [{"id": ATOM_CLASS}]}, None),
+        (atom_checks, {"classifications": []}, "ATOM"),
+        (atom_checks, {"classifications": []}, None),
+    ):
+        hard, res = evaluate_ra_hard(checks, region="EUR", detail=detail, declared_alpha_type=declared)
+        assert hard.state == "PENDING"
+        assert hard.reason == "ALPHA_TYPE_EVIDENCE_CONFLICT"
+        assert res.alpha_type is None
+        assert res.source == "conflict"
+        assert res.conflict_reason == "ALPHA_TYPE_EVIDENCE_CONFLICT"
+
+    assert read_inventory(path, as_of=NOW, category="ready")["matched"] == 0
+    items = {row["alpha_id"]: row for row in read_inventory(path, as_of=NOW, category="all")["items"]}
+    for aid in (
+        "conflict_atom_class_vs_ladder",
+        "conflict_ra_class_vs_declared_atom",
+        "conflict_ra_class_vs_2y_check",
+    ):
+        assert items[aid]["hard_state"] == "PENDING"
+        assert items[aid]["alpha_type"] is None
+        assert items[aid]["alpha_type_source"] == "conflict"
+        assert items[aid]["evidence_conflict"] == "ALPHA_TYPE_EVIDENCE_CONFLICT"
+        assert items[aid]["category"] == "HOLD"
+        assert items[aid]["blocker"] == "ALPHA_TYPE_EVIDENCE_CONFLICT"

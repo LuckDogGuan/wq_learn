@@ -30,7 +30,7 @@ def test_zero_insecure_patterns_or_submit_calls_in_src() -> None:
         src = p.read_text(encoding="utf-8")
         assert "verify=False" not in src, f"verify=False forbidden in {p}"
         assert "127.0.0.1:7897" not in src, f"Hardcoded proxy forbidden in {p}"
-        # Only auth_session's explicit PermissionError guard mentions '/submit'
+        # Only auth_session may define the submit transport endpoint.
         if p.name != "auth_session.py":
             assert "/alphas/{alpha_id}/submit" not in src, f"Submit call forbidden in {p}"
             assert "submit_alpha" not in src, f"Submit helper forbidden in {p}"

@@ -35,15 +35,17 @@ from typing import Any, Optional
 import requests
 
 from wq_research_v2.alpha_screen_rules import get_d1_profile
-from wq_research_v2.auth_session import BrainAuthSession
+from wq_research_v2.auth_session import BiometricsRequiredError, BrainAuthenticationError, BrainAuthSession
 from wq_research_v2.batch_audit_logger import build_batch_audit_report, render_batch_audit_markdown
 from wq_research_v2.blacklist_registry import BlacklistRegistry
 from wq_research_v2.config_loader import LEDGER_DB_PATH
+from wq_research_v2.job_os_daily_acceptance import BIG4_REGION_SET
 from wq_research_v2.job_os_quota import QUOTA_RESERVATION_SQL
 from wq_research_v2.ledger_store import LedgerStore
 from wq_research_v2.pc_breakout_lab import S3_ALPHA0_VERIFIED_FIELDS
 from wq_research_v2.quota_tracker import NY_TZ, QuotaTracker, current_est_platform_date
 from wq_research_v2.ra_evaluator import D1RAEvaluator
+from wq_research_v2.runtime_control import DRAIN_CONFIRMED_PREFIX
 from wq_research_v2.seed_pruner import PruningConfig, prune_similar_seeds
 from wq_research_v2.sim_runner import JOB_OS_COMPLETION_UNCONFIRMED, SimRunner, max_threads_for_region
 from wq_research_v2.stage23_refiner import build_all_stage23_refiner_specs
@@ -2435,6 +2437,7 @@ def _auto_confirm_stale_unobserved_blockers(
     min_age_sec: int = 120,
     expired_500_age_sec: int = 7200,
     zombie_delete_age_sec: int = 1200,
+    allow_zombie_cleanup: bool = True,
 ) -> list[str]:
     """Read-only terminal verification for stale RESULTS_UNOBSERVED drain blockers.
 
@@ -2483,7 +2486,7 @@ def _auto_confirm_stale_unobserved_blockers(
                 resp = runner.client.get(url, timeout=30)
                 if resp.status_code in (404, 410):
                     evidence = f"auto progress HTTP {resp.status_code}"
-                elif resp.status_code >= 500 and age_sec >= expired_500_age_sec:
+                elif allow_zombie_cleanup and resp.status_code >= 500 and age_sec >= expired_500_age_sec:
                     evidence = f"auto expired progress HTTP {resp.status_code} (age={int(age_sec)}s)"
                 elif resp.status_code == 200 and (resp.text or "").strip():
                     data = resp.json()
@@ -2491,7 +2494,7 @@ def _auto_confirm_stale_unobserved_blockers(
                         st = str(data.get("status", "")).upper()
                         if st in _TERMINAL_SIM_STATUSES or data.get("progress") == 1 or data.get("alpha") or data.get("children"):
                             evidence = f"auto progress terminal status={st or 'DONE'}"
-                        elif age_sec >= zombie_delete_age_sec:
+                        elif allow_zombie_cleanup and age_sec >= zombie_delete_age_sec:
                             del_code = None
                             if hasattr(runner.client, "delete_simulation"):
                                 try:
@@ -2578,6 +2581,7 @@ def run_job_os_loop(
         run_daily_final, tag_observed_pc_alphas,
     )
     from wq_research_v2.job_os_quota import JobOSQuota
+    from wq_research_v2.job_os_submission_plan import SubmissionPlan
     from wq_research_v2.multiday_queue import ROLLING_REGION_ORDERS, field_categories, refill_queue, refresh_rotation_pending
     from wq_research_v2.progress_estimator import estimate_progress, next_ny_rollover
     from wq_research_v2.runtime_control import (
@@ -2587,6 +2591,7 @@ def run_job_os_loop(
 
     ledger = LedgerStore(ledger_path)
     manager = JobOSManager(ledger_path)
+    submissions = SubmissionPlan(ledger_path)
     controls = RuntimeControl(root / "runtime_control.json")
     quota = QuotaTracker(ledger)
     official_quota = JobOSQuota(ledger)
@@ -2919,6 +2924,43 @@ def run_job_os_loop(
                 if current_est_platform_date() != day:
                     continue
 
+            now = datetime.now(UTC)
+            submissions.expire(now)
+            scheduled = submissions.next_due(now) if not control.paused else None
+            if scheduled is not None:
+                close_session()
+                try:
+                    lock_path = root / PLATFORM_LOCK_FILENAME
+                    if scheduled["state"] == "QUEUED":
+                        if not scheduled["reason"]:
+                            _auto_confirm_stale_unobserved_blockers(ledger, runner, open_session, allow_zombie_cleanup=False)
+                            close_session()
+                        worker = exclusive_platform_worker(lock_path, ledger_path)
+                    else:
+                        worker = platform_worker_lock(lock_path)
+                    with worker:
+                        if controls.load().paused:
+                            continue
+                        publish_progress(control, usage, "SCHEDULED_SUBMISSION", force=True)
+                        submission_client = BrainAuthSession(quota_observer=quota.observe_response)
+                        try:
+                            submission_client.authenticate()
+                            submissions.advance(scheduled, submission_client, root)
+                        finally:
+                            submission_client.close(wait_for_monitors=True)
+                except WorkerPoolBusyError as exc:
+                    submissions.record(scheduled, scheduled["state"], f"WAITING_FOR_PLATFORM_DRAIN: {exc}", delay=60)
+                except (BrainAuthenticationError, BiometricsRequiredError, requests.RequestException, OSError, ValueError) as exc:
+                    submissions.record(scheduled, scheduled["state"], type(exc).__name__, delay=60)
+                else:
+                    continue
+                finally:
+                    close_session()
+            if not control.paused and submissions.awaiting_readback():
+                if not idle("WAITING_FOR_SUBMISSION_READBACK"):
+                    break
+                continue
+
             focus = None
             previous_handoff = priority_handoff
             if not control.paused:
@@ -3125,6 +3167,7 @@ def run_job_os_loop(
                             runner.semaphore.set_limits(latest.max_slots, max_per_region=4, region_caps=m_caps)
                             if (
                                 latest.paused
+                                or submissions.next_due(datetime.now(UTC)) is not None
                                 or current_est_platform_date() != day
                                 or latest.multi_region_mix != control.multi_region_mix
                                 or latest.batch_size != control.batch_size
@@ -3273,6 +3316,7 @@ def run_job_os_loop(
                 runner.semaphore.set_limits(latest.max_slots, max_per_region=4, region_caps=latest.region_caps)
                 if (
                     latest.paused or current_est_platform_date() != day
+                    or submissions.next_due(datetime.now(UTC)) is not None
                     or runner.slot_weight_for_region(job.region) > latest.max_slots
                 ):
                     return True, None
@@ -3376,8 +3420,10 @@ def run_job_os_loop(
 def _write_job_os_daily_report(root: Path, ledger: LedgerStore, day: str, usage: dict, decision: dict,
                                *, final_elapsed: float = 0.0) -> None:
     start = date.fromisoformat(day)
-    lo = datetime.combine(start, day_time.min, NY_TZ).astimezone(UTC).isoformat()
-    hi = datetime.combine(start + timedelta(days=1), day_time.min, NY_TZ).astimezone(UTC).isoformat()
+    start_utc_dt = datetime.combine(start, day_time.min, NY_TZ).astimezone(UTC)
+    end_utc_dt = datetime.combine(start + timedelta(days=1), day_time.min, NY_TZ).astimezone(UTC)
+    lo = start_utc_dt.isoformat()
+    hi = end_utc_dt.isoformat()
     outcomes = dict(ledger._conn.execute("""
         SELECT t.status, count(*) FROM sim_tasks t
         WHERE t.submitted_at_utc>=? AND t.submitted_at_utc<?
@@ -3387,11 +3433,80 @@ def _write_job_os_daily_report(root: Path, ledger: LedgerStore, day: str, usage:
                                       || char(unicode(substr(j.batch_prefix,-1))+1))
         GROUP BY t.status
     """, (lo, hi)))
+    drain_confirmed_unobserved = 0
+    unconfirmed_unobserved = 0
+    for (error_reason,) in ledger._conn.execute("""
+        SELECT t.error_reason FROM sim_tasks t
+        WHERE t.submitted_at_utc>=? AND t.submitted_at_utc<?
+          AND t.status='RESULTS_UNOBSERVED'
+          AND EXISTS (SELECT 1 FROM managed_jobs j WHERE j.sim_mode=t.simulation_mode
+                     AND t.batch_id >= j.batch_prefix
+                     AND t.batch_id < substr(j.batch_prefix,1,length(j.batch_prefix)-1)
+                                      || char(unicode(substr(j.batch_prefix,-1))+1))
+    """, (lo, hi)):
+        reason = str(error_reason or "")
+        if reason.startswith(DRAIN_CONFIRMED_PREFIX):
+            drain_confirmed_unobserved += 1
+        elif (
+            reason.startswith(JOB_OS_COMPLETION_UNCONFIRMED)
+            or reason == "JobOS restart: platform completion unconfirmed"
+        ):
+            unconfirmed_unobserved += 1
+    sql_lo = (start_utc_dt - timedelta(days=1)).date().isoformat()
+    sql_hi = (end_utc_dt + timedelta(days=2)).date().isoformat()
+    big4_quick = 0
+    big4_full = 0
+    other_total = 0
+    for region_raw, status, completed_at in ledger._conn.execute("""
+        SELECT UPPER(region), status, completed_at_utc
+        FROM sim_tasks
+        WHERE delay = 1
+          AND status IN ('COMPLETED_QUICK', 'COMPLETED_FULL')
+          AND completed_at_utc IS NOT NULL
+          AND completed_at_utc >= ?
+          AND completed_at_utc < ?
+    """, (sql_lo, sql_hi)):
+        raw_ts = str(completed_at or "").strip()
+        if not raw_ts:
+            continue
+        if raw_ts.endswith("Z"):
+            raw_ts = raw_ts[:-1] + "+00:00"
+        try:
+            comp_dt = datetime.fromisoformat(raw_ts)
+        except ValueError:
+            continue
+        if comp_dt.tzinfo is None:
+            comp_dt = comp_dt.replace(tzinfo=UTC)
+        else:
+            comp_dt = comp_dt.astimezone(UTC)
+        if not (start_utc_dt <= comp_dt < end_utc_dt):
+            continue
+        reg = str(region_raw or "").upper()
+        if reg in BIG4_REGION_SET:
+            if status == "COMPLETED_FULL":
+                big4_full += 1
+            else:
+                big4_quick += 1
+        else:
+            other_total += 1
+    big4_total = big4_quick + big4_full
+    completed_on_ny_day = {
+        "big4_quick": big4_quick,
+        "big4_full": big4_full,
+        "big4_total": big4_total,
+        "other_total": other_total,
+        "all_total": big4_total + other_total,
+    }
     useful = decision.get("new_useful", 0)
     activity = usage.get("official_activity")
     full = outcomes.get("COMPLETED_FULL", 0)
     attempted = sum(outcomes.values())
     unobserved = outcomes.get("RESULTS_UNOBSERVED", 0)
+    reconciliation = {
+        "drain_confirmed_unobserved": drain_confirmed_unobserved,
+        "unconfirmed_unobserved": unconfirmed_unobserved,
+        "other_unobserved": max(0, unobserved - drain_confirmed_unobserved - unconfirmed_unobserved),
+    }
     reports = root / "job_reports" / "daily"
     reports.mkdir(parents=True, exist_ok=True)
     previous = reports / f"{day}.json"
@@ -3400,12 +3515,28 @@ def _write_job_os_daily_report(root: Path, ledger: LedgerStore, day: str, usage:
                "useful_per_100_full": round(useful * 100 / full, 4) if full else None,
                "unobserved_rate_percent": round(unobserved * 100 / attempted, 4) if attempted else None,
                "final_elapsed_seconds": round(previous_elapsed + final_elapsed, 3)}
-    summary = {"ny_day": day, "usage": usage, "outcomes": outcomes, "final": decision, "metrics": metrics}
+    summary = {
+        "ny_day": day,
+        "usage": usage,
+        "outcomes": outcomes,
+        "reconciliation": reconciliation,
+        "completed_on_ny_day": completed_on_ny_day,
+        "final": decision,
+        "metrics": metrics,
+    }
     lines = [f"# JobOS RA 日结 {day}", "", "| 项目 | 实测 |", "|---|---:|"]
     values = {"官方活动": activity, "台账发单": usage.get("local_total", usage["total"]),
               "官方活动观测时间 UTC": usage.get("official_activity_observed_at_utc"),
               "平台日余额": usage.get("api_remaining"), "有效 QUICK": outcomes.get("COMPLETED_QUICK", 0),
-              "有效 FULL": full, "未观测": unobserved, "未观测率 (%)": metrics["unobserved_rate_percent"],
+              "有效 FULL": full, "未观测": unobserved,
+              "排空已确认未观测（非策略失败）": drain_confirmed_unobserved,
+              "排空未确认未观测（阻塞终检）": unconfirmed_unobserved,
+              "未观测率 (%)": metrics["unobserved_rate_percent"],
+              "实际完成（四区 QUICK）": big4_quick,
+              "实际完成（四区 FULL）": big4_full,
+              "实际完成（四区合计）": big4_total,
+              "实际完成（非四区合计）": other_total,
+              "实际完成（全区合计）": completed_on_ny_day["all_total"],
               "终检耗时 (秒)": metrics["final_elapsed_seconds"], "新增独立 Useful": useful,
               "同簇升级": decision.get("same_cluster_upgrades", 0), "PC 待优化": decision.get("pc_rescue", 0),
               "同簇备选": decision.get("cluster_reserve", 0), "终检候选": decision.get("candidates"),
@@ -3540,7 +3671,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
         order = tuple(region.strip().upper() for region in args.region.split(",")) if args.region else DEFAULT_REGION_ORDER
         if order not in ROLLING_REGION_ORDERS:
-            p.error("JobOS requires EUR,USA,GBR,IND,ASI with optional explicit GLB after USA")
+            p.error("JobOS requires EUR,USA,GBR,IND,ASI (or Big4 EUR,USA,GLB,ASI / EUR,USA,ASI) with optional explicit GLB")
         if not 1 <= args.batch_size <= 8:
             p.error("JobOS requires --batch-size in 1..8")
         if args.normal_spec_dir or args.alpha0_spec_dir or args.only_free_alpha0:

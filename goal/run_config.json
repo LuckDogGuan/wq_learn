@@ -261,6 +261,7 @@
     "priority_policy": "ATOM_BIG4_THEME_FIRST（Q4 先补 EUR/USA 每日可交库存及当期 GLB/TOPDIV3000 合格主题；实际队列以运行时回读为准）",
     "region_order": ["EUR", "USA", "GBR", "IND", "ASI"],
     "region_order_with_explicit_glb": ["EUR", "USA", "GLB", "GBR", "IND", "ASI"],
+    "active_rolling_region_order": ["EUR", "USA", "GLB", "ASI"],
     "q4_research_priority_regions": ["EUR", "USA", "GLB", "ASI"],
     "suspended_small_regions": ["IND", "GBR"],
     "stage12_days_by_region": {"EUR": 2, "USA": 1, "GLB": 1, "GBR": 1, "IND": 1, "ASI": 1},

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from wq_research_v2.alpha_screen_evidence import EVIDENCE_TTL_MINUTES
-from wq_research_v2.alpha_screen_rules import ATOM_CLASS, PC_LIMIT, SC_LIMIT, check_rows, classes, number, ra_hard
+from wq_research_v2.alpha_screen_rules import PC_LIMIT, SC_LIMIT, check_rows, evaluate_ra_hard, number
 from wq_research_v2.alpha_screen_store import encode, read_database, read_json
 from wq_research_v2.expr_validator import ExprValidator
 from wq_research_v2.job_os_daily_final import _pyramid
@@ -173,10 +173,26 @@ def _inventory_item(row, *, db, tables, root, validator, metadata, pc_cutoff) ->
     mapped = bool(fields) and all(field in field_map for field in fields)
     categories = proof.get("categories") or (sorted({field_map[field][0] for field in fields}) if mapped else [])
     by_dataset = {field_map[field][1] for field in fields} if mapped else set()
-    atom = ATOM_CLASS in classes(detail)
-    checks_verdict = ra_hard(checks, atom=atom, region=region)
+    if isinstance(detail.get("classifications"), list):
+        effective_detail = detail
+    elif isinstance(proof.get("classifications"), list):
+        effective_detail = {"classifications": proof["classifications"]}
+    elif isinstance(screen_proof.get("classifications"), list):
+        effective_detail = {"classifications": screen_proof["classifications"]}
+    else:
+        effective_detail = detail
+    checks_verdict, type_res = evaluate_ra_hard(
+        checks,
+        region=region,
+        detail=effective_detail,
+        declared_alpha_type=proof.get("alpha_type") or screen_proof.get("alpha_type"),
+    )
     failures = checks_verdict.evidence["failures"]
-    known_hard = checks_verdict.state == "PASS" or bool(finalized_at) or state == "PC_RESCUE"
+    missing_checks = checks_verdict.evidence["missing"]
+    has_conflict = bool(type_res.conflict_reason)
+    known_hard = False if has_conflict else (
+        checks_verdict.state == "PASS" or ((bool(finalized_at) or state == "PC_RESCUE") and not missing_checks)
+    )
     sc = _correlation(proof.get("sc"))
     if sc is None:
         sc = _correlation(proof_for_release.get("sc"))
@@ -206,7 +222,10 @@ def _inventory_item(row, *, db, tables, root, validator, metadata, pc_cutoff) ->
         category, blocker = "HOLD", "CATEGORY_LIMIT_EXCEEDED"
     elif not categories:
         category, blocker = "HOLD", "CATEGORY_EVIDENCE_UNOBSERVED"
+    elif has_conflict:
+        category, blocker = "HOLD", type_res.conflict_reason
     elif (full and finalized_at and effective is not None and not pc_conflicts
+          and checks_verdict.state == "PASS"
           and _correlation(proof_for_release.get("sc")) < SC_LIMIT and _correlation(proof_for_release.get("pc")) < PC_LIMIT):
         category = "READY"
     elif refresh or pc_conflicts or (pc_eligible and high_pc) or state in {"PC_RESCUE", "PENDING_PC", "PC_UNOBSERVED"}:
@@ -230,7 +249,9 @@ def _inventory_item(row, *, db, tables, root, validator, metadata, pc_cutoff) ->
             "platform_status": detail.get("status"), "platform_observed_at_utc": detail_row.get("observed_at_utc"),
             "pc": pc, "sc": sc, "pc_refresh_due": refresh or pc_conflicts, "ready_requires_live_confirmation": category == "READY",
             "pc_rescue_eligible_at_final": proof.get("rescue_eligible"),
-            "hard_state": checks_verdict.state, "missing_checks": checks_verdict.evidence["missing"], "blocker": blocker,
+            "alpha_type": type_res.alpha_type, "alpha_type_source": type_res.source,
+            "evidence_conflict": type_res.conflict_reason,
+            "hard_state": checks_verdict.state, "missing_checks": missing_checks, "blocker": blocker,
             "gap_fraction": gap, "suggested_axis": action,
             "tower": {"effective": effective, "eligible": compliant and effective is not None and effective >= 1,
                       "targets": [p["name"] for p in (pyramid.get("pyramids") or [])
