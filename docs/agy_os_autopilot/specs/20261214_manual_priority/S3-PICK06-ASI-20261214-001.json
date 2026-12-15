@@ -1,0 +1,59 @@
+{
+  "batch_id": "S3-PICK06-ASI-20261214-001",
+  "queue_type": "NORMAL",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "delay": 1,
+  "dataset_id": "model39",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "testPeriod": "P0Y0M",
+    "language": "FASTEXPR",
+    "decay": 0,
+    "delay": 1,
+    "maxTrade": "ON",
+    "nanHandling": "ON",
+    "neutralization": "COUNTRY",
+    "pasteurization": "ON",
+    "region": "ASI",
+    "simulationMode": "FULL",
+    "truncation": 0.04,
+    "unitHandling": "VERIFY",
+    "universe": "MINVOL1M",
+    "visualization": false
+  },
+  "items": [
+    {
+      "template_id": "RA-ADM-01-sub-gz-m22-pos_COUNTRY",
+      "expression": "group_zscore(ts_mean(ts_backfill(region_value_momentum_rank, 21), 22), subindustry)",
+      "dataset_id": "model39",
+      "primary_field_id": "region_value_momentum_rank",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "xAl0Zldn",
+      "parent_quick_task_id": "RA-v4-ASI_M39_VALMOM_NORM-05-ue_momentum_rank-COUNTRY-000",
+      "parent_family_id": "RA-v4-ASI_M39_VALMOM_NORM-05-ue_momentum_rank-COUNTRY",
+      "single_changed_axis": "simulationMode",
+      "categories": [
+        "model"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "RA-ADM-01-sub-gz-m22-pos_COUNTRY",
+      "expression": "group_zscore(ts_mean(ts_backfill(region_value_momentum_rank, 21), 15), subindustry)",
+      "dataset_id": "model39",
+      "primary_field_id": "region_value_momentum_rank",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "xAl0Zldn",
+      "parent_quick_task_id": "RA-v4-ASI_M39_VALMOM_NORM-05-ue_momentum_rank-COUNTRY-000",
+      "parent_family_id": "RA-v4-ASI_M39_VALMOM_NORM-05-ue_momentum_rank-COUNTRY",
+      "single_changed_axis": "ts_mean_window",
+      "categories": [
+        "model"
+      ],
+      "category_count": 1
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "batch_id": "S3-EUR-0MGZ-FIT100-20261214-002",
+  "queue_type": "NORMAL",
+  "region": "EUR",
+  "universe": "TOP1200",
+  "delay": 1,
+  "dataset_id": "news59",
+  "simulation_mode": "FULL",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "EUR",
+    "universe": "TOP1200",
+    "delay": 1,
+    "decay": 5,
+    "neutralization": "FAST",
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "EUR_0MGZ_SP15",
+      "expression": "signed_power(ts_target_tvr_decay(min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), industry))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 66), subindustry))), lambda_min=0, lambda_max=1, target_tvr=0.10), 1.5)",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "0mGZXnR2",
+      "single_changed_axis": "outer_signed_power_1.5",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    },
+    {
+      "template_id": "EUR_0MGZ_SP20",
+      "expression": "signed_power(ts_target_tvr_decay(min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), industry))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 66), subindustry))), lambda_min=0, lambda_max=1, target_tvr=0.10), 2.0)",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "0mGZXnR2",
+      "single_changed_axis": "outer_signed_power_2.0",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    },
+    {
+      "template_id": "EUR_0MGZ_TVR05",
+      "expression": "ts_target_tvr_decay(min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), industry))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 66), subindustry))), lambda_min=0, lambda_max=1, target_tvr=0.05)",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "0mGZXnR2",
+      "single_changed_axis": "target_tvr_0.10_to_0.05",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    },
+    {
+      "template_id": "EUR_0MGZ_TVR15",
+      "expression": "ts_target_tvr_decay(min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), industry))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 66), subindustry))), lambda_min=0, lambda_max=1, target_tvr=0.15)",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "0mGZXnR2",
+      "single_changed_axis": "target_tvr_0.10_to_0.15",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    },
+    {
+      "template_id": "EUR_0MGZ_TVRHUMP10",
+      "expression": "ts_target_tvr_hump(min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), industry))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 66), subindustry))), lambda_min=0, lambda_max=1, target_tvr=0.10)",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "0mGZXnR2",
+      "single_changed_axis": "tvr_decay_to_tvr_hump_0.10",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    },
+    {
+      "template_id": "EUR_0MGZ_MWS126",
+      "expression": "ts_target_tvr_decay(min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), industry))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 126), subindustry))), lambda_min=0, lambda_max=1, target_tvr=0.10)",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "0mGZXnR2",
+      "single_changed_axis": "mws59_ts_av_diff_66_to_126",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    },
+    {
+      "template_id": "EUR_0MGZ_RSK_SECTOR",
+      "expression": "ts_target_tvr_decay(min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), sector))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 66), subindustry))), lambda_min=0, lambda_max=1, target_tvr=0.10)",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "0mGZXnR2",
+      "single_changed_axis": "rsk70_group_industry_to_sector",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    },
+    {
+      "template_id": "EUR_3QGM_TR08",
+      "expression": "min(rank(reverse(group_zscore(ts_backfill(rsk70_mfm2_euetrd_shortint, 21), industry))), rank(group_zscore(ts_av_diff(ts_backfill(vec_avg(mws59_event_time_value), 21), 66), subindustry)))",
+      "dataset_id": "news59+risk70",
+      "primary_field_id": "mws59_event_time_value",
+      "parent_baseline_alpha_id": "3qGmXg90",
+      "single_changed_axis": "truncation_0.06_to_0.08_on_3qGmXg90",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 10,
+        "truncation": 0.08
+      },
+      "categories": [
+        "news",
+        "risk"
+      ]
+    }
+  ]
+}

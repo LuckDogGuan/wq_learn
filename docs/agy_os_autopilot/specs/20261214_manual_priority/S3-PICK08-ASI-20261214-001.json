@@ -1,0 +1,62 @@
+{
+  "batch_id": "S3-PICK08-ASI-20261214-001",
+  "queue_type": "NORMAL",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "delay": 1,
+  "dataset_id": "model25",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "testPeriod": "P0Y0M",
+    "language": "FASTEXPR",
+    "decay": 0,
+    "delay": 1,
+    "maxTrade": "ON",
+    "nanHandling": "ON",
+    "neutralization": "REVERSION_AND_MOMENTUM",
+    "pasteurization": "ON",
+    "region": "ASI",
+    "simulationMode": "FULL",
+    "truncation": 0.04,
+    "unitHandling": "VERIFY",
+    "universe": "MINVOL1M",
+    "visualization": false
+  },
+  "items": [
+    {
+      "template_id": "RA-ADM-01-sub-gz-m22-pos_REVERSION_AND_MOMENTUM",
+      "expression": "group_zscore(ts_mean(ts_backfill(ev_to_ebitda_relative_score, 21), 22), subindustry)",
+      "dataset_id": "model25",
+      "primary_field_id": "ev_to_ebitda_relative_score",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "j2VNxW95",
+      "parent_quick_task_id": "RA-v4-ASI_M25_VALMOM_NORM-04-a_relative_score-REVERSION_AND_MOMENTUM-000",
+      "parent_family_id": "RA-v4-ASI_M25_VALMOM_NORM-04-a_relative_score-REVERSION_AND_MOMENTUM",
+      "single_changed_axis": "simulationMode",
+      "categories": [
+        "model"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "RA-ADM-01-sub-gz-m22-pos_REVERSION_AND_MOMENTUM",
+      "expression": "group_zscore(ts_mean(ts_backfill(ev_to_ebitda_relative_score, 21), 22), subindustry)",
+      "dataset_id": "model25",
+      "primary_field_id": "ev_to_ebitda_relative_score",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "j2VNxW95",
+      "parent_quick_task_id": "RA-v4-ASI_M25_VALMOM_NORM-04-a_relative_score-REVERSION_AND_MOMENTUM-000",
+      "parent_family_id": "RA-v4-ASI_M25_VALMOM_NORM-04-a_relative_score-REVERSION_AND_MOMENTUM",
+      "single_changed_axis": "truncation",
+      "categories": [
+        "model"
+      ],
+      "category_count": 1,
+      "settings_override": {
+        "truncation": 0.06
+      }
+    }
+  ]
+}

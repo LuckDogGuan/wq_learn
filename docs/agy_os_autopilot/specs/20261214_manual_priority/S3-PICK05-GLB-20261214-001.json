@@ -1,0 +1,44 @@
+{
+  "batch_id": "S3-PICK05-GLB-20261214-001",
+  "queue_type": "NORMAL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "delay": 1,
+  "dataset_id": "dl_riskfree_returns",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "settings": {
+    "decay": 0,
+    "delay": 1,
+    "instrumentType": "EQUITY",
+    "language": "FASTEXPR",
+    "maxTrade": "ON",
+    "nanHandling": "OFF",
+    "neutralization": "SUBINDUSTRY",
+    "pasteurization": "ON",
+    "region": "GLB",
+    "simulationMode": "FULL",
+    "testPeriod": "P0Y0M",
+    "truncation": 0.06,
+    "unitHandling": "VERIFY",
+    "universe": "TOPDIV3000",
+    "visualization": false
+  },
+  "items": [
+    {
+      "template_id": "R1-7b66bd1fc394",
+      "expression": "group_neutralize(ts_decay_linear(ts_backfill(quantile_label_3bucket_5day_ohlcv_img_2, 21), 10), subindustry)",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "quantile_label_3bucket_5day_ohlcv_img_2",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "d5Yb2K1Y",
+      "parent_quick_task_id": "THEME-18-GLB-d7a26dd71ef8004011-p8-010-001",
+      "parent_family_id": "THEME-18-GLB-d7a26dd71ef8004011-p8-010",
+      "single_changed_axis": "simulationMode",
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    }
+  ]
+}

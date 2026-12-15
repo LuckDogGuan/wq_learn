@@ -1,0 +1,62 @@
+{
+  "batch_id": "S3-PICK07-GLB-20261214-001",
+  "queue_type": "NORMAL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "delay": 1,
+  "dataset_id": "global_seasonal_model",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "testPeriod": "P0Y0M",
+    "language": "FASTEXPR",
+    "decay": 0,
+    "delay": 1,
+    "maxTrade": "ON",
+    "nanHandling": "OFF",
+    "neutralization": "SUBINDUSTRY",
+    "pasteurization": "ON",
+    "region": "GLB",
+    "simulationMode": "FULL",
+    "truncation": 0.06,
+    "unitHandling": "VERIFY",
+    "universe": "TOPDIV3000",
+    "visualization": false
+  },
+  "items": [
+    {
+      "template_id": "REG-GLB-03",
+      "expression": "group_zscore(ts_decay_linear(ts_backfill(pv_dailycal_5d_return_quantile3_prob, 21), 10), sector)",
+      "dataset_id": "global_seasonal_model",
+      "primary_field_id": "pv_dailycal_5d_return_quantile3_prob",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "leEVkmge",
+      "parent_quick_task_id": "THEME-16-GLB-087e355efd46711f06-018-002",
+      "parent_family_id": "THEME-16-GLB-087e355efd46711f06-018",
+      "single_changed_axis": "simulationMode",
+      "categories": [
+        "model"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "REG-GLB-03",
+      "expression": "group_zscore(ts_decay_linear(ts_backfill(pv_dailycal_5d_return_quantile3_prob, 21), 10), sector)",
+      "dataset_id": "global_seasonal_model",
+      "primary_field_id": "pv_dailycal_5d_return_quantile3_prob",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "leEVkmge",
+      "parent_quick_task_id": "THEME-16-GLB-087e355efd46711f06-018-002",
+      "parent_family_id": "THEME-16-GLB-087e355efd46711f06-018",
+      "single_changed_axis": "decay",
+      "categories": [
+        "model"
+      ],
+      "category_count": 1,
+      "settings_override": {
+        "decay": 3
+      }
+    }
+  ]
+}

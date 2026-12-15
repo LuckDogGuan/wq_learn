@@ -1,0 +1,111 @@
+{
+  "batch_id": "S3-GLB-RAM-D2-ORTHO-20261215-002",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "delay": 1,
+  "dataset_id": "dl_riskfree_returns",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "decay": 10,
+    "neutralization": "REVERSION_AND_MOMENTUM",
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "GLB_NPM57_BARE_RAM_D10",
+      "expression": "reverse(min(rank(reverse(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21))), rank(reverse(ts_backfill(fnd44_cashflow_accruals, 21)))))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "npm57d9d",
+      "single_changed_axis": "EFF65_strip_group_zscore_on_npm57d9d_dual_max_plus_RAM_d10",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_NPM57_RAM_D10_TR08",
+      "expression": "reverse(min(rank(reverse(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country))), rank(reverse(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "npm57d9d",
+      "single_changed_axis": "RAM_d10_tr08_D2_return_boost_bypass_unobs_tr06",
+      "settings_override": {
+        "neutralization": "REVERSION_AND_MOMENTUM",
+        "decay": 10,
+        "truncation": 0.08
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_1YO8_RAM_D5",
+      "expression": "min(rank(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21)), rank(ts_backfill(fnd44_jones_cf_accruals, 21)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "1YO8RAoQ",
+      "single_changed_axis": "neutralization_COUNTRY_to_REVERSION_AND_MOMENTUM_PC_0746_rescue",
+      "settings_override": {
+        "neutralization": "REVERSION_AND_MOMENTUM",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_1YO8_RAM_D10",
+      "expression": "min(rank(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21)), rank(ts_backfill(fnd44_jones_cf_accruals, 21)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "1YO8RAoQ",
+      "single_changed_axis": "RAM_plus_decay_10_jones_accruals",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_O0RX_RAM_D10",
+      "expression": "min(rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)), rank(group_zscore(ts_backfill(fnd44_score, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "O0RXGlad",
+      "single_changed_axis": "neutralization_COUNTRY_to_REVERSION_AND_MOMENTUM_fnd44_score_PC_rescue",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_O0RX_BARE_RAM_D10",
+      "expression": "min(rank(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21)), rank(ts_backfill(fnd44_score, 21)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "O0RXGlad",
+      "single_changed_axis": "EFF65_strip_group_zscore_plus_RAM_d10",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    }
+  ]
+}

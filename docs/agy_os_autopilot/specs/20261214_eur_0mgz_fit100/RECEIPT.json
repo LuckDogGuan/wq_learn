@@ -1,0 +1,29 @@
+{
+  "job_id": "S3-EUR-0MGZ-FIT100-20261214",
+  "name": "EUR 0mGZXnR2 news59+risk70 Fitness 0.98->1.00+ Single-Axis Sprint",
+  "region": "EUR",
+  "universe": "TOP1200",
+  "stage_band": "S34",
+  "sim_mode": "FULL",
+  "batch_prefix": "S3-EUR-0MGZ-FIT100-20261214-",
+  "planned_items": 16,
+  "priority": 1,
+  "parent_job_id": null,
+  "auto_derive_s3": true,
+  "spec_paths": [
+    "/root/worldquont/data/job_os/normal_inbox/S3-EUR-0MGZ-FIT100-20261214-001.json",
+    "/root/worldquont/data/job_os/normal_inbox/S3-EUR-0MGZ-FIT100-20261214-002.json"
+  ],
+  "spec_hashes": [
+    "6070af2d9a3f205789c2706bf7a68b5f18aff075904bf9088b90339447ea2a4f",
+    "3acf48e2f4c7f9a9d691437f78ec308ab35f578403bf2fd40f69175e4d8a33a4"
+  ],
+  "alpha_ids": [],
+  "state": "PENDING",
+  "created_at": "2026-12-14T02:19:56.395562+00:00",
+  "updated_at": "2026-12-14T02:19:56.395562+00:00",
+  "started_at": null,
+  "finished_at": null,
+  "handoff": "NEXT_BATCH",
+  "auto_pc": false
+}

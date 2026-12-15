@@ -1,0 +1,106 @@
+{
+  "batch_id": "S3-GLB-FND44-PCRESCUE-20261214-001",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "delay": 1,
+  "dataset_id": "dl_riskfree_returns",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "decay": 10,
+    "neutralization": "COUNTRY",
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "GLB_KQV_DUAL_MAX_D10",
+      "expression": "reverse(min(rank(reverse(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country))), rank(reverse(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "dual_max_tail_inversion_for_pc_drop",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_KQV_SP05_D10",
+      "expression": "signed_power(zscore(min(rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))), 0.5)",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "outer_signed_power_zscore_0.5_SZ83096",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_KQV_SP15_D10",
+      "expression": "signed_power(zscore(min(rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))), 1.5)",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "outer_signed_power_zscore_1.5",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_KQV_GRANK_D10",
+      "expression": "min(rank(group_rank(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)), rank(group_rank(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "inner_group_zscore_to_group_rank_country",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_KQV_RAM_D10",
+      "expression": "min(rank(group_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), country)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "neutralization_COUNTRY_to_REVERSION_AND_MOMENTUM_JR23144",
+      "settings_override": {
+        "neutralization": "REVERSION_AND_MOMENTUM",
+        "decay": 10,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_KQV_TSZ66_D10",
+      "expression": "min(rank(group_zscore(ts_zscore(ts_backfill(probability_label1_2quantile_20day_ohlcv_img, 21), 66), country)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label1_2quantile_20day_ohlcv_img",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "ts_zscore_66_on_crowded_20d_leg_EFF61",
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    }
+  ]
+}

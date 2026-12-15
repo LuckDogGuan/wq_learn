@@ -261,3 +261,85 @@
 - Windows 08:10 路线⑦首轮因 AGY 个人额度拒绝退出，提示约 09:00 重置。重置后同模型 CLI 探针成功。首轮零用量且无入队回执的明确额度拒绝，现在会在时间预算允许时等待重置并补试一次。两次按需触发均被 Windows 中断，已清掉退出进程留下的锁。92 项相关测试通过。全量 348/349，现有提交脚本的 `FakeBrainSession` 测试缺 `session` 属性。
 
 - `[TRACK:agy_os_autopilot_v1]` 09:29 CST 按用户指令固化 12-11 实测定档。GLB 单区使用 3 个外槽、每批最多 6 条。旧运行配置中的 GLB 槽位会归一为 3，运维命令拒绝修改 GLB 槽位和批量。广州在途清零后部署，恢复首波 3 批各 6 条全部获 HTTP 201。备份位于 `/root/worldquont/backups/glb_fixed3x6_20261214/before`。GLB 相关验证 18 项通过，全量 349/350，失败项为既有提交脚本模拟会话测试。
+
+
+## 2026-12-14 10:20 CST · 常规巡检 + 四区库存排查 + EUR `0mGZXnR2` (`news59+risk70`) 单轴冲 `Fit>=1.00` 入队 (`S3-EUR-0MGZ-FIT100-20261214`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实况与分口径额度（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `0.86h`）**：
+  - **快照时间与运行态**：首检 `2026-12-14T09:53:52+08:00` → 入队前复核 `2026-12-14T10:04:49+08:00`，服务 `RUNNING`（`paused=false, max_slots=4, GLB_cap=3/batch=6, 其余=4/batch=8, mix=on, daily_final_enabled=true`）；在跑 `THEME-24-GLB-6a6078108c4f8f5fb9`（GLB S12，`74` 余项），S34 待发为 `0`。
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 4,043`（`daily_used = 757 / 4,800`，`quota_source = platform_daily_remaining`）、平台请求头当日最低余额 `api_remaining = 4,243`、官方活动计数 `official_activity = 4,884`（`fresh=true`，观测于 `2026-12-14T02:04:49Z`）；距 `13:00 CST` 纽约换日约 `2.7h`。
+  - **队列与 NY 日完成**：总余量 `25,916` 条（`runway_days = 5.40d, remaining_days = 6.94d, refill_needed = false`；四区待发 USA `19,200` / GLB `272` / ASI `95` / EUR `1`）。2026-12-13 NY 日累计回收 `4,806`（四区 `3,526`：ASI `1,566Q+5F`、USA `1,366Q+17F`、GLB `524Q+12F`、EUR `36Q`；其他区 GBR `1,280Q`）。
+  - **终检状态与库存（正式 `READY` 与 `Useful` 预检分开汇报）**：
+    - **日终终检**：`progress.daily_final = {}`（本窗尚未启动）；`job_os_daily_final` 中 `ny_day=2026-12-13` 为 `RA_BLOCKED=28, PENDING_INPUT=11, READY=0`。
+    - **正式 `READY = 1`（`inventory --category ready`）**：账内仅 `omRgx305`（`ASI/MINVOL1M`），但已于 12-12 实证与 OS `YP8gVVEA` 相关性 `0.8725` 失效并标 `SC_IS_HIGHT`，**当日有效独立可交库存 = `0 / 2`**。
+    - **`Useful` 预检标签单独汇报**：`job_os_daily_final` 近 7 日仅历史 `omRgx305` 曾持 `Useful`（已失效）；`2026-12-12` 终检 `PC_RESCUE` 14 条均仅持 `SC_PASS`（无 `Useful`）。
+    - **`pc-review = 17`（全 `STALE` PC，含双2置顶）**：**【双2】`MPd1216k`**（`GLB/TOPDIV3000`, `Sh=2.35, Fit=2.18, Mgn=17.23bp, PC=0.8385` 拥挤）；`3q113gbz / kqvvbedO / JjooYnQO / akeeMwe2`（`GLB`, `fnd44_cashflow_accruals+20d`, `0-FAIL, SC=0.42–0.48, Mgn=12.5–22.5bp, PC=0.740–0.758`）；`WjYxmdWd`（`EUR`, `earnings+model39`, `0-FAIL, SC=0.600, PC=0.7295, ge070=2/ge080=0`）；`E5NNYqp9`（`GLB`, `PC=0.7118, TO=24.24%`）；其余 9 条为 ASI 纯 `imb5`（`PC=0.781–0.819` 拥挤）或已入 OS `YP8gVVEA`。
+- `[TRACK:agy_os_autopilot_v1]` **单一主卡点决策与标准入口入队（`S3-EUR-0MGZ-FIT100-20261214`）**：
+  - 锁定四区过线概率 × 低 PC 风险最优母本 **`0mGZXnR2`**（`EUR/TOP1200`, `news59+risk70`, `2.0×` 塔，`Sh=1.73, TO=6.96%, Mgn=11.59bp, Sub=1.42 PASS, Lad=2.15 PASS, maxTrade=ON`，唯一失败项 **`LOW_FITNESS = 0.98 / 1.00`** 仅差 `0.02`；因 `TO<12.5%` 分母锁死，单轴抬收益分子即有望破线且 `mws59` 历史 `PC=0.4637` 低拥挤）；同期排雷排除 USA `close_return_quantile_1_1day`（20 条 FULL 实证平滑后 `Sh=1.22–1.28`, `Fit<=0.76`）。
+  - 四重预检全绿（本地 `ExprValidator` + 广州实盘 `_validate_normal_spec` + 广州 `EUR.json` `validated_categories=('news','risk')` + `LedgerStore.has_completed_fingerprint`：`total=16, errs=0, fp_dups=0`），规格与计划落盘 [PLAN.md](specs/20261214_eur_0mgz_fit100/PLAN.md)。
+  - **入队回执**：Job ID **`S3-EUR-0MGZ-FIT100-20261214`** | 地区/池 **`EUR/TOP1200`** | 状态 **`PENDING`**（`2×8=16 FULL, priority=1, handoff=NEXT_BATCH`，`created_at=2026-12-14T02:19:56.395562+00:00`）。本轮不轮询，待广州执行与下次巡检读回结果；下轮备选为 GLB `Wj3P5ZAP`/`zqgW3gEG`/`fnd44+60d` 主题精修。
+
+
+## 2026-12-14 12:15 CST · 常规巡检 + `S3-EUR-0MGZ`/`PICK01..05` 归因止损 (`INEFF-68`) + GLB 2.0× 双塔 `fnd44+dl_riskfree` 降 PC 与 60D 正交冲刺入队 (`S3-GLB-FND44-PCRESCUE-20261214`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实况与分口径额度（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `2.83h`）**：
+  - **快照时间与运行态**：首检 `2026-12-14T12:01:10+08:00` → 入队前复核 `2026-12-14T12:12:25+08:00`，服务 `RUNNING`（`paused=false, max_slots=4, GLB=3×6, 其他区=4×8, mix=on, daily_final_enabled=true`）；近 2 小时 `POST /simulations` **17×201 / 0×429**（通道全绿）；当前在跑 `THEME-25-GLB-168657bae9c4fd3a3d-S34-REF`（剩 `3` 项），`PENDING S34 = 0`。
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 3,889 → 3,897`（`daily_used = 911 → 903 / 4,800`，`quota_source = platform_daily_remaining`）、平台请求头当日最低余额 `api_remaining = 4,100 → 4,097`、官方活动计数 `official_activity = 5,024 → 5,046`（`fresh=true`，观测于 `2026-12-14T04:12:25Z`）；距 `13:00 CST` 纽约换日约 `45min`。
+  - **队列与 NY 日完成**：总余量 `25,775` 条（`remaining_days = 6.92d, runway_days = 5.37d, refill_needed = false`；四区待发 USA `19,200` / GLB `226`+在跑 `3` / ASI `95` / EUR `1`，暂无需 S12 补队）。`2026-12-13` NY 日累计回收 **`4,942`**（四区 **`3,662`**：ASI `1,566Q+6F`、USA `1,366Q+17F`、GLB `625Q+30F`、EUR `36Q+16F`；其他区 GBR 历史 `1,280Q`）。
+  - **终检状态与库存（正式 `READY` 与 `Useful` 预检分开汇报，双2置顶）**：
+    - **日终终检**：`progress.daily_final = {}`（当日尚未启动）；`exclusive_pc.final`（`ny_day=2026-12-13`）状态 `PENDING`（`candidates=61, processed=2, pending=30, ready=0, pc_rescue=3, states={PC_RESCUE:3, PENDING_INPUT:11, QUEUED:19, RA_BLOCKED:28}, tag_sync={SYNCED:3}`）。
+    - **正式 `READY = 1`（`inventory --category ready`）**：账内仅历史 `omRgx305`（已于 12-13 实证与 OS `YP8gVVEA` 相关 `0.8725` 失效并标 `SC_IS_HIGHT`），**当日有效新增独立可交库存 = `0 / 2`**。
+    - **`Useful` 预检标签单独汇报**：近 7 日 `job_os_daily_final` 当日无有效 `Useful` 预检候选（今日 `kqv6egLO / 783Rqk1Z / xAVpwKnN` 均落 `PC_RESCUE` 仅同步 `SC_PASS`；历史 `9q8WWOwx` 已于 12-13 提交 OS#117；`omRgx305` 已失效）。
+    - **`pc-review = 19`（全 `STALE` PC，双2置顶）**：**【双2】`MPd1216k`**（`GLB/TOPDIV3000`, `Sh=2.35, Fit=2.18, Mgn=17.23bp, PC=0.8385` 拥挤停扫）；**核心救援主线** `3q113gbz`（`GLB 2.0×`, `Sh=1.93, Fit=1.51, TO=6.76%, Mgn=22.54bp, EMEA=1.14, SC=0.425, PC=0.7456, ge070=4/ge080=0`）与 `kqvvbedO`（`Sh=2.04, Fit=1.63, TO=8.95%, Mgn=17.86bp, EMEA=1.20, SC=0.452, PC=0.7400, ge070=5/ge080=0`）均为 `PC_RESCUE_NEAR_SPARSE`；EUR `kqv6egLO/783Rqk1Z/xAVpwKnN`（`PC=0.8031–0.8381`）与 ASI 纯 `imb5`（`PC=0.7809–0.8186`）拥挤止损；`improve = 7,032`。
+- `[TRACK:agy_os_autopilot_v1]` **单一主卡点决策与标准入口入队（`S3-GLB-FND44-PCRESCUE-20261214`）**：
+  - 排雷确认 `EXPANSION.md` #06（`region_value_momentum_rank`）与 #08（`ev_to_ebitda_relative_score`）在广州实盘 `ASI.json` 缺失（提前拦截防冻结）；锁定过线概率 × 活跃倍率最高的 **`GLB/TOPDIV3000` `fundamental44 + dl_riskfree_returns` 2.0× 双塔 + 活跃主题**，围绕已 0-FAIL 且 `PC=0.7400 (ge070=5, ge080=0)` 的 `kqvvbedO / 3q113gbz` 设计 `3×6 = 18 FULL` 单波次精修（[PLAN.md](specs/20261214_glb_fnd44_pc_rescue/PLAN.md)）：`-001` 6 条单轴结构降 PC（对偶最大 / `signed_power(zscore, 0.5/1.5)` / `group_rank(country)` / `RAM` / `ts_zscore(66)`）；`-002` 6 条替换高拥挤 `20day(ac=1250)` → 低 PC `60day(ac=409/ac=68)` × `fnd44_cashflow_accruals`；`-003` 6 条正交低拥挤 `fnd44_score(ac=189)/fnd44_mscore(ac=102)` × `60day/20day` 冲第二独立簇。
+  - 四重预检全绿（本地 `ExprValidator` `18/18` + 广州实盘 `load_normal_spec(..., ['GLB'], 6)` + SHA-256 三文件一致 + 账本指纹/表达式查重 `dups=0` + `validated_categories={('fundamental','other')}`）。
+  - **入队回执**（[receipt.json](specs/20261214_glb_fnd44_pc_rescue/receipt.json)）：Job ID **`S3-GLB-FND44-PCRESCUE-20261214`** | 地区/池 **`GLB/TOPDIV3000`** | 状态 **`PENDING`**（`3×6=18 FULL, priority=1, handoff=NEXT_BATCH`，`created_at=2026-12-14T04:15:00.861825+00:00`）。本轮不轮询，待广州 JobOS 执行与下轮巡检读回。
+
+---
+
+## 2026-12-15 08:27 CST · 常规巡检 + `XgVA7bQz` 正式 `READY` 破冰 (`EFF-68`) + `GLB/TOPDIV3000` RAM 降 PC/双2/正交新簇 3×6 FULL 入队 (`S3-GLB-RAM-D2-ORTHO-20261215`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实时快照与分口径额度（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `22.99h`）**：
+  - **快照时间与运行态**：首检 `2026-12-15T08:06:44+08:00` → 入队前复核 `2026-12-15T08:21:06+08:00`，服务 `RUNNING`（`paused=false, max_slots=4, GLB=3×6, 其余=4×8, mix=on, daily_final_enabled=true`）；近 2 小时 `POST /simulations` **62×201 / 0×429**（通道全绿）；`PENDING S34 = 0`。
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 3,991 → 3,977`（`daily_used = 809 → 823 / 4,800`，`quota_source = platform_daily_remaining`）、平台请求头当日最低余额 `api_remaining = 4,192 → 4,178`、官方活动计数 `official_activity = 1,992 → 2,006`（`fresh=true`，观测于 `2026-12-15T00:21:01Z`）；距 `13:00 CST` 纽约换日约 `4.6h`。
+  - **队列深度与 NY 日回收**：队列余量 `25,637` 条（`remaining_days = 6.89d, runway_days = 5.34d, refill_needed = false`；USA `19,176` / IND `4,396` / GBR `1,734` / GLB TOPDIV3000 `203` / ASI `71` / GLB TOP3000 `44` / EUR `1`），暂无需 S12 补队。`2026-12-14` NY 日截至目前回收 **`1,861`** 条（四区 **`1,837`**：GLB `1,547Q+203F`、ASI `24Q+11F`、USA `24Q+9F`、EUR `8Q+11F`；GBR 历史 `24Q`）。
+  - **终检状态与库存（正式 `READY` 与 `Useful` 预检分开汇报，双2置顶）**：
+    - **日终终检**：`progress.daily_final = {}`（当日尚未触发）；`exclusive_pc.final`（`ny_day=2026-12-14`）状态 `PENDING`（`candidates=235, processed=2, pending=231, ready=0, pc_rescue=3, states={PC_RESCUE:3, QUEUED:231, SC_BLOCKED:1}, tag_sync={SYNCED:3}`）。
+    - **正式 `READY = 2`（`inventory --category ready`，有效独立新增 `1` 条）**：
+      1. **【新正式 `READY` · `EFF-68`】`XgVA7bQz`**（`GLB/TOPDIV3000`, `S3-GLB-FND44-PCRESCUE-20261214-001-004`, `fundamental44 + dl_riskfree_returns`, `2.0×` 塔 + 活跃主题, `REVERSION_AND_MOMENTUM d=10 tr=0.06`）：**`Sh=2.29, Fit=1.70, TO=11.05%, Mgn=12.41bp, SC=0.4329, PC=0.6655 (<0.70, ge070=0), 0-FAIL`**（`formal_observed=2026-12-14T04:35:01Z`, `pc.status=STALE` 提单前需现场复核；单轴 `COUNTRY -> RAM` 较 `kqvvbedO` 降 PC `-0.0745` 且提 Sh `+0.25`）。
+      2. 历史 `omRgx305`（`ASI/MINVOL1M`）：已于 12-13 实证与 OS `YP8gVVEA` 相关 `0.8725` 失效并标 `SC_IS_HIGHT`，不可交。
+    - **`Useful` 预检标签与待终检准 `READY` 单独汇报**：`XgVA7bQz` 已同步 `['RA_CAT_FUNDAMENTAL', 'RA_CAT_OTHER', 'RA_READY', 'Useful']`；另 `S3-PICK15B-GLB-20261214-001` 产出两枚 `model+other` 第二独立簇 **`MPdvX6br`**（`Sh=2.44, Fit=1.82, TO=20.18%, Mgn=11.12bp, SC=0.5427, PC=0.6821 < 0.70, ge070=0, 0-FAIL`）与 `QPORj0n5`（`Sh=2.48, Fit=1.80, PC=0.6978, ge070=0`），因完结于 `16:33 CST` 窗外目前为 `QUEUED` 待广州日终确认。
+    - **`pc-review = 35`（含 `READY=2`、`PC_REVIEW=33`，双2置顶）**：**【双2】`npm57d9d`**（`GLB`, `Sh=2.42, Fit=2.14, TO=9.02%, Mgn=21.77bp, SC=0.441, PC=0.8184, ge070=4/ge080=1`）、**【双2】`MPd1216k`**（`GLB`, `2.35/2.18/17.23bp, PC=0.8385`）；`PC_RESCUE_NEAR_SPARSE` 核心母本 `1YO8RAoQ`（`fnd44_jones, 2.17/1.69/12.17bp, PC=0.7458, ge070=7`）、`O0RXGlad`（`fnd44_score, 1.90/1.50/16.96bp, PC=0.7837, ge070=5`）、`N1LdOdrg`（`anl120d+q2b20d, PC=0.7691, ge070=8`）；`improve (7d) = 549`。
+- `[TRACK:agy_os_autopilot_v1]` **工程排雷（`INEFF-72`）与单一主卡点入队（`S3-GLB-RAM-D2-ORTHO-20261215`）**：
+  - 核查确认 `S3-TIGER04-DECAY` / `S3-SUBTRACT-TIGER-RETRY`（9/9）因 `ts_regression(..., 66)` 触发 600s 停滞，`S3-GLB-FND44-PCRESCUE-002`（6/6）因 6 条容器内含 `ts_decay_linear` 触发资源超限；本批严格避开两类高风险算子。
+  - 聚焦高赔率 × 高倍率主线 `GLB/TOPDIV3000` 3×6 = 18 FULL（[PLAN.md](specs/20261215_glb_ram_d2_ortho/PLAN.md)）：`-001` 沿 `MPdvX6br` 单轴扫 `d=5/10`、`RAM` 与对偶极值冲 **双2 + `TO<=18%` + `PC<0.65`**；`-002` 将 `EFF-68` `RAM` 降 PC 武器迁移至双2 `npm57d9d`（`EFF-65` 剥离 + `tr=0.08` 避开 `PICK18` 未观测指纹）、`1YO8RAoQ`（`fnd44_jones`）、`O0RXGlad`（`fnd44_score`）；`-003` 将 `XgVA7bQz` / `MPdvX6br` 胜出骨架迁移至低拥挤正交字段 `fnd44_working_capital_accruals (ac=51)`、`fnd44_mscore (ac=102)`、`fnd44_yoon_wc_accruals (ac=123)`、`anl120d (ac=2)`、`60d (ac=409)`。
+  - 四重预检全绿（本地 `ExprValidator` `18/18 errs=0` + 广州实盘 `load_normal_spec(..., ['GLB'], 6)` `cats={('model','other'),('fundamental','other')}` + SHA-256 三文件一致 + 广州账本全量去重 `dups=0`）。
+  - **入队回执**（[receipt.json](specs/20261215_glb_ram_d2_ortho/receipt.json)）：Job ID **`S3-GLB-RAM-D2-ORTHO-20261215`** | 地区/池 **`GLB/TOPDIV3000`** | 状态 **`PENDING`**（`3×6=18 FULL, priority=1, handoff=NEXT_BATCH`，`created_at=2026-12-15T00:27:08.538154+00:00`）。收到回执后立即收尾不轮询，待广州执行与下轮巡检读回。
+
+
+---
+
+## 2026-12-15 19:22 CST · 常规巡检 + `omRxR3d6` 正式 `READY` 与 `RRlRjrez` `Useful` 双正交簇核验 + `R20B` 三区 S34 已就位暂缓重投 (`AUTOPILOT_WAIT_NEXT_WINDOW`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实时快照与分口径额度（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `33.99h`，下轮满 `36.0h` 升为最高优先级模板轮动）**：
+  - **快照时间与运行态**：`2026-12-15T19:08:26.257732+08:00`，服务 `RUNNING`（`paused=false, max_slots=4, GLB=3×6, 其余=4×8, multi_region_mix=true, daily_final_enabled=true`）；近 2 小时 `POST /simulations` **`162×201 / 0×429`**（通道全绿）；
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 4,581`（`daily_used = 219 / 4,800`，`quota_source = platform_daily_remaining`；本地 `stage12=132, stage34=170, total=302`）、平台请求头当日最低余额 `api_remaining = 4,789`、官方活动计数 `official_activity = 293`（`fresh=true`，观测于 `2026-12-15T11:08:25Z`）；
+  - **队列深度与异常提示**：总余量 `25,154` 条（`remaining_days = 6.80d, runway_days = 5.24d, refill_needed = false`），但分区 S12 失衡（`USA/TOP3000=19,104`、`IND=4,300`、`GBR=1,668`、`ASI=18+16在跑`、`EUR=0`、`GLB=0`）且 `progress.refill.blocked = "list indices must be integers or slices, not str"`，留待下轮 36h 模板轮动重点处理；
+  - **定时提交计划**：`submission-plan`（`2026-12-15`）有 `1` 项 `QUEUED`：`6XZ50alp` 排程于 `2026-12-15 20:00 CST`。
+- `[TRACK:agy_os_autopilot_v1]` **终检状态与可交库存（正式 `READY` 与 `Useful` 预检分开汇报，双2置顶）**：
+  - **日终终检**：`progress.daily_final = {}`（本纽约日尚未启动）；账本 `job_os_daily_final` 中 `2026-12-15` 为 `READY=1`（`omRxR3d6`）、`QUEUED=571`；`2026-12-14` 为 `READY=1`、`PC_RESCUE=5`、`SC_BLOCKED=6`、`QUEUED=417`。
+  - **【双2 置顶 · 刚回执 / 待终检】**：
+    - `blrlkOkp`（`GLB/TOPDIV3000`, `S3-R19`, `global_seasonal_model+dl_riskfree_returns`, 2.0×+主题）：**双2 `Sh=2.28, Fit=2.03, TO=12.42%, Mgn=15.91bp, 0-FAIL, SC=0.582`**，`AUTO-PC-B` 实测 `PC=0.7203`（`18:44 CST`，距 `0.70` 仅 `0.0203`）；
+    - `gJgJOw6g`（`GLB`, `S3-R19`）：**双2 `Sh=2.29, Fit=2.02, TO=12.58%, Mgn=15.51bp, 0-FAIL, SC=0.583`**，`AUTO-PC-B-S3-R19-001` 于 `19:00 CST` 返回空 `HTTP 200`（`PC=UNOBSERVED` 计算中，已 `FROZEN`，同批 `j2P2RWvQ` `2.32/1.98` `UNOBSERVED`、`E585WY7K` `PC=0.7321`）；
+    - `XgvgmqKm`（`GLB`, `S3-R18`, `EFF-77`）：**双2 `Sh=2.28, Fit=2.02, TO=12.49%, Mgn=15.72bp, 0-FAIL`**，`PC=0.7187 (ge70=1)`。
+  - **正式 `READY = 3`（`inventory --category ready`，均 `pc.status=STALE` 提单前须现场复核）**：
+    1. **`omRxR3d6`**（`GLB/TOPDIV3000`, `fundamental44+dl_riskfree_returns`, 2.0×+主题）：`Sh=2.22, Fit=1.62, TO=9.26%, Mgn=14.43bp, SC=0.4591, PC=0.6688`，`formal_observed=2026-12-15T07:50:37Z`（同簇 Margin 优于 `XgVA7bQz` `12.41bp`）；
+    2. `XgVA7bQz`（`GLB/TOPDIV3000`, 同簇）：`Sh=2.29, Fit=1.70, TO=11.05%, Mgn=12.41bp, SC=0.4329, PC=0.6655`；
+    3. `omRgx305`（`ASI/MINVOL1M`, 历史）：已于 12-13 实证与 OS `YP8gVVEA` 相关 `0.8725` 失效并标 `SC_IS_HIGHT`，不可交。
+  - **`Useful` 预检标签单独汇报（非正式 `READY`，待广州日终终检确认）**：
+    - **`RRlRjrez`**（`GLB/TOPDIV3000`, `S3-R18`, `EFF-78`, 第二独立正交簇 `global_seasonal_model+dl_riskfree_returns`, `U=0.564`）：`Sh=2.27, Fit=1.59, TO=15.25%, Mgn=9.75bp, 0-FAIL, SC=0.5205`，`AUTO-PC-B` 实测 **`PC=0.6860 (<0.70, ge70=0)`**（`17:41 CST`），已自动 `PATCH Useful`，当前在 `job_os_daily_final` 排队 `QUEUED` 待日终转正式 `READY`；同簇 `0mNbnod2`（`fnd44_cashflow_accruals`, `F=1.85`）实测 `PC=0.6414`、`1Ylq6vLm` `PC=0.6603`。
+  - **`pc-review = 32`（`READY=3, PC_REVIEW=29`）**，**`improve (7d) = 678`**。
+- `[TRACK:agy_os_autopilot_v1]` **归因止损与本轮不重投决策（`INEFF-81` / `AUTOPILOT_WAIT_NEXT_WINDOW`）**：
+  - 核查确认 USA `earnings_chart_dl × twitter_sentiment_l2` 过线候选 `JjWVvx3l`（`1.58/1.18/11.23bp, 0-FAIL`）实测 **`PC = 0.8658`**（`AUTO-PC-B` `16:40 CST`），记档 `INEFF-81` 止损，避免追扫同簇 `GrXZNkAG (Sh=1.57)`；
+  - 广州已于 `19:09:08 CST` 存在 **3 项新入队 `priority=1` S34 FULL（20 条，覆盖 GLB/ASI/EUR 三区最高赔率正交主线）**：`S3-R20B-GLB-A11-D2PC3X2-20261215`（6 FULL）、`S3-R20B-ASI-B30-DM-R3OF4-20261215`（8 FULL）、`S3-R20B-EUR-B12-INSID2C-R1OF4-20261215`（6 FULL），且 `20:00 CST` 即将触发 `submission-plan` (`6XZ50alp`) 独占检查窗。严守纪律本轮不叠加入队、不修改线上调度状态，留待下轮（满 `36.0h` 模板轮动窗口）读回三项 `R20B` 实测与 `RRlRjrez`/`gJgJOw6g` 终检结果并排查 `refill.blocked` 与四区 S12 补给。

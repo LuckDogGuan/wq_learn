@@ -1,0 +1,44 @@
+{
+  "batch_id": "S3-PICK02-ASI-20261214-001",
+  "queue_type": "NORMAL",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "delay": 1,
+  "dataset_id": "imbalance5",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "settings": {
+    "decay": 0,
+    "delay": 1,
+    "instrumentType": "EQUITY",
+    "language": "FASTEXPR",
+    "maxTrade": "ON",
+    "nanHandling": "OFF",
+    "neutralization": "SUBINDUSTRY",
+    "pasteurization": "ON",
+    "region": "ASI",
+    "simulationMode": "FULL",
+    "testPeriod": "P0Y0M",
+    "truncation": 0.06,
+    "unitHandling": "VERIFY",
+    "universe": "MINVOL1M",
+    "visualization": false
+  },
+  "items": [
+    {
+      "template_id": "R1-rot261209-eur-winz-dec10-ci",
+      "expression": "group_neutralize(winsorize(ts_decay_linear(ts_backfill(imb5_score, 21), 10), std=3), group_cartesian_product(country, industry))",
+      "dataset_id": "imbalance5",
+      "primary_field_id": "imb5_score",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "xAV2zA1m",
+      "parent_quick_task_id": "ROLL-3-ASI-835ae852d3ca30d212-000-004",
+      "parent_family_id": "ROLL-3-ASI-835ae852d3ca30d212-000",
+      "single_changed_axis": "simulationMode",
+      "categories": [
+        "imbalance"
+      ],
+      "category_count": 1
+    }
+  ]
+}

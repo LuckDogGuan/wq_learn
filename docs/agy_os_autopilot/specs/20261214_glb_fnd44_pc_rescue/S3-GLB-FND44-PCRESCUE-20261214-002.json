@@ -1,0 +1,131 @@
+{
+  "batch_id": "S3-GLB-FND44-PCRESCUE-20261214-002",
+  "queue_type": "NORMAL",
+  "source_side": "MIXED_4_4",
+  "simulation_mode": "FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "delay": 1,
+  "dataset_id": "dl_riskfree_returns",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "GLB",
+    "universe": "TOPDIV3000",
+    "delay": 1,
+    "decay": 5,
+    "neutralization": "COUNTRY",
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "GLB_60D0_FND44CF_D5",
+      "expression": "min(rank(reverse(group_zscore(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), country))), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "akeeMwe2",
+      "single_changed_axis": "swap_20d_to_low_pc_60d_label0_rev_d5",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_60D0_FND44CF_D10",
+      "expression": "min(rank(reverse(group_zscore(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), country))), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "swap_20d_to_low_pc_60d_label0_rev_d10",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 10,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_60D0DEC10_FND44CF_D0",
+      "expression": "min(rank(reverse(group_zscore(ts_decay_linear(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), 10), country))), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "zqgW3gEG",
+      "single_changed_axis": "pair_zqgW3gEG_60d_leg_with_fnd44_cf_d0",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_60D0_FND44CF_DUAL_D5",
+      "expression": "reverse(min(rank(group_zscore(ts_backfill(probability_label0_2quantile_60day_ohlcv_img, 21), country)), rank(reverse(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "probability_label0_2quantile_60day_ohlcv_img",
+      "parent_baseline_alpha_id": "akeeMwe2",
+      "single_changed_axis": "dual_max_60d_label0_rev_x_fnd44_cf_d5",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_60D5B2_FND44CF_D5",
+      "expression": "min(rank(group_zscore(ts_backfill(quantile_label_5bucket_60day_ohlcv_img_2, 21), country)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "quantile_label_5bucket_60day_ohlcv_img_2",
+      "parent_baseline_alpha_id": "akeeMwe2",
+      "single_changed_axis": "swap_20d_to_ac68_60d_5bucket_2_d5",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 5,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    },
+    {
+      "template_id": "GLB_60D5B2_FND44CF_D10",
+      "expression": "min(rank(group_zscore(ts_backfill(quantile_label_5bucket_60day_ohlcv_img_2, 21), country)), rank(group_zscore(ts_backfill(fnd44_cashflow_accruals, 21), country)))",
+      "dataset_id": "dl_riskfree_returns",
+      "primary_field_id": "quantile_label_5bucket_60day_ohlcv_img_2",
+      "parent_baseline_alpha_id": "kqvvbedO",
+      "single_changed_axis": "swap_20d_to_ac68_60d_5bucket_2_d10",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 10,
+        "truncation": 0.06
+      },
+      "categories": [
+        "fundamental",
+        "other"
+      ]
+    }
+  ]
+}

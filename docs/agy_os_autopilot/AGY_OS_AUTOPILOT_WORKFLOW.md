@@ -1,6 +1,6 @@
 # 路线 ⑦：全自动 AGY+JobOS 锻造学习闭环（`agy_os_autopilot_v1`）
 
-> 2026-12-14 起按[每日 4,800 条回测与可提交因子交付计划](DAILY_4800_DELIVERY_PLAN_20261214.md)安排研究。新增回测只考虑 USA、GLB、EUR、ASI。每天完成至少 4,800 条回测，新增独立可提交因子的每日最低目标按 2 → 3 → 4 条逐级提高。逐条优化、逐条复核，未达当期目标继续补不同簇的候选。额外质量升级后置，ARC 暂缓。生产配置和存量队列需单独核验。
+> 2026-12-14 起按[每日交付计划](DAILY_4800_DELIVERY_PLAN_20261214.md)安排研究。4,800 条回测按稳定基线监测，新增回测只考虑 USA、GLB、EUR、ASI。每天新增独立可提交因子的最低目标按 2 → 3 → 4 条逐级提高。逐条优化、逐条复核，未达当期目标继续补不同簇的候选。额外质量升级后置，ARC 暂缓。见[两段 Antigravity 对话复盘与实测依据](ANTIGRAVITY_DELIVERY_REVIEW_20261214.md)。本轮仅更新计划，线上队列和定时配置未切换。
 
 > **来源**：独立复制融合 **路线 ①（基础优化 + JobOS 后台服务）** + **路线 ④（AlphaForge 经验复用 + DSH + 论坛知识库）**，所有基线与规则文件已独立拷贝至 `docs/agy_os_autopilot/cloned_sources/`，后续单独修改路线 ① 或路线 ④ 均互不干扰。  
 > **配置文件**：[agy_os_autopilot_config.json](agy_os_autopilot_config.json) · **专属日志**：[agy_os_autopilot_log.md](agy_os_autopilot_log.md) · **启动器**：[launch_agy_autopilot.py](../../scripts/ops/launch_agy_autopilot.py)
@@ -14,7 +14,7 @@
 
 - **每 36 小时更新模板并精修候选**（`ATOM_BIG4_THEME_FIRST`，`priority=1`）
   1. **模板总结、新字段抽样与强制轮动**：复盘最新盲筛红黑榜，拉黑低产模板与映射表伪集（含 `analyst11` 等），按 `dateCreated` 降序 + `coverage>=0.80` 补入新字段并推进双环游标；
-  2. **每日可交候选**先核 `EUR/TOP1200` 普通 Useful 和合规两类混合，拿到保底后继续 `USA/TOP3000` 与活跃 `GLB/TOPDIV3000`。正式过线后以单数据集、TVR ≤ 18%、Margin ≥ 10bp、PC < 0.65 择优，滚存 3 条不同信号簇的候选，由用户按纽约日期手动提交。[Q4 2026 执行计划](../整理与研究/workflow/Q4_2026_COMBINE_ATOM_RAA_EXECUTION_PLAN.md)
+  2. **每日可交候选**先查四区最新库存、已入池状态及独立性。先收已有 FULL 和近线候选，再查自动晋级遗漏。每确认一条都加入当日对照池，补下一个不同簇。额外交付偏好参见 [Q4 2026 执行计划](../整理与研究/workflow/Q4_2026_COMBINE_ATOM_RAA_EXECUTION_PLAN.md)，后备库存与当日新增分列，由用户手动提交。
 
 1. **数据源闭环**
    - **华子哥 WDS**：`WebDataScope-1.0.6/data`（蓝海字段、覆盖率与四差距初筛）

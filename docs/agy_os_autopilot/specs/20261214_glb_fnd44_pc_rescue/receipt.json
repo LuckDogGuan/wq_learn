@@ -1,0 +1,31 @@
+{
+  "job_id": "S3-GLB-FND44-PCRESCUE-20261214",
+  "name": "GLB TOPDIV3000 fnd44+dl_riskfree PC Rescue & 60D Orthogonal 3x6 FULL",
+  "region": "GLB",
+  "universe": "TOPDIV3000",
+  "stage_band": "S34",
+  "sim_mode": "FULL",
+  "batch_prefix": "S3-GLB-FND44-PCRESCUE-20261214-",
+  "planned_items": 18,
+  "priority": 1,
+  "parent_job_id": null,
+  "auto_derive_s3": true,
+  "spec_paths": [
+    "/root/worldquont/data/job_os/normal_inbox/S3-GLB-FND44-PCRESCUE-20261214-001.json",
+    "/root/worldquont/data/job_os/normal_inbox/S3-GLB-FND44-PCRESCUE-20261214-002.json",
+    "/root/worldquont/data/job_os/normal_inbox/S3-GLB-FND44-PCRESCUE-20261214-003.json"
+  ],
+  "spec_hashes": [
+    "5507e0f32ace75576cb8eefbe05b97925e02c450aac66c2df1085707ffd6f285",
+    "b9f397cf0081286aa7f427243b2b0a49e0386d113dad4a52ead1f14f28752800",
+    "17f3757c08928e51b6f2fd9c085cc6c0f1826158faab3e5c6fb0b6a6d5b89ff5"
+  ],
+  "alpha_ids": [],
+  "state": "PENDING",
+  "created_at": "2026-12-14T04:15:00.861825+00:00",
+  "updated_at": "2026-12-14T04:15:00.861825+00:00",
+  "started_at": null,
+  "finished_at": null,
+  "handoff": "NEXT_BATCH",
+  "auto_pc": false
+}
