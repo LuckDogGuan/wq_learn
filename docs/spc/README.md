@@ -2,11 +2,11 @@
 
 本目录集中存放 WorldQuant BRAIN SPC 相关的全部文档、历次巡检记录与轻量级 API 结构化快照；执行代码与单测统一位于 `legacy_core/pipelines/spc/` 与 `tests/unit/`；大体积原始分页 JSON 留存本地 `data/spc_logs/`（已由 `.gitignore` 过滤，不提交大文件）。
 
-## 最新状态（2026-12-13 23:05，北京时间）
+## 最新状态（2026-12-15 01:36，北京时间）
 
-- 12 月个人榜 **第 2,615 名 / 2,664 人**，有效 PnL 9 天，1,109 个标的，与 12 月 12 日一致。
-- 49 条计权提交中，日更 30 条有 1 Active、28 Unstable Output、1 Failed。周更 19 条有 18 Unstable Output、1 Failed。
-- [12 月 13 日巡检与分析](updates/spc_update_20261213.md) · [最新 API 摘要](snapshots/20261213/spc_summary_20261213.json)
+- 12 月个人榜 **第 2,615 名 / 2,664 人**，有效 PnL 9 天，1,109 个标的，与 12 月 13 日一致。
+- 49 条计权提交中，30 条日更全部 Active。19 条周更仍有 18 Unstable Output、1 Failed（AM504 旧版）。
+- [12 月 15 日巡检与分析](updates/spc_update_20261215.md) · [最新 API 摘要](snapshots/20261215/spc_summary_20261215.json)
 
 ## 目录结构
 

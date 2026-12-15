@@ -1,0 +1,227 @@
+{
+  "observed_at_bjt": "2026-12-15T01:36:03.084500+08:00",
+  "board": "202612",
+  "count": 2664,
+  "results": [
+    {
+      "rank": 1,
+      "user": "HY64336",
+      "prompts": 50,
+      "dailyRankChange": 0,
+      "scaledDailyPnl": 93.5,
+      "totalInstruments": 980,
+      "validPnlDays": 9,
+      "university": "Kyung Hee University",
+      "country": "KR"
+    },
+    {
+      "rank": 2,
+      "user": "LT33346",
+      "prompts": 50,
+      "dailyRankChange": 3,
+      "scaledDailyPnl": 98.69,
+      "totalInstruments": 1372,
+      "validPnlDays": 9,
+      "university": "Harbin Institute of Technology",
+      "country": "CN"
+    },
+    {
+      "rank": 3,
+      "user": "CD38508",
+      "prompts": 50,
+      "dailyRankChange": 3,
+      "scaledDailyPnl": 97.7,
+      "totalInstruments": 1357,
+      "validPnlDays": 9,
+      "university": "Hanoi University of Science and Technology",
+      "country": "CN"
+    },
+    {
+      "rank": 4,
+      "user": "JE60326",
+      "prompts": 50,
+      "dailyRankChange": -2,
+      "scaledDailyPnl": 62.66,
+      "totalInstruments": 626,
+      "validPnlDays": 8,
+      "university": "not ",
+      "country": "CN"
+    },
+    {
+      "rank": 5,
+      "user": "CM31430",
+      "prompts": 50,
+      "dailyRankChange": 2,
+      "scaledDailyPnl": 92.35,
+      "totalInstruments": 556,
+      "validPnlDays": 9,
+      "university": "Harbin Institute of Technology",
+      "country": "CN"
+    },
+    {
+      "rank": 6,
+      "user": "PB79169",
+      "prompts": 30,
+      "dailyRankChange": -3,
+      "scaledDailyPnl": 54.9,
+      "totalInstruments": 1600,
+      "validPnlDays": 9,
+      "university": "University of Edinburgh",
+      "country": "CN"
+    },
+    {
+      "rank": 7,
+      "user": "CZ26433",
+      "prompts": 50,
+      "dailyRankChange": 4,
+      "scaledDailyPnl": 70.8,
+      "totalInstruments": 919,
+      "validPnlDays": 9,
+      "university": "not applicabl",
+      "country": "CN"
+    },
+    {
+      "rank": 8,
+      "user": "QB37368",
+      "prompts": 50,
+      "dailyRankChange": -4,
+      "scaledDailyPnl": 47.35,
+      "totalInstruments": 825,
+      "validPnlDays": 9,
+      "university": "Tianjin University",
+      "country": "CN"
+    },
+    {
+      "rank": 9,
+      "user": "DP70929",
+      "prompts": 50,
+      "dailyRankChange": 5,
+      "scaledDailyPnl": 68.46,
+      "totalInstruments": 598,
+      "validPnlDays": 9,
+      "university": "CTAE, Udaipur",
+      "country": "IN"
+    },
+    {
+      "rank": 10,
+      "user": "MT19007",
+      "prompts": 50,
+      "dailyRankChange": -2,
+      "scaledDailyPnl": 54.59,
+      "totalInstruments": 795,
+      "validPnlDays": 9,
+      "university": "Modibbo Adama University Yola",
+      "country": "NG"
+    },
+    {
+      "rank": 11,
+      "user": "SL87586",
+      "prompts": 31,
+      "dailyRankChange": 10,
+      "scaledDailyPnl": 67.49,
+      "totalInstruments": 1210,
+      "validPnlDays": 9,
+      "university": "Ulsan National Institute of Science and Technology",
+      "country": "KR"
+    },
+    {
+      "rank": 12,
+      "user": "MM17636",
+      "prompts": 46,
+      "dailyRankChange": 1,
+      "scaledDailyPnl": 55.23,
+      "totalInstruments": 1787,
+      "validPnlDays": 9,
+      "university": "not applicable",
+      "country": "ID"
+    },
+    {
+      "rank": 13,
+      "user": "XF18303",
+      "prompts": 50,
+      "dailyRankChange": 30,
+      "scaledDailyPnl": 68.7,
+      "totalInstruments": 1345,
+      "validPnlDays": 9,
+      "university": "not applicable",
+      "country": "CN"
+    },
+    {
+      "rank": 14,
+      "user": "BM29781",
+      "prompts": 36,
+      "dailyRankChange": 30,
+      "scaledDailyPnl": 67.6,
+      "totalInstruments": 505,
+      "validPnlDays": 9,
+      "university": "Kenyatta University",
+      "country": "KE"
+    },
+    {
+      "rank": 15,
+      "user": "KZ34119",
+      "prompts": 43,
+      "dailyRankChange": 23,
+      "scaledDailyPnl": 64.91,
+      "totalInstruments": 1227,
+      "validPnlDays": 9,
+      "university": "Chongqing University of Posts and Telecommunications",
+      "country": "CN"
+    },
+    {
+      "rank": 16,
+      "user": "ZY22188",
+      "prompts": 50,
+      "dailyRankChange": 3,
+      "scaledDailyPnl": 56.36,
+      "totalInstruments": 867,
+      "validPnlDays": 9,
+      "university": "Harbin Institute of Technology",
+      "country": "CN"
+    },
+    {
+      "rank": 17,
+      "user": "KS52128",
+      "prompts": 29,
+      "dailyRankChange": 3,
+      "scaledDailyPnl": 55.82,
+      "totalInstruments": 1290,
+      "validPnlDays": 9,
+      "university": "Indian Institute of Technology (ISM), Dhanbad",
+      "country": "IN"
+    },
+    {
+      "rank": 18,
+      "user": "AS83557",
+      "prompts": 50,
+      "dailyRankChange": -9,
+      "scaledDailyPnl": 43.44,
+      "totalInstruments": 48,
+      "validPnlDays": 9,
+      "university": "Indian Institute of Science Education and Research, Bhopal",
+      "country": "IN"
+    },
+    {
+      "rank": 19,
+      "user": "GM28308",
+      "prompts": 22,
+      "dailyRankChange": 11,
+      "scaledDailyPnl": 60.1,
+      "totalInstruments": 110,
+      "validPnlDays": 9,
+      "university": "Kenyatta University",
+      "country": "KE"
+    },
+    {
+      "rank": 20,
+      "user": "SS35873",
+      "prompts": 48,
+      "dailyRankChange": 11,
+      "scaledDailyPnl": 60.35,
+      "totalInstruments": 652,
+      "validPnlDays": 9,
+      "university": "MIT World Peace University",
+      "country": "IN"
+    }
+  ]
+}
