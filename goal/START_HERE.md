@@ -22,6 +22,10 @@
 
 保留 [SuperAlpha 运行手册](../docs/sa_own_35/SA_OWN_35_WORKFLOW.md)、[SA 运行日志](../docs/sa_own_35/sa_own_35_log.md) 和独立台账，等待后续明确指令。
 
+## 路线 ⑧ 设计中，未启用
+
+ARC 父本路线处于设计阶段，未授权启动、派发或切换。先读 [ADR-0004](../docs/adr/0004-arc-route8-isolation.md) 与 [路线规则](../docs/整理与研究/workflow/D1_ARC_ROUTE8_SUBMISSION_PLAN.md)，再查 [研究依据与真实父子样本](../docs/整理与研究/workflow/D1_ARC_ROUTE8_RESEARCH.md) 和 [实施验收清单](../docs/整理与研究/workflow/D1_ARC_ROUTE8_IMPLEMENTATION_CHECKLIST.md)。
+
 ## 显式启动路线 ④
 
 ```text
