@@ -19,7 +19,7 @@
     "canonical_dual_branch": "min(rank(expr_A), rank(expr_B)) / reverse(min(...))",
     "auto_submit_forbidden": true,
     "sc_local_safe_lt": 0.68,
-    "sc_alias_and_useful_lt": 0.65,
+    "sc_alias_and_useful_lt": 0.60,
     "pc_remote_hard_lt": 0.70,
     "passing_candidate_ranking_priority": ["margin_bp_desc", "sharpe_desc", "fitness_desc"],
     "ra_thresholds_standard": {

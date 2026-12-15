@@ -670,7 +670,7 @@ def select_three_plus_one_roster(
 ) -> dict[str, Any]:
     """Curate a 3-Primary + 1-Backup Pyramid manual-review roster (NEVER an auto-submit quota).
 
-    Strictly filters to candidates with verified 0-FAIL, numeric SC < 0.65, numeric PC < 0.70,
+    Strictly filters to candidates with verified 0-FAIL, numeric SC <= 0.60, numeric PC < 0.70,
     sorts by Pyramid priority (empty/high-multiplier) -> Margin DESC -> Sharpe DESC -> Fitness DESC,
     enforces intra-pool pairwise orthogonality (< 0.68), and reserves the backup slot for a distinct family.
     """
@@ -684,8 +684,8 @@ def select_three_plus_one_roster(
             reasons.append("NOT_VERIFIED_ZERO_FAIL")
         sc = c.get("sc")
         pc = c.get("pc")
-        if not isinstance(sc, (int, float)) or float(sc) >= 0.65:
-            reasons.append(f"SC_INVALID_OR_GE_065({sc})")
+        if not isinstance(sc, (int, float)) or float(sc) > 0.60:
+            reasons.append(f"SC_INVALID_OR_GT_060({sc})")
         if not isinstance(pc, (int, float)) or float(pc) >= 0.70:
             reasons.append(f"PC_INVALID_OR_GE_070({pc})")
         if reasons:

@@ -225,8 +225,8 @@ def classify_optimization_tier(
         gaps.append(f"MARGIN<{margin_floor*10000:.1f}bp(smooth/decay)")
     if sharpe_2y is not None and sharpe_2y < 1.58:
         gaps.append("2Y_SHARPE<1.58(group_rank/ts_decay_linear)")
-    if legacy_sc is not None and legacy_sc >= 0.65:
-        gaps.append(f"SC={legacy_sc:.3f}(0.65-0.70 tight)")
+    if legacy_sc is not None and legacy_sc >= 0.60:
+        gaps.append(f"SC={legacy_sc:.3f}(0.60-0.70 tight)")
     if "TRAP_LAMBDA_MAX_GT_1" in violations:
         gaps.append("FIX_LAMBDA_MAX<=1")
     if "TRAP_TS_DECAY_GT_252" in violations:
@@ -243,7 +243,7 @@ def classify_optimization_tier(
         and (turnover is None or 0.01 < turnover < 0.70)
         and (margin is None or margin >= margin_floor)
         and (sharpe_2y is None or sharpe_2y >= 1.58)
-        and (legacy_sc is None or legacy_sc < 0.65)
+        and (legacy_sc is None or legacy_sc < 0.60)
         and not any(v.startswith("TRAP_") for v in violations)
     ):
         return "TIER_S_READY_CHECK", "READY_CHECK_SC_PC: re-verify live SC/PC/checks (zero-sim or 1-sim)"

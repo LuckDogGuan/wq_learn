@@ -9,7 +9,7 @@ from wq_research_v2.config_loader import load_d1_thresholds
 from wq_research_v2.ra_evaluator import BLOCKING_WARNING_CHECKS
 
 RULE_VERSION = "d1-screen-v4"
-SC_LIMIT = 0.65
+SC_LIMIT = 0.60
 PC_LIMIT = 0.70
 PAIR_LIMIT = 0.68
 MIN_SHARPE = 0.5
@@ -46,6 +46,14 @@ class Decision:
     reason: str
     evidence: dict = field(default_factory=dict)
     tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AlphaTypeResolution:
+    alpha_type: str | None
+    source: str
+    conflict_reason: str | None
+    votes: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -111,6 +119,91 @@ def infer_alpha_type(
             if len(known) > 1:
                 return "RA"
     return "RA"
+
+
+def resolve_alpha_type_evidence(
+    checks: list[dict] | None = None,
+    *,
+    detail: dict | None = None,
+    declared_alpha_type: str | None = None,
+) -> AlphaTypeResolution:
+    """Resolve authoritative ATOM vs RA classification strictly from platform evidence.
+
+    Only three authoritative sources may vote:
+      1) ``detail["classifications"]`` (when explicitly present as a list)
+      2) Mutually exclusive stability check signature (``LOW_2Y_SHARPE`` vs ``IS_LADDER_SHARPE``)
+      3) ``declared_alpha_type`` (``"ATOM"`` or ``"RA"``)
+
+    Single-field or single-dataset heuristics are never used as an ATOM fallback.
+    """
+    votes: dict[str, str] = {}
+    if isinstance(detail, dict) and "classifications" in detail and isinstance(detail.get("classifications"), list):
+        votes["detail_classification"] = "ATOM" if ATOM_CLASS in classes(detail) else "RA"
+    names = {
+        canonical_check_name(row["name"])
+        for row in (checks or [])
+        if isinstance(row, dict) and row.get("name")
+    }
+    has_2y = "LOW_2Y_SHARPE" in names
+    has_ladder = "IS_LADDER_SHARPE" in names
+    if has_2y and not has_ladder:
+        votes["check_signature"] = "ATOM"
+    elif has_ladder and not has_2y:
+        votes["check_signature"] = "RA"
+    if declared_alpha_type is not None:
+        declared = str(declared_alpha_type).strip().upper()
+        if declared in {"ATOM", "RA"}:
+            votes["declared_alpha_type"] = declared
+    if len(set(votes.values())) > 1:
+        return AlphaTypeResolution(
+            alpha_type=None,
+            source="conflict",
+            conflict_reason="ALPHA_TYPE_EVIDENCE_CONFLICT",
+            votes=votes,
+        )
+    for source in ("detail_classification", "check_signature", "declared_alpha_type"):
+        if source in votes:
+            return AlphaTypeResolution(
+                alpha_type=votes[source],
+                source=source,
+                conflict_reason=None,
+                votes=votes,
+            )
+    return AlphaTypeResolution(
+        alpha_type="RA",
+        source="default_ra_unconfirmed",
+        conflict_reason=None,
+        votes={},
+    )
+
+
+def evaluate_ra_hard(
+    checks: list[dict],
+    *,
+    region: str,
+    detail: dict | None = None,
+    declared_alpha_type: str | None = None,
+    precheck: bool = True,
+) -> tuple[Decision, AlphaTypeResolution]:
+    """Resolve authoritative alpha type and evaluate hard RA/ATOM quality checks."""
+    res = resolve_alpha_type_evidence(checks, detail=detail, declared_alpha_type=declared_alpha_type)
+    if res.conflict_reason:
+        return (
+            Decision(
+                "PENDING",
+                "ALPHA_TYPE_EVIDENCE_CONFLICT",
+                {
+                    "checks": checks,
+                    "failures": [],
+                    "missing": ["ALPHA_TYPE_EVIDENCE_CONFLICT"],
+                    "alpha_type": None,
+                    "alpha_type_source": "conflict",
+                    "alpha_type_votes": dict(res.votes),
+                },
+            ),
+            res,
+        )
+    return ra_hard(checks, atom=(res.alpha_type == "ATOM"), region=region, precheck=precheck), res
 
 
 def get_d1_profile(region: str, alpha_type: str = "RA", universe: str = "") -> dict:

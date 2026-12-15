@@ -87,9 +87,9 @@ def test_full_inventory_resume_and_in_place_completion(tmp_path):
 def test_strict_thresholds_and_official_pc_exception():
     hard = ra_hard(checks_for(), atom=False, region="EUR")
     assert hard.state == "PASS"
-    sc = correlation(0.649999, SC_LIMIT, {})
+    sc = correlation(0.599999, SC_LIMIT, {})
     assert sc.state == "PASS"
-    assert correlation(0.65, SC_LIMIT, {}).state == "FAIL"
+    assert correlation(0.60, SC_LIMIT, {}).state == "FAIL"
     result = ra_final(terminal(), hard, sc, correlation(0.70, PC_LIMIT, {}))
     assert result.state == "PC_RESCUE" and result.tags == ("SC_PASS",)
     assert ra_final([], hard, sc, correlation(0.699999, PC_LIMIT, {})).state == "PENDING_FINAL"

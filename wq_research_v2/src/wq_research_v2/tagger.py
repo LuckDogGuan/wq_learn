@@ -17,9 +17,10 @@ from typing import Any, Iterator, Optional
 USEFUL_TAG = "Useful"
 SC_PASS_TAG = "SC_PASS"
 SC_HIGH_TAG = "SC_IS_HIGHT"
+SC60_BACKUP_TAG = "SC60_BACKUP"
 PC_HIGH_TAG = "PC_IS_HIGHT"
 TERMINAL_HIGH_TAGS = {SC_HIGH_TAG, PC_HIGH_TAG}
-SC_ALIAS_MAX_THRESHOLD = 0.65
+SC_ALIAS_MAX_THRESHOLD = 0.60
 
 
 def format_sc_pc_alias(sc_val: Optional[float], pc_val: Optional[float]) -> Optional[str]:
