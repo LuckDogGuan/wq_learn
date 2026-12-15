@@ -83,7 +83,7 @@ def test_adapt_rings_for_region_injects_regional_templates_and_excludes_blacklis
     assert "G_CI" not in {r["id"] for r in g_usa}
     assert any(r["id"] == "REG-USA-01" for r in u_usa)
     assert any(r["id"] == "SPC-NEW-USA-01" for r in u_usa)
-    assert any(r["id"] == "SPC-NEW-GLB-01" for r in u_glb)
+    assert any(r["id"] == "SPC-NEW-GLB-03" for r in u_glb)
     assert any(r["id"] == "SPC-IMP-01" for r in u_glb)
 
 

@@ -11,6 +11,28 @@ from wq_research_v2.expr_validator import ExprValidator
 
 _WINDOW = re.compile(r"(\bts_decay_linear\([^,()]+,\s*)(\d+)(\s*\))")
 _TOKENS = re.compile(r"[A-Za-z_]\w*|\d+(?:\.\d+)?|[^\w\s]")
+_BLOCKLIST_PATH = Path(__file__).resolve().parents[2] / "config" / "buggy_templates_blocklist.json"
+
+# Semantic/meaningless patterns that produce cross-sectional constants, domain NaNs,
+# double backfills, hardcoded magic thresholds, or zero-directionality noise.
+_SEMANTIC_BLOCK_RE = re.compile(
+    r"\b(?:group_mean|group_count|group_std_dev|group_sum|group_max|group_min"
+    r"|log|sqrt|inverse|bucket|days_from_last_change|ts_count_nans|ts_backfill)\s*\("
+    r"|\brank\s*\(\s*group_rank\s*\("
+    r"|[<>]=?\s*-?\d+(?:\.\d+)?"
+    r"|,\s*(?:[5-9]\d{2}|[1-9]\d{3,})\s*\)",
+    re.IGNORECASE,
+)
+
+
+def _load_blocked_expressions() -> set[str]:
+    if not _BLOCKLIST_PATH.is_file():
+        return set()
+    try:
+        data = json.loads(_BLOCKLIST_PATH.read_text(encoding="utf-8"))
+        return {re.sub(r"\s+", "", s.replace("{field}", "{x}")).lower() for s in data.get("blocked_normalized_expressions", [])}
+    except Exception:
+        return set()
 
 
 def _signature(formula: str) -> set[str]:
@@ -57,6 +79,7 @@ def harvest_legacy_templates(legacy_templates: Path, ring: dict, validator: Expr
              for row in ring.get(key, []) if "fmt" in row]
     known.extend(_signature(row["skeleton"]) for row in ring.get("blacklisted_templates", {}).values())
     known.extend(_signature(fmt) for fmt in ring.get("stage3_excluded_fmts", []))
+    blocked_exprs = _load_blocked_expressions()
     accepted = []
     for source, formula in formulas:
         fmt = formula.strip().replace("{field}", "{x}")
@@ -64,6 +87,8 @@ def harvest_legacy_templates(legacy_templates: Path, ring: dict, validator: Expr
         if changed != len(re.findall(r"\bts_decay_linear\s*\(", fmt)):
             continue
         if source in ring.get("stage3_refiner_only_ids", ()) or "{x}" not in fmt or re.search(r"[+*]|\b(add|multiply|trade_when)\s*\(", fmt, re.I):
+            continue
+        if _SEMANTIC_BLOCK_RE.search(fmt) or re.sub(r"\s+", "", fmt).lower() in blocked_exprs:
             continue
         probe = validator.validate(fmt.replace("{x}", "jobos_probe"), {"delay": 1, "region": "EUR"})
         if not probe.valid or probe.fields_used != ["jobos_probe"]:

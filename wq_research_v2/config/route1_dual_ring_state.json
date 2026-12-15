@@ -1,16 +1,16 @@
 {
   "schema_version": "route1_dual_ring_8x4_v1",
-  "updated_at": "2026-12-09T08:20:19+08:00",
+  "updated_at": "2026-12-14T23:30:11.894651+08:00",
   "format": "8x4 = 32 per group (1G01+2G02 = 16 verified GOOD first, 3U01+4U02 = 16 UNVERIFIED second)",
   "stage3_separation_rule": "Stage-3 secondary-refinement templates NEVER count into blind Stage-1/2 stats or GOOD ring.",
   "blacklist_rule": "Blind Stage-1/2 >= 100 samples with 0 >= 1.25 and <= 1.5% >= 0.80 -> permanently BLACKLISTED.",
   "cursors": {
-    "good_cursor": 8,
-    "unv_cursor": 8
+    "good_cursor": 0,
+    "unv_cursor": 0
   },
   "good_ring_count": 25,
-  "unverified_ring_count": 49,
-  "blacklisted_count": 26,
+  "unverified_ring_count": 51,
+  "blacklisted_count": 31,
   "stage3_excluded_count": 23,
   "good_ring": [
     {
@@ -212,6 +212,21 @@
       "fmt": "quantile(group_rank(ts_zscore({x}, 66), group_cartesian_product(country, industry)), driver=gaussian)"
     },
     {
+      "id": "R1-sub261214-rank-dec10",
+      "side": "SUBTRACT_20261214",
+      "fmt": "rank(ts_decay_linear({x}, 10))"
+    },
+    {
+      "id": "R1-sub261214-grank-cty",
+      "side": "SUBTRACT_20261214",
+      "regions": [
+        "GLB",
+        "EUR",
+        "ASI"
+      ],
+      "fmt": "group_rank({x}, country)"
+    },
+    {
       "id": "REG-GLB-01",
       "side": "REGION_ADAPTED",
       "regions": [
@@ -302,13 +317,13 @@
       "rationale": "USA细分行业月度变化去尾，钝化高流动股过度反转"
     },
     {
-      "id": "REG-EUR-01",
+      "id": "REG-EUR-05",
       "side": "REGION_ADAPTED",
       "regions": [
         "EUR"
       ],
-      "fmt": "group_rank(ts_av_diff(ts_decay_linear({x}, 10), 66), group_cartesian_product(country, industry))",
-      "rationale": "EUR多国国别×行业10日衰减均值偏离，匹配欧洲跨境结构"
+      "fmt": "group_zscore(ts_decay_linear({x}, 10), country)",
+      "rationale": "2026-12-14减法替换REG-EUR-01(0/218)：去双平滑与ci稀疏噪声，保留纯国别10日衰减标准化"
     },
     {
       "id": "REG-EUR-02",
@@ -320,13 +335,13 @@
       "rationale": "EUR国别×行业剥离中期分位漂移"
     },
     {
-      "id": "REG-EUR-03",
+      "id": "REG-EUR-06",
       "side": "REGION_ADAPTED",
       "regions": [
         "EUR"
       ],
-      "fmt": "winsorize(group_zscore(ts_rank({x}, 126), group_cartesian_product(country, industry)), std=3)",
-      "rationale": "EUR国别×行业半年分位3倍标准差截尾"
+      "fmt": "group_rank(ts_rank({x}, 66), country)",
+      "rationale": "2026-12-14减法替换REG-EUR-03(0/220)：去掉对有界ts_rank冗余的winsorize，极简国别分位排序"
     },
     {
       "id": "REG-EUR-04",
@@ -334,8 +349,8 @@
       "regions": [
         "EUR"
       ],
-      "fmt": "signed_power(group_scale(ts_zscore({x}, 66), group_cartesian_product(country, industry)), 0.5)",
-      "rationale": "EUR融合gscale+signed_power(0.5)双冠算子适配国别×行业"
+      "fmt": "signed_power(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), 0.5)",
+      "rationale": "修复原group_scale非负[0,1]导致signed_power(0.5)退化为单侧sqrt的语义失配"
     },
     {
       "id": "REG-GBR-01",
@@ -475,18 +490,17 @@
       "rationale": "去除双滞后与ci重网格，改5日波动率标准化速度+sector中性化保幅值"
     },
     {
-      "id": "SPC-IMP-03",
+      "id": "SPC-IMP-03-SUB",
       "side": "SPC_REHABILITATED",
-      "from_weak_id": "R1-unv-dlt66-gz-ci",
+      "from_weak_id": "SPC-IMP-03",
       "spc_ref": "AM308",
       "regions": [
         "GLB",
         "EUR",
-        "GBR",
-        "IND"
+        "ASI"
       ],
-      "fmt": "group_neutralize(ts_zscore(ts_delta({x}, 20), 20), sector)",
-      "rationale": "以20日波动率归一化变化替代66日裸差分+ci，修复35% GLB报错"
+      "fmt": "group_rank(ts_decay_linear({x}, 10), country)",
+      "rationale": "2026-12-14减法替换SPC-IMP-03(0/1359)：剥离ts_delta+ts_zscore噪声，极简国别10日衰减排序"
     },
     {
       "id": "SPC-IMP-04",
@@ -496,8 +510,8 @@
       "regions": [
         "USA"
       ],
-      "fmt": "group_scale(winsorize(ts_zscore(ts_decay_linear({x}, 10), 20), std=3), subindustry)",
-      "rationale": "252d比值缩至10d衰减+20d zscore+3std截尾，USA深度细分行业用group_scale保幅值"
+      "fmt": "group_scale(ts_zscore(ts_decay_linear({x}, 10), 20), subindustry)",
+      "rationale": "2026-12-14减法去噪：剥离group_scale前冗余的winsorize(std=3)，保留10d衰减+20d zscore幅值"
     },
     {
       "id": "SPC-IMP-05",
@@ -552,14 +566,14 @@
       "rationale": "20日累计幅值经3std截尾后国别内group_scale，消除未截尾subindustry异常并避免ts_zscore抵消ts_sum"
     },
     {
-      "id": "SPC-NEW-GLB-01",
+      "id": "SPC-NEW-GLB-03",
       "side": "SPC_NEW",
       "spc_ref": "AM301",
       "regions": [
         "GLB"
       ],
-      "fmt": "group_neutralize(winsorize(ts_zscore(ts_delta({x}, 5), 20), std=3), country)",
-      "rationale": "GLB 5日事件/情绪波动标准化截尾+纯国别剥离，呼应SPC全球跨国轮动"
+      "fmt": "rank(ts_decay_linear({x}, 10))",
+      "rationale": "2026-12-14减法替换SPC-NEW-GLB-01(0/953)：彻底剥离4层嵌套噪声，极简2算子10日衰减全局排序"
     },
     {
       "id": "SPC-NEW-GLB-02",
@@ -578,18 +592,18 @@
       "regions": [
         "USA"
       ],
-      "fmt": "group_scale(winsorize(ts_zscore(ts_delta({x}, 5), 20), std=3), subindustry)",
-      "rationale": "USA 5日流动性/残差短期反转，截尾保幅值适配深度subindustry"
+      "fmt": "group_scale(ts_zscore(ts_delta({x}, 5), 20), subindustry)",
+      "rationale": "2026-12-14减法去噪：去掉group_scale前冗余的winsorize(std=3)，降低4层过拟合"
     },
     {
-      "id": "SPC-NEW-EUR-01",
+      "id": "SPC-NEW-EUR-02",
       "side": "SPC_NEW",
       "spc_ref": "AM207",
       "regions": [
         "EUR"
       ],
-      "fmt": "group_scale(winsorize(ts_zscore(ts_decay_linear({x}, 10), 20), std=3), sector)",
-      "rationale": "EUR短窗sector缩放衰减，与欧洲主力ci模板形成分组维度互补"
+      "fmt": "group_rank(ts_decay_linear({x}, 5), group_cartesian_product(country, industry))",
+      "rationale": "2026-12-14减法替换SPC-NEW-EUR-01(0/219)：剥离winsorize+ts_zscore+group_scale三层叠压，回归5日衰减国别×行业排序"
     },
     {
       "id": "SPC-NEW-GBR-01",
@@ -598,8 +612,8 @@
       "regions": [
         "GBR"
       ],
-      "fmt": "group_neutralize(winsorize(ts_zscore(ts_decay_linear({x}, 20), 20), std=3), industry)",
-      "rationale": "GBR 20日衰减稳健复利结构，行业中性化避开700股稀疏subindustry"
+      "fmt": "group_neutralize(ts_zscore(ts_decay_linear({x}, 20), 20), industry)",
+      "rationale": "2026-12-14减法去噪：去掉ts_zscore外冗余winsorize(std=3)，保持行业中性化稳健结构"
     },
     {
       "id": "SPC-NEW-IND-01",
@@ -608,8 +622,8 @@
       "regions": [
         "IND"
       ],
-      "fmt": "group_scale(winsorize(ts_zscore(ts_mean({x}, 10), 20), std=3), sector)",
-      "rationale": "IND 10日平滑+3std截尾+sector缩放，贴合新兴市场肥尾短窗反转"
+      "fmt": "group_scale(ts_zscore(ts_mean({x}, 10), 20), sector)",
+      "rationale": "2026-12-14减法去噪：去掉group_scale前冗余winsorize(std=3)，避免三层压缩"
     },
     {
       "id": "SPC-NEW-ASI-01",
@@ -618,8 +632,8 @@
       "regions": [
         "ASI"
       ],
-      "fmt": "group_scale(winsorize(ts_zscore(ts_delta({x}, 5), 20), std=3), sector)",
-      "rationale": "ASI 5日行业恐慌反转/预期上修短窗模板，严格不含hump"
+      "fmt": "group_scale(ts_zscore(ts_delta({x}, 5), 20), sector)",
+      "rationale": "2026-12-14减法去噪：去掉group_scale前冗余winsorize(std=3)，严格不含hump"
     }
   ],
   "blacklisted_templates": {
@@ -856,6 +870,51 @@
       "max_sharpe": 1.75,
       "reason": "Demoted from GOOD_RING: 0.62% >= 1.25 and 3.70% >= 0.80 across 649 blind samples",
       "blacklisted_at": "2026-12-07"
+    },
+    "SPC-IMP-03": {
+      "skeleton": "group_neutralize(ts_zscore(ts_delta({x}, 20), 20), sector)",
+      "stage12_samples": 1359,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.95,
+      "reason": "0/1359 (0.00%) >= 1.25 with avgS=-0.065 and 159 unobserved in Guangzhou live D1 ledger",
+      "blacklisted_at": "2026-12-14"
+    },
+    "SPC-NEW-GLB-01": {
+      "skeleton": "group_neutralize(winsorize(ts_zscore(ts_delta({x}, 5), 20), std=3), country)",
+      "stage12_samples": 953,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.85,
+      "reason": "0/953 (0.00%) >= 1.25 with avgS=-0.235 and 163 unobserved (4-layer over-nested)",
+      "blacklisted_at": "2026-12-14"
+    },
+    "SPC-NEW-EUR-01": {
+      "skeleton": "group_scale(winsorize(ts_zscore(ts_decay_linear({x}, 10), 20), std=3), sector)",
+      "stage12_samples": 219,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.72,
+      "reason": "0/219 (0.00%) >= 1.25 with avgS=-0.020 (redundant winsorize before group_scale)",
+      "blacklisted_at": "2026-12-14"
+    },
+    "REG-EUR-01": {
+      "skeleton": "group_rank(ts_av_diff(ts_decay_linear({x}, 10), 66), group_cartesian_product(country, industry))",
+      "stage12_samples": 218,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.8,
+      "reason": "0/218 (0.00%) >= 1.25 (double-smoothed lag in EUR blind Stage-1/2)",
+      "blacklisted_at": "2026-12-14"
+    },
+    "REG-EUR-03": {
+      "skeleton": "winsorize(group_zscore(ts_rank({x}, 126), group_cartesian_product(country, industry)), std=3)",
+      "stage12_samples": 220,
+      "hits_ge_080": 0,
+      "hits_ge_125": 0,
+      "max_sharpe": 0.75,
+      "reason": "0/220 (0.00%) >= 1.25 (redundant winsorize on bounded ts_rank)",
+      "blacklisted_at": "2026-12-14"
     }
   },
   "stage3_refiner_only_ids": [

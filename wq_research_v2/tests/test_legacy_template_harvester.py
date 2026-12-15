@@ -33,4 +33,8 @@ def test_actual_legacy_templates_have_no_operator_redline():
     for template in result:
         fmt = template["fmt"]
         assert not any(token in fmt for token in ("+", "*", "trade_when("))
+        assert not any(bad in fmt.lower() for bad in (
+            "group_count(", "group_sum(", "group_mean(", "bucket(",
+            "days_from_last_change(", "ts_count_nans(", "ts_backfill(", "log(",
+        ))
         assert val.validate(fmt.replace("{x}", "fixture_field"), {"delay": 1, "region": "EUR"}).valid

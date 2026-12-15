@@ -120,11 +120,47 @@
       "expr": "max(rank({expr_a}), rank({expr_b}))"
     }
   ],
+  "tiger_dual_field_templates": [
+    {
+      "id": "TIGER-01-RESID-STD",
+      "source_side": "TOP100_2026Q4",
+      "author_id": "ZZ13271",
+      "canonical_post_id": "33768594280343",
+      "expr": "ts_regression(ts_zscore({expr_a}, 120), ts_zscore({expr_b}, 120), 120, lag=0, rettype=6)",
+      "note": "虎哥模板原版：双字段120日时序回归残差标准差（几何正交降PC）"
+    },
+    {
+      "id": "TIGER-02-BETA-LAG5",
+      "source_side": "TOP100_2026Q4",
+      "author_id": "ZZ13271",
+      "canonical_post_id": "33768594280343",
+      "expr": "ts_regression(ts_zscore({expr_a}, 120), ts_zscore({expr_b}, 120), 120, lag=5, rettype=2)",
+      "note": "虎哥模板原版：双字段滞后5日时序回归斜率Beta"
+    },
+    {
+      "id": "TIGER-03-RESID-CLEAN",
+      "source_side": "TOP100_2026Q4",
+      "author_id": "ZZ13271",
+      "canonical_post_id": "33768594280343",
+      "expr": "ts_regression(rank({expr_a}), rank({expr_b}), 66, lag=0, rettype=0)",
+      "note": "虎哥模板减法去噪版：剥离ts_zscore噪声，直接对双字段rank做66日回归取残差"
+    },
+    {
+      "id": "TIGER-04-RESID-CTY",
+      "source_side": "TOP100_2026Q4",
+      "author_id": "ZZ13271",
+      "canonical_post_id": "33768594280343",
+      "expr": "group_rank(ts_regression(rank({expr_a}), rank({expr_b}), 66, lag=0, rettype=0), country)",
+      "note": "虎哥模板减法+国别排序版：适配GLB/EUR/ASI跨国EMEA/JPN保护"
+    }
+  ],
   "rescue_single_axis": {
     "sub_universe_nested": "group_rank(group_rank({base}, subindustry), country)",
     "pc_signed_power": "signed_power({base}, 0.5)",
     "tvr_hump": "hump({base}, hump=0.01)",
     "tvr_target": "ts_target_tvr_decay({base}, lambda_min=0, lambda_max=1, target_tvr=0.15)",
-    "tail_ranked": "tail(rank({base}), lower=0.2, upper=0.8, newval=0.5)"
+    "tail_ranked": "tail(rank({base}), lower=0.2, upper=0.8, newval=0.5)",
+    "subtract_pure_min_rank": "min(rank({raw_a}), rank({raw_b}))",
+    "subtract_add_gz_country": "min(rank(group_zscore({raw_a}, country)), rank(group_zscore({raw_b}, country)))"
   }
 }
