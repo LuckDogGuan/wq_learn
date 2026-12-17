@@ -40,42 +40,16 @@
 
 ---
 
-## 四、当前全区可提交 `Useful` 总账（2026-12-15 22:53 CST 实时回读 · 共 16 条纯 `SC <= 0.60`）
+## 四、当前全区可提交总账与同族聚类（已于 2026-12-16 严格核验升级）
 
-> 全部 **`0-FAIL` + `SC <= 0.60` + 官方 `PC < 0.70 (ge70=0)` + 簇内正交**，可直接按地区/主题优先提交；另存 **`25` 条 `SC60_BACKUP`**（`EUR 3 + GBR 22`，均为 `0-FAIL` 且 `0.60 < SC < 0.70 & PC < 0.70`）作为实在缺弹药时的兜底池。
+> ⚠️ **2026-12-16 13:55 CST 审计订正**：此前清单混入了 3 条含**阻塞性 Warning** 的伪 `Useful`（`A1r1lzrd`、`0mNOmQw2`、`9q8NOpe2`）、部分同族高相关（`>0.60`）变体、以及受新 OS `O0RlXG3Y` 撞车导致最新 `SC` 飙升（`ake59101 SC=0.917`）的因子。  
+> **最新全区 2,600 条 IS 库按「`FULL`全检过关 + `0-FAIL & 0-BLOCK_WARN` + 119 OS 最新 `SC <= 0.60` + 日频 `.diff() > 0.60` 归为一族」的完整逐簇可交总账、过期 PC 待刷清单及 12-16 跑批/定时任务汇总，已独立沉淀至：**  
+> 👉 **[SUBMITTABLE_ALPHA_INVENTORY.md](file:///c:/Wq/WorldQuant%20Brain/docs/%E6%95%B4%E7%90%86%E4%B8%8E%E7%A0%94%E7%A9%B6/workflow/SUBMITTABLE_ALPHA_INVENTORY.md)**
 
-### 1. GLB（4 条 · 全部 `mt=ON` + `RAM`）
-| 排序 | Alpha ID | Name (`SC / PC`) | S / F / TVR / Margin | 中性化 / Decay | 备注 |
-|---:|---|---|---:|---|---|
-| 1 | **`6XZ50alp`** | `SC 0.440 PC 0.661` | **2.11 / 1.50 / 8.45% / 15.02 bp** | `RAM d=10` | `[fundamental, other]` 最高 Margin |
-| 2 | **`omRxR3d6`** | `SC 0.459 PC 0.669` | **2.22 / 1.62 / 9.26% / 14.43 bp** | `RAM d=10` | `[fundamental, other]` 高 Fitness / EMEA 强 |
-| 3 | **`0mNOmQw2`** | `SC 0.347 PC 0.614` | **1.92 / 1.30 / 10.94% / 10.43 bp** | `RAM d=18` | 🔥 **今晚新落地** · 超低 SC + 超正交 (`U=0.248`) |
-| 4 | **`RRlRjrez`** | `SC 0.520 PC 0.686` | **2.27 / 1.59 / 15.25% / 9.75 bp** | `RAM d=10` | 🔥 **今日新落地** · `tail25` 破 PC 新簇 |
-
-### 2. EUR（8 条 · 今晚点亮未点亮 `insiders★`）
-| 排序 | Alpha ID | Name (`SC / PC`) | S / F / TVR / Margin | 中性化 / Decay / `mt` | 备注 |
-|---:|---|---|---:|---|---|
-| 1 | **`A1r1lzrd`** | `SC 0.453 PC 0.686` | **1.91 / 1.11 / 8.32% / 10.08 bp** | `FAST d=5 mt=ON` | 🔥 **今晚新落地** · 点亮未点亮 `insiders★` + EUR 最高 Margin！ |
-| 2 | `3qG2jvNQ` | `SC 0.378 PC 0.622` | 1.90 / 1.19 / 10.87% / 8.96 bp | `COUNTRY d=0 mt=OFF` | 存量正交 |
-| 3 | `LL82Y1EL` | `SC 0.509 PC 0.510` | 2.02 / 1.09 / 8.88% / 8.16 bp | `SLOW d=10 mt=OFF` | 存量正交 |
-| 4 | `gJr5xGRe` | `SC 0.294 PC 0.349` | 1.92 / 1.01 / 8.62% / 8.03 bp | `SLOW d=5 mt=OFF` | 超低 SC/PC |
-| 5 | `pwWpnYKo` | `SC 0.503 PC 0.628` | 2.11 / 1.21 / 13.52% / 6.56 bp | `FAST d=5 mt=OFF` | 存量正交 |
-| 6 | `np6XlP13` | `SC 0.325 PC 0.350` | 2.04 / 1.11 / 12.86% / 5.92 bp | `SLOW_AND_FAST d=10 mt=OFF` | 超低 SC/PC |
-| 7 | `RR5vNj1e` | `SC 0.494 PC 0.531` | 2.12 / 1.01 / 15.14% / 4.58 bp | `STATISTICAL d=5 mt=OFF` | 存量正交 |
-| 8 | `zqAL3P8G` | `SC 0.325 PC 0.325` | 2.10 / 1.00 / 16.15% / 4.57 bp | `STATISTICAL d=5 mt=OFF` | 超低 SC/PC |
-
-### 3. ASI（2 条 · 全部 `mt=ON` · 未点亮 `imbalance★`）
-| 排序 | Alpha ID | Name (`SC / PC`) | S / F / TVR / Margin | 中性化 / Decay | 备注 |
-|---:|---|---|---:|---|---|
-| 1 | **`9q8NOpe2`** | `SC 0.452 PC 0.614` | **2.45 / 1.48 / 9.74% / 9.36 bp** | `RAM d=2` | `[fundamental, imbalance★]` 最高 Margin + 最低 PC |
-| 2 | **`ake59101`** | `SC 0.472 PC 0.673` | **2.91 / 1.78 / 10.67% / 8.76 bp** | `FAST d=2` | `[fundamental, imbalance★]` 极高 Sharpe/Fitness |
-
-### 4. GBR（2 条）
-| 排序 | Alpha ID | Name (`SC / PC`) | S / F / TVR / Margin | 中性化 / Decay / `mt` |
-|---:|---|---|---:|---|
-| 1 | `1Yjer68J` | `SC 0.493 PC 0.685` | 2.21 / 1.28 / 40.56% / 6.66 bp | `MARKET d=5 mt=OFF` |
-| 2 | `rKdK3gKd` | `SC 0.178 PC 0.553` | 1.75 / 1.01 / 22.95% / 6.65 bp | `CROWDING d=0 mt=OFF` |
-
-### 5. 兜底备选池 `SC60_BACKUP`（25 条 · `0.60 < SC < 0.70 & PC < 0.70`）
-- **EUR（3 条）**：`ZYX9p7bn`（`10.03bp`, `SC 0.652 PC 0.668`）、`0mGaKVz1`（`5.57bp`）、`QPWoMWAQ`（`3.48bp`）。
-- **GBR（22 条）**：头部 `RRARLqWa`（`7.31bp`）、`E5RdbW00`（`6.81bp`）、`QPK8kzap`（`6.74bp`）、`vR2Q9MaQ`（`6.71bp`）等，已全部打标 `SC60_BACKUP` 留档备用。
+### 核心实时摘要（2026-12-16 13:55 CST BRAIN 回读）
+- **严格 `Useful` 池（3 条 · 每区每同族簇只留 1 个净因子）**：
+  1. **GLB (`GLB-C01`)**：**`6XZ50alp`**（`2.11 / 1.50 / 8.5% / 15.02bp`, `SC 0.440`, `PC 0.661 FRESH 12-14`, `RAM d=10 mt=ON`）—— **立即可交**。（注：直连近邻 `RRlRjrez 9.75bp` 与 `6XZ50alp` 直接相关 `0.558 <= 0.60`，已改标 `SC_PASS` 备查）。
+  2. **EUR (`EUR-C01`)**：**`LL82Y1EL`**（`2.02 / 1.09 / 8.9% / 8.16bp`, `SC 0.509`, `PC 0.510 STALE 12-03`）—— 待 `16:00 CST` 后最后刷新一次最新 PC。
+  3. **GBR (`GBR-C01`)**：**`1Yjer68J`**（`2.21 / 1.28 / 40.6% / 6.66bp`, `SC 0.536`, `PC 0.685 STALE 11-10`）—— 待 `16:00 CST` 后最后刷新一次最新 PC；另发现低 SC 新簇 **`LL8VlGQ1`**（`2.09 / 1.22 / 6.76bp`, `SC 0.153`, `PC=MISSING`）待首测。
+- **兜底 `SC60_BACKUP` 池（27 条）**：实际高度集中在 **`EUR-C01` / `EUR-C03` (`0mGaKVz1`)** 与 **`GBR-C01` / `GBR-C05` (`RRARLqWa 7.31bp`, 含 `rKdK3gKd SC 0.648`)**。
+- **已移出 `Useful` 的 `BLOCK_WARN`（3 条）**：`A1r1lzrd`（`IS_LADDER=1.01`）、`0mNOmQw2`（`GLB_EMEA=0.41`）、`9q8NOpe2`（`IS_LADDER=1.40` + `SC=0.882`）。
