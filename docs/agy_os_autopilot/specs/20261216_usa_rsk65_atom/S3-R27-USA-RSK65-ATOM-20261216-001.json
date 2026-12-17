@@ -1,0 +1,173 @@
+{
+  "batch_id": "S3-R27-USA-RSK65-ATOM-20261216-001",
+  "queue_type": "NORMAL",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "region": "USA",
+  "universe": "TOP3000",
+  "delay": 1,
+  "dataset_id": "risk65",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "USA",
+    "universe": "TOP3000",
+    "delay": 1,
+    "decay": 0,
+    "neutralization": "SUBINDUSTRY",
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "R27_USA_RSK65_M3_D2_SUB",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(rsk65_mfm_etfm3_dsrt_intermediate, 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm3_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "d5YkKvrj",
+      "single_changed_axis": "reverse_and_decay_0_to_2",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 2,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R27_USA_RSK65_M3_D4_SUB",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(rsk65_mfm_etfm3_dsrt_intermediate, 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm3_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "d5YkKvrj",
+      "single_changed_axis": "reverse_and_decay_0_to_4",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 4,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R27_USA_RSK65_M3_D6_SUB",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(rsk65_mfm_etfm3_dsrt_intermediate, 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm3_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "d5YkKvrj",
+      "single_changed_axis": "reverse_and_decay_0_to_6",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 6,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R27_USA_RSK65_M3_D4_TR08_SUB",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(rsk65_mfm_etfm3_dsrt_intermediate, 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm3_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "d5YkKvrj",
+      "single_changed_axis": "decay_4_and_truncation_0.06_to_0.08",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 4,
+        "truncation": 0.08
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R27_USA_RSK65_M3_TVR20_SUB",
+      "expression": "ts_target_tvr_decay(reverse(group_neutralize(ts_decay_linear(ts_backfill(rsk65_mfm_etfm3_dsrt_intermediate, 21), 5), group_cartesian_product(country, industry))), lambda_min=0, lambda_max=1, target_tvr=0.20)",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm3_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "d5YkKvrj",
+      "single_changed_axis": "adaptive_ts_target_tvr_decay_0.20",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R27_USA_RSK65_M3_TVR12_SUB",
+      "expression": "ts_target_tvr_decay(reverse(group_neutralize(ts_decay_linear(ts_backfill(rsk65_mfm_etfm3_dsrt_intermediate, 21), 5), group_cartesian_product(country, industry))), lambda_min=0, lambda_max=1, target_tvr=0.12)",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm3_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "d5YkKvrj",
+      "single_changed_axis": "adaptive_ts_target_tvr_decay_0.12",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R27_USA_RSK65_M3_TSR252_D4_SUB",
+      "expression": "reverse(group_rank(ts_rank(ts_decay_linear(ts_backfill(rsk65_mfm_etfm3_dsrt_intermediate, 21), 10), 252), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm3_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "58rnjYln",
+      "single_changed_axis": "reverse_ts_rank252_and_decay_4",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 4,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R27_USA_RSK65_M4_TVR15_IND",
+      "expression": "ts_target_tvr_decay(reverse(group_neutralize(ts_decay_linear(ts_backfill(rsk65_mfm_etfm4_dsrt_intermediate, 21), 5), group_cartesian_product(country, industry))), lambda_min=0, lambda_max=1, target_tvr=0.15)",
+      "dataset_id": "risk65",
+      "primary_field_id": "rsk65_mfm_etfm4_dsrt_intermediate",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "leEpAoNe",
+      "single_changed_axis": "etfm4_low_crowd_tvr_0.15_INDUSTRY",
+      "settings_override": {
+        "neutralization": "INDUSTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    }
+  ]
+}

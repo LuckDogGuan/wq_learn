@@ -1,0 +1,27 @@
+{
+  "job_id": "S3-R26-ASI-RSK60-ATOM-20261216",
+  "name": "ASI risk60 ATOM rsk60_offer/last ci robust-univ R1/4",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "stage_band": "S34",
+  "sim_mode": "FULL",
+  "batch_prefix": "S3-R26-ASI-RSK60-ATOM-20261216",
+  "planned_items": 8,
+  "priority": 1,
+  "parent_job_id": null,
+  "auto_derive_s3": false,
+  "spec_paths": [
+    "/root/worldquont/data/job_os/specs/20261216_asi_rsk60_atom/S3-R26-ASI-RSK60-ATOM-20261216-001.json"
+  ],
+  "spec_hashes": [
+    "2f6d1d72f87729bbaf31f74d2e13662307f225eb2538a147e12456975fbfdb35"
+  ],
+  "alpha_ids": [],
+  "state": "PENDING",
+  "created_at": "2026-12-16T00:28:40.462436+00:00",
+  "updated_at": "2026-12-16T00:28:40.462436+00:00",
+  "started_at": null,
+  "finished_at": null,
+  "handoff": "AUTO",
+  "auto_pc": false
+}

@@ -1,0 +1,27 @@
+{
+  "job_id": "S3-R27-USA-RSK65-ATOM-20261216",
+  "name": "USA risk65 ATOM rsk65_etfm3/4 decay/tvr R1/4",
+  "region": "USA",
+  "universe": "TOP3000",
+  "stage_band": "S34",
+  "sim_mode": "FULL",
+  "batch_prefix": "S3-R27-USA-RSK65-ATOM-20261216",
+  "planned_items": 8,
+  "priority": 1,
+  "parent_job_id": null,
+  "auto_derive_s3": false,
+  "spec_paths": [
+    "/root/worldquont/data/job_os/specs/20261216_usa_rsk65_atom/S3-R27-USA-RSK65-ATOM-20261216-001.json"
+  ],
+  "spec_hashes": [
+    "a92223afe5b7b07f88f9b00267c93986a2ee24f8eaea172944708dee0a573335"
+  ],
+  "alpha_ids": [],
+  "state": "PENDING",
+  "created_at": "2026-12-16T04:17:26.354046+00:00",
+  "updated_at": "2026-12-16T04:17:26.354046+00:00",
+  "started_at": null,
+  "finished_at": null,
+  "handoff": "AUTO",
+  "auto_pc": false
+}

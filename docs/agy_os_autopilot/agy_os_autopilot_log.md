@@ -343,3 +343,47 @@
 - `[TRACK:agy_os_autopilot_v1]` **归因止损与本轮不重投决策（`INEFF-81` / `AUTOPILOT_WAIT_NEXT_WINDOW`）**：
   - 核查确认 USA `earnings_chart_dl × twitter_sentiment_l2` 过线候选 `JjWVvx3l`（`1.58/1.18/11.23bp, 0-FAIL`）实测 **`PC = 0.8658`**（`AUTO-PC-B` `16:40 CST`），记档 `INEFF-81` 止损，避免追扫同簇 `GrXZNkAG (Sh=1.57)`；
   - 广州已于 `19:09:08 CST` 存在 **3 项新入队 `priority=1` S34 FULL（20 条，覆盖 GLB/ASI/EUR 三区最高赔率正交主线）**：`S3-R20B-GLB-A11-D2PC3X2-20261215`（6 FULL）、`S3-R20B-ASI-B30-DM-R3OF4-20261215`（8 FULL）、`S3-R20B-EUR-B12-INSID2C-R1OF4-20261215`（6 FULL），且 `20:00 CST` 即将触发 `submission-plan` (`6XZ50alp`) 独占检查窗。严守纪律本轮不叠加入队、不修改线上调度状态，留待下轮（满 `36.0h` 模板轮动窗口）读回三项 `R20B` 实测与 `RRlRjrez`/`gJgJOw6g` 终检结果并排查 `refill.blocked` 与四区 S12 补给。
+
+
+### 2026-12-16 08:28 CST（Gen-1 · `STANDARD_AUTONOMOUS_OPTIMIZATION` · 距上次模板轮动 `8.7h`）
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实况与分口径额度巡检**（入队前二次核验 `2026-12-16T08:27:05+08:00`）：
+  - **服务与快照**：`RUNNING`（`paused=false, max_slots=4, GLB_cap=3, mix=on, batch=8, GLB_batch=6, daily_final_enabled=true`）；活跃任务 `ROLL-4-USA-035b10d33b87aa63fd`（USA S12），`platform_drain_blocker_count=3`（2 条在途 `SUBMITTED` + 1 条 `ROLL-4-USA-f1936811b52f5d93fa-003` `RESULTS_UNOBSERVED`）；
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 3,921`（初检 `3,944`，`daily_used = 879 / 4,800`，`quota_source = platform_daily_remaining`，距 `13:00 CST` 换日约 `4.5h`）、平台请求头当日最低余额 `api_remaining = 4,129`（初检 `4,152`）、官方活动计数 `official_activity = 5,637`（`fresh=true`，观测于 `2026-12-16T00:27:05Z`；本地 `stage12=5,401, stage34=253, total=5,654`；纽约日 `2026-12-15 EST` 账本实完 `5,571`，其中四区 `3,905`）；
+  - **队列深度与卡点**：总余量 `15,532` 条（`remaining_days=4.80d, runway_days=3.24d, refill_needed=false`），但分部极度偏斜——`PENDING S12` 全部为 `USA/TOP3000`（`15,516` 条），**全区 `PENDING S34 = 0`** 且 `EUR/GLB/ASI S12 = 0`；远端自动补库仍报 `progress.refill.blocked = "list indices must be integers or slices, not str"`；
+  - **定时提交计划**：`2026-12-15` `6XZ50alp` `BLOCKED`（`USEFUL_POOL_CORRELATION_ABOVE_LIMIT`，与 `omRxR3d6` 相关 `0.9888`）；`2026-12-16` 空。
+- `[TRACK:agy_os_autopilot_v1]` **终检状态与可交库存（正式 `READY` 与 `Useful` 预检分开汇报，双2置顶）**：
+  - **日终终检**：`progress.daily_final = {}`（当前纽约日未启）；`exclusive_pc.final`（`ny_day=2026-12-15`）状态 `PENDING`（`candidates=636, processed=0, QUEUED=635, READY=1, tag_sync.SYNCED=1`）；`AUTO-PC-B-S3-R21-EUR-B12-INSID2C-20261215-001` `FROZEN`（`A1r1lzrd PC=0.6855`, `le5ejGEN PC=0.7114`, `MPeP7zez UNOBSERVED`）；
+  - **【双2 置顶 · `PC_REVIEW` / 待核】**：`npm57d9d`（GLB `2.42/2.14/21.77bp, PC=0.8184`）、`MPd1216k`（GLB `2.35/2.18/17.23bp, PC=0.8385, SC=0.640` 已淘汰）、`blrlkOkp`（GLB `2.28/2.03/15.91bp, PC=0.7203`）、`XgvgmqKm`（GLB `2.28/2.02/15.72bp, PC=0.7187`）、`gJgJOw6g`（GLB `2.29/2.02/15.51bp, PC UNOBSERVED`）；
+  - **正式 `READY = 3`（`inventory --category ready`，均 `pc.status=STALE` 提单前须现场确认）**：`omRxR3d6`（GLB `2.22/1.62/14.43bp, SC=0.459, PC=0.6688`）、`XgVA7bQz`（GLB 同簇 `12.41bp`）、`omRgx305`（ASI 历史，与 OS `YP8gVVEA` 相关 `0.8725` 失效不可交）；
+  - **`Useful` 预检标签单独汇报（`ALPHA_OPTIMIZATION_PLAYBOOK.md` 2026-12-15 22:53 CST 回读，共 16 条纯 `SC<=0.60` + 25 条 `SC60_BACKUP`，尚待广州日终终检转正式 `READY`）**：
+    - **`RRlRjrez`**（GLB `2.27/1.59/9.75bp, SC=0.5205, PC=0.6860`）：账本核实为真正 `0-FAIL` 且零必检 WARNING，正排队日终终检；
+    - 重点风险提示：`A1r1lzrd`（EUR `insiders★`, `10.08bp, SC=0.453, PC=0.6855`）与 `0mNOmQw2`（GLB, `10.43bp, SC=0.347, PC=0.6135`）虽带有外部预检 `Useful` 标签，但广州账本原始检查分别含必检警告 `IS_LADDER_SHARPE=1.01/1.58 (WARNING)` 与 `LOW_GLB_EMEA_SHARPE=0.41/1.00 (WARNING)`，日终严格闸门会将其判为未过；
+    - 其余 `Useful`：GLB `6XZ50alp`/`omRxR3d6`（同簇）、ASI `9q8NOpe2`/`ake59101`（`[fundamental, imbalance]`）、EUR 存量 7 条（`mt=OFF`）、GBR 2 条；**USA 当前 `Useful = 0`**；
+  - **`pc-review = 32`**（`READY=3, PC_REVIEW=29`），**`improve (14d) = 7,408`**。
+- `[TRACK:agy_os_autopilot_v1]` **本轮单一主卡点与入队回执（`S3-R26-ASI-RSK60-ATOM-20261216`）**：
+  - 检索广州账本发现 `ASI/MINVOL1M` `risk60` 单数据集 **ATOM** 原生强负夏普遗珠（因负号被自动晋级漏掉，全库 `0` 条 FULL）：`1YOPmrpK`（`rsk60_offer`, `ci`, `S=-1.72/F=-1.50/T=3.76%/M=-50.54bp/2Y=-2.01`）与 `RR9lA6Wb`（`rsk60_last`, `ci`, `S=-1.74/F=-1.55/T=6.07%/M=-32.62bp/2Y=-1.94`），与现有 ASI `Useful`（`[fundamental, imbalance]`）100% 异类正交且满足 ATOM / TVR<=18% / Margin>=10bp。
+  - 结合 `forum_kb` (`29083873126551.qa.md`：借券费率严禁 `winsorize` 防截断尾部真信号) 与 `INEFF-62/64`（避开重复 `lending_fee_bid_rate` 线性 `subindustry`/`adv20` 路径）及 `low_turnover_rule`（TVR<8% 锁 `decay=0`），设计 8 条单轴对照 FULL（`ci` 翻转基线 + `SUB/CTY/RAM/FAST` 四档中性化 + `signed_power(..., 0.5)` 凹压缩 / `group_rank(..., ci)` 破 `ROBUST_UNIV` + `rsk60_last` 跨字段验证），经本地静态校验与广州 `0/8` 去重核验后通过标准入口入队：
+    - **Job ID**：`S3-R26-ASI-RSK60-ATOM-20261216` | **地区**：`ASI / MINVOL1M` | **类型**：`S34 / FULL` | **条数**：`8` | **优先级**：`priority=1 / handoff=AUTO` | **状态**：`PENDING`（`2026-12-16T00:28:40Z`）
+    - **Spec 与计划**：`docs/agy_os_autopilot/specs/20261216_asi_rsk60_atom/PLAN.md`、`S3-R26-ASI-RSK60-ATOM-20261216-001.json`、`receipt.json`（SHA256 `2f6d1d72f87729bbaf31f74d2e13662307f225eb2538a147e12456975fbfdb35`）。
+  - 严守边界：未动线上调度/暂停/恢复/PC，收到回执后立即结束本轮不轮询，下轮读回 `S3-R26` 8 条实测及日终终检结果（并留待后续轮次跟进 `USA/TOP3000` 负夏普新矿 `other551 × earnings_chart_dl` `mL0p06mX S=-1.99` 与 `refill.blocked`）。
+
+### 2026-12-16 12:17 CST（Gen-1 · `STANDARD_AUTONOMOUS_OPTIMIZATION` · 距上次模板轮动 `12.54h`）
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实况与分口径额度巡检**（初检 `2026-12-16T12:01:13+08:00` → 入队前二次复核 `2026-12-16T12:11:48+08:00`）：
+  - **服务与通道**：`RUNNING`（`paused=false, max_slots=4, GLB=3×6, 其他区=4×8, mix=on, daily_final_enabled=true`）；活跃任务 `ROLL-5-USA-6a2ca7ed69fd429fef`（USA S12），近 2 小时 `POST /simulations` **`243×201 / 0×429`** 通道全绿，`platform_drain_blocker_count=3`（2 条在途 `SUBMITTED` + 1 条 `ROLL-4-USA-f1936811b52f5d93fa-003` `RESULTS_UNOBSERVED`）；
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 3,818`（初检 `3,822`，`daily_used = 982 / 4,800`，`quota_source = platform_daily_remaining`，距 `13:00 CST` 纽约换日约 `45min`）、平台请求头当日最低余额 `api_remaining = 4,018`（初检 `4,022`）、官方活动计数 `official_activity = 7,377`（`fresh=true`，观测于 `2026-12-16T04:08:16Z`；本地 `stage12=7,173, stage34=261, total=7,434`；纽约日 `2026-12-15` 账本四区实完 `5,653`：`USA 5,320Q+36F`, `GLB 66Q+93F`, `EUR 66F`, `ASI 36Q+36F`）；
+  - **队列深度告警**：总余量 `13,760` 条（`remaining_days=4.43d`, **`runway_days=2.87d < 3.0d`**, `refill_needed=true`），全部 `PENDING S12` 仍仅剩 `USA/TOP3000`（`13,728` 条），`EUR/GLB/ASI S12 = 0` 且 `PENDING S34 = 0`；远端自动补库仍卡 `progress.refill.blocked = "list indices must be integers or slices, not str"`（严守边界未改线上代码，列为高优运维/下轮 36h 轮动待办）；`submission-plan` `2026-12-16` 为空。
+- `[TRACK:agy_os_autopilot_v1]` **终检状态与可交库存（正式 `READY` 与 `Useful` 预检分开汇报，双2置顶）**：
+  - **日终终检**：`progress.daily_final = {}`（本纽约日尚未启动）；`exclusive_pc.final`（`ny_day=2026-12-15`）状态 `PENDING`（`candidates=636, processed=0, QUEUED=635, READY=1, tag_sync.SYNCED=1`）；`AUTO-PC-B-S3-R21-EUR-B12-INSID2C-20261215-001` 维持 `FROZEN`（`MPeP7zez UNOBSERVED`）；
+  - **【双2 置顶 · `PC_REVIEW` / 待核】**：`npm57d9d`（GLB `2.42/2.14/21.77bp, PC=0.8184`）、`MPd1216k`（GLB `2.35/2.18/17.23bp, PC=0.8385, SC=0.640` 淘汰）、`blrlkOkp`（GLB `2.28/2.03/15.91bp, PC=0.7203`）、`XgvgmqKm`（GLB `2.28/2.02/15.72bp, PC=0.7187`）、`gJgJOw6g`（GLB `2.29/2.02/15.51bp, PC UNOBSERVED`）；
+  - **正式 `READY = 3`（`inventory --category ready`，均 `pc.status=STALE` 提单前须现场复核）**：`omRxR3d6`（GLB `2.22/1.62/14.43bp, SC=0.459, PC=0.6688`）、`XgVA7bQz`（GLB 同簇 `12.41bp`）、`omRgx305`（ASI 历史，与 OS `YP8gVVEA` 相关 `0.8725` 失效不可交）；**今日有效独立新增 = `0`**；
+  - **`Useful` 预检标签单独汇报**（仍与 `ALPHA_OPTIMIZATION_PLAYBOOK.md` 16 条纯 `SC<=0.60` + 25 条 `SC60_BACKUP` 一致，尚未经广州日终转正式 `READY`）：`RRlRjrez`（GLB `0-FAIL` 排队日终）、`A1r1lzrd`（EUR `insiders★`, 账本含必检警告 `IS_LADDER=1.01`）、`0mNOmQw2`（GLB, 账本含必检警告 `EMEA=0.41`）；**`USA` 当前 `Useful = 0`、`READY = 0`**；
+  - **`pc-review = 32`**（`READY=3, PC_REVIEW=29`），**`improve = 7,403`**。
+- `[TRACK:agy_os_autopilot_v1]` **上轮 `S3-R26` 实证止损（`INEFF-86`）与排雷**：
+  - 上轮 `S3-R26-ASI-RSK60-ATOM-20261216`（`ASI/MINVOL1M/risk60`）已于 `08:34 CST` **8/8 `COMPLETED_FULL`**，全数失败于 `LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO` 与 `LOW_ROBUST_UNIVERSE_RETURNS`（最优 `Vkm91Xq8` `FAST` 达 `S=1.99/F=1.70/M=20.97bp/2Y=2.64/JPN=1.27`，仍卡 Robust `1.68/1.79` & `7.78%/8.24%`；`sp0.5`/`group_rank` 跌至 `S=1.09–1.37` 且 JPN 失败），已落账 **`INEFF-86`** 果断止损；
+  - 同期排雷排除 `USA other551`（`oth551_resret_*` 经 `ts_decay_linear(10)` 即塌缩至 `S=-1.07`）与 `EUR/TOP2500 zqAAnV6K`（`tm_18_*` 不在广州 `EUR.json` 且旧变体 `MPggJxYL` 卡 `SubUniv` & `Ladder`）。
+- `[TRACK:agy_os_autopilot_v1]` **本轮单一主卡点与入队回执（`S3-R27-USA-RSK65-ATOM-20261216`）**：
+  - 锁定当前零库存大区 **`USA/TOP3000`** 全库 `0` FULL 的原生强负夏普单集 **ATOM** 新矿 **`risk65`**（`USA.json` 已验 `cov=1.0, dateCov=0.9507`）：`d5YkKvrj`（`rsk65_mfm_etfm3_dsrt_intermediate`, `ts_decay_linear(5)+ci`, `S=-1.84, Ret=-15.83%, 2Y=-1.99 PASS, SubU=-1.70 PASS, TO=75.6%, F=-0.84`）与 `58rnjYln`（`ts_rank(252)`, `S=-1.76, TO=55.6%, 2Y=-1.84`）及超低拥挤兄弟 `rsk65_mfm_etfm4_dsrt_intermediate`（`alphaCount=97`）。
+  - 设计 8 条单轴降换手冲 `Fit>=1.00` FULL（轻量 `decay=2/4/6`、`tr=0.08`、自适应 `ts_target_tvr_decay(lambda_min=0, lambda_max=1, target_tvr=0.20/0.12)`、`ts_rank(252)+d=4`、`etfm4+tvr=0.15+INDUSTRY`），经本地 `ExprValidator` `8/8 errs=0` + 广州实盘 `load_normal_spec` + SHA-256 一致 + `LedgerStore` `dups=0` 四重校验后通过标准入口入队：
+    - **Job ID**：`S3-R27-USA-RSK65-ATOM-20261216` | **地区**：`USA / TOP3000` | **类型**：`S34 / FULL` | **条数**：`8` | **优先级**：`priority=1 / handoff=AUTO` | **状态**：`PENDING`（`2026-12-16T04:17:26Z`）
+    - **Spec 与计划**：`docs/agy_os_autopilot/specs/20261216_usa_rsk65_atom/PLAN.md`、`S3-R27-USA-RSK65-ATOM-20261216-001.json`、`receipt.json`（SHA256 `a92223afe5b7b07f88f9b00267c93986a2ee24f8eaea172944708dee0a573335`）。
+  - 严守边界：未执行任何 `pause-all`/`resume-all`/`run-pc`/`EXCLUSIVE_PC` 或线上调度改动；收到回执后立即收尾不轮询，下轮读回 `S3-R27` 8 条实测及日终终检结果。

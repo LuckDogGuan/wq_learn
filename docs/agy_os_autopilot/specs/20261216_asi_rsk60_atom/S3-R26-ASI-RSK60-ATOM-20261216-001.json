@@ -1,0 +1,168 @@
+{
+  "batch_id": "S3-R26-ASI-RSK60-ATOM-20261216-001",
+  "queue_type": "NORMAL",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "delay": 1,
+  "dataset_id": "risk60",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "ASI",
+    "universe": "MINVOL1M",
+    "delay": 1,
+    "decay": 0,
+    "neutralization": "SUBINDUSTRY",
+    "truncation": 0.06,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "R26_ASI_RSK60_OFFER_CI_SUB_D0",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(vec_avg(rsk60_offer), 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_offer",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "1YOPmrpK",
+      "single_changed_axis": "reverse_and_promote_FULL_baseline",
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R26_ASI_RSK60_OFFER_CI_CTY_D0",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(vec_avg(rsk60_offer), 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_offer",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "1YOPmrpK",
+      "single_changed_axis": "neutralization_SUBINDUSTRY_to_COUNTRY",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R26_ASI_RSK60_OFFER_CI_RAM_D0",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(vec_avg(rsk60_offer), 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_offer",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "1YOPmrpK",
+      "single_changed_axis": "neutralization_SUBINDUSTRY_to_RAM",
+      "settings_override": {
+        "neutralization": "REVERSION_AND_MOMENTUM",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R26_ASI_RSK60_OFFER_CI_FAST_D0",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(vec_avg(rsk60_offer), 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_offer",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "1YOPmrpK",
+      "single_changed_axis": "neutralization_SUBINDUSTRY_to_FAST",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R26_ASI_RSK60_OFFER_CI_SP05_CTY_D0",
+      "expression": "signed_power(reverse(group_neutralize(ts_decay_linear(ts_backfill(vec_avg(rsk60_offer), 21), 5), group_cartesian_product(country, industry))), 0.5)",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_offer",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "1YOPmrpK",
+      "single_changed_axis": "tail_preserving_signed_power_0p5_for_robust_univ",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R26_ASI_RSK60_OFFER_CI_GRANK_CTY_D0",
+      "expression": "reverse(group_rank(ts_decay_linear(ts_backfill(vec_avg(rsk60_offer), 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_offer",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "1YOPmrpK",
+      "single_changed_axis": "group_neutralize_to_group_rank_ci_for_robust_univ",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R26_ASI_RSK60_LAST_CI_CTY_D0",
+      "expression": "reverse(group_neutralize(ts_decay_linear(ts_backfill(vec_avg(rsk60_last), 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_last",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "RR9lA6Wb",
+      "single_changed_axis": "sibling_field_rsk60_last_reverse_COUNTRY_FULL",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R26_ASI_RSK60_LAST_CI_GRANK_RAM_D0",
+      "expression": "reverse(group_rank(ts_decay_linear(ts_backfill(vec_avg(rsk60_last), 21), 5), group_cartesian_product(country, industry)))",
+      "dataset_id": "risk60",
+      "primary_field_id": "rsk60_last",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "RR9lA6Wb",
+      "single_changed_axis": "sibling_rsk60_last_group_rank_ci_plus_RAM",
+      "settings_override": {
+        "neutralization": "REVERSION_AND_MOMENTUM",
+        "decay": 0,
+        "truncation": 0.06
+      },
+      "categories": [
+        "risk"
+      ],
+      "category_count": 1
+    }
+  ]
+}

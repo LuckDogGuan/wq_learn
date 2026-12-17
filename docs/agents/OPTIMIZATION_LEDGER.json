@@ -1352,6 +1352,14 @@
       "verdict": "[无效] 1) EUR imb5 x news59 最高 S=1.27/F=0.60，imb5 x scl12 仅 1.04/0.45；2) USA 单字段平滑虽抬 F 0.68->0.94 (E585NWAR)，但 S 从 1.76 跌至 1.32，均未过 S>=1.58。",
       "metric_delta": "EUR gJgJ0z3l (1.27/0.60), wp2pvVep (1.04/0.45); USA rK9KaKq8 (1.76/0.68/T=44.8%) -> E585NWAR (1.32/0.94/T=12.6%)。",
       "reusable_rule": "高频 1-day 单字段仅靠拉长时序平滑会同步杀伤 Sharpe，需配强信号第二腿或直接放弃；EUR 未点亮类别中 insiders5 (significant_value_4) 显著优于 news59/scl12。"
+    },
+    {
+      "case_id": "INEFF-86",
+      "region_dataset": "[V][C] ASI/MINVOL1M/risk60 单集 ATOM (S3-R26 rsk60_offer/last ci 8/8 FULL 稳健宇宙止损)",
+      "controlled_change": "将 ASI/MINVOL1M 未跑过 FULL 的 risk60 借券费负夏普种子 1YOPmrpK (rsk60_offer) 与 RR9lA6Wb (rsk60_last) 翻转后按 ci 分组在 SUB/CTY/RAM/FAST 及 signed_power(0.5)/group_rank(ci) 上做 8 条单轴 FULL 对照（S3-R26-ASI-RSK60-ATOM-20261216，maxTrade=ON, d=0, tr=0.06）。",
+      "verdict": "[无效(止损)] 8/8 FULL 全部失败于 LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO 与 LOW_ROBUST_UNIVERSE_RETURNS；最优 Vkm91Xq8 (FAST) 达 S=1.99/F=1.70/M=20.97bp/2Y=2.64/JPN=1.27，但 Robust 比例仍仅 84.4% (1.68/1.79) 与 85.0% (0.0778/0.0824)；signed_power(0.5) (0mNlOA9r S=1.37) 与 group_rank (N1JwxnqL S=1.09, blrkGNVm S=1.20) 同步摧毁信号与 JPN 且仍卡 Robust。纯 ASI risk60 单集止损。",
+      "metric_delta": "1YOPmrpK QUICK (-1.72/-1.50/50.5bp) -> FULL: npeJxnkl SUB (1.72/1.50, Rob 1.38/1.55 FAIL), Vkm91Xq8 FAST (1.99/1.70/20.97bp, Rob 1.68/1.79 FAIL), 0mNlOA9r sp0.5 (1.37/1.00, JPN 0.82 & Rob 1.06/1.23 FAIL), N1JwxnqL grank (1.09/0.64 FAIL), npeJxnYl rsk60_last (1.68/1.56, Rob 1.33/1.51 FAIL)。",
+      "reusable_rule": "ASI/MINVOL1M 纯单集 risk60 借券费（rsk60_offer/last/lending_fee_bid_rate）收益高度依赖小盘非稳健池，ci 分组与 FAST 中性化最多将 Robust 比例推至 ~85%（距 90% 红线差 5pct），尾部压缩（sp0.5/group_rank）同时杀伤 Sharpe 与 JPN；严禁再单腿重复优化 ASI risk60 ATOM。"
     }
   ]
 }
