@@ -1,0 +1,661 @@
+[
+  {
+    "event": "prepare",
+    "snapshot": {
+      "mode": "offline",
+      "handoff": {
+        "target": 8,
+        "original_units": ["jobos", "screen", "timer", "agy"],
+        "active_units": [],
+        "inflight": 0,
+        "arc_stopped": true,
+        "unresolved": false,
+        "quota_verified": true,
+        "reservations_clear": true,
+        "timer_catchup": false
+      },
+      "glb_basis": null,
+      "day_budget": 100,
+      "remaining": 100,
+      "capacity": 32,
+      "excluded": [],
+      "fields": {
+        "x0": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        },
+        "x1": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        },
+        "x2": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        },
+        "x3": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        },
+        "x4": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        },
+        "x5": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        },
+        "x6": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        },
+        "x7": {
+          "regions": [
+            "USA",
+            "EUR"
+          ],
+          "category": "model",
+          "dataset": "m"
+        }
+      },
+      "candidates": [
+        {
+          "seed": "0",
+          "cluster": "0",
+          "expression": "rank(x0)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        },
+        {
+          "seed": "1",
+          "cluster": "1",
+          "expression": "rank(x1)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        },
+        {
+          "seed": "2",
+          "cluster": "2",
+          "expression": "rank(x2)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        },
+        {
+          "seed": "3",
+          "cluster": "3",
+          "expression": "rank(x3)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        },
+        {
+          "seed": "4",
+          "cluster": "4",
+          "expression": "rank(x4)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        },
+        {
+          "seed": "5",
+          "cluster": "5",
+          "expression": "rank(x5)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        },
+        {
+          "seed": "6",
+          "cluster": "6",
+          "expression": "rank(x6)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        },
+        {
+          "seed": "7",
+          "cluster": "7",
+          "expression": "rank(x7)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "event": "accepted",
+    "batch": 1,
+    "location": "offline/batch-1"
+  },
+  {
+    "event": "complete",
+    "batch": 1,
+    "receipts": [
+      {
+        "fingerprint": "c571b284b0d3b0e65a000db58f6724d0ea23259a6ad0bd689258e4e940229c4f",
+        "simulation": "sp1-3",
+        "children": [
+          {
+            "parent": "p1-3",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-3EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "FAIL",
+              "sc": 0.4,
+              "pc": 0.78,
+              "pool_corr": 0.31,
+              "route7_corr": 0.5
+            }
+          },
+          {
+            "parent": "p1-3",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-3USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "PASS",
+              "sc": 0.4,
+              "pc": 0.52,
+              "pool_corr": 0.31,
+              "route7_corr": 0.5
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-3",
+          "type": "RA_PARENT",
+          "expression": "rank(x3)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PASS",
+          "children": [
+            "p1-3EUR",
+            "p1-3USA"
+          ],
+          "included": [
+            "p1-3EUR",
+            "p1-3USA"
+          ]
+        }
+      },
+      {
+        "fingerprint": "7e967ef07457ab694f11249c7a98564e6cb9c10628bfc4c5fcdc93cf636debe7",
+        "simulation": "sp1-4",
+        "children": [
+          {
+            "parent": "p1-4",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-4EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "FAIL",
+              "sc": 0.4,
+              "pc": 0.78,
+              "pool_corr": 0.31,
+              "route7_corr": 0.68
+            }
+          },
+          {
+            "parent": "p1-4",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-4USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "PASS",
+              "sc": 0.4,
+              "pc": 0.52,
+              "pool_corr": 0.31,
+              "route7_corr": 0.68
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-4",
+          "type": "RA_PARENT",
+          "expression": "rank(x4)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PASS",
+          "children": [
+            "p1-4EUR",
+            "p1-4USA"
+          ],
+          "included": [
+            "p1-4EUR",
+            "p1-4USA"
+          ]
+        }
+      },
+      {
+        "fingerprint": "77a9a771741c045f777e072437ccf3c52e79ab24db804ac23186d501c782a596",
+        "simulation": "sp1-0",
+        "children": [
+          {
+            "parent": "p1-0",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-0EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "FAIL",
+              "sc": 0.4,
+              "pc": 0.78,
+              "pool_corr": 0.31,
+              "route7_corr": null
+            }
+          },
+          {
+            "parent": "p1-0",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-0USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "PASS",
+              "sc": 0.4,
+              "pc": 0.52,
+              "pool_corr": 0.31,
+              "route7_corr": null
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-0",
+          "type": "RA_PARENT",
+          "expression": "rank(x0)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PASS",
+          "children": [
+            "p1-0EUR",
+            "p1-0USA"
+          ],
+          "included": [
+            "p1-0EUR",
+            "p1-0USA"
+          ]
+        }
+      },
+      {
+        "fingerprint": "74bc99a47e7fda37caab9116a3003229057e0ea033da406e3d400084f74f4b65",
+        "simulation": "sp1-7",
+        "children": [
+          {
+            "parent": "p1-7",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-7EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "FAIL",
+              "pc": 0.79
+            }
+          },
+          {
+            "parent": "p1-7",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-7USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS",
+              "self_check": "PASS",
+              "prod_check": "FAIL",
+              "pc": 0.79
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-7",
+          "type": "RA_PARENT",
+          "expression": "rank(x7)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PENDING",
+          "children": [
+            "p1-7EUR",
+            "p1-7USA"
+          ]
+        }
+      },
+      {
+        "fingerprint": "3954f40acac5dd943e3cce9cc3405acd8261bc52606f1811f7109900d2bb2caf",
+        "simulation": "sp1-1",
+        "children": [
+          {
+            "parent": "p1-1",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-1EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 0.91,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          },
+          {
+            "parent": "p1-1",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-1USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 0.91,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-1",
+          "type": "RA_PARENT",
+          "expression": "rank(x1)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PENDING",
+          "children": [
+            "p1-1EUR",
+            "p1-1USA"
+          ]
+        }
+      },
+      {
+        "fingerprint": "240e4c4764682c0d0c92d558ccc26112180cf74b5ad06dbf282e840181a58b57",
+        "simulation": "sp1-5",
+        "children": [
+          {
+            "parent": "p1-5",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-5EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          },
+          {
+            "parent": "p1-5",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-5USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-5",
+          "type": "RA_PARENT",
+          "expression": "rank(x5)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PENDING",
+          "children": [
+            "p1-5EUR",
+            "p1-5USA"
+          ]
+        }
+      },
+      {
+        "fingerprint": "21f941b726c44d1e2ac35ac6b5d02f1e43dfcbe7495d47aeb3b91847dc4673c5",
+        "simulation": "sp1-6",
+        "children": [
+          {
+            "parent": "p1-6",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-6EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          },
+          {
+            "parent": "p1-6",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-6USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-6",
+          "type": "RA_PARENT",
+          "expression": "rank(x6)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PENDING",
+          "children": [
+            "p1-6EUR",
+            "p1-6USA"
+          ]
+        }
+      },
+      {
+        "fingerprint": "0eb3c66717188c6e89b92ce0bae8db9d8128b60c75b3671fb426b03561ad9e17",
+        "simulation": "sp1-2",
+        "children": [
+          {
+            "parent": "p1-2",
+            "type": "RA_CHILD",
+            "universe": "TOP800",
+            "evidence": {
+              "id": "p1-2EUR",
+              "region": "EUR",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          },
+          {
+            "parent": "p1-2",
+            "type": "RA_CHILD",
+            "universe": "TOP1000",
+            "evidence": {
+              "id": "p1-2USA",
+              "region": "USA",
+              "sharpe": 2.4,
+              "fitness": 1.7,
+              "ladder": "PASS",
+              "subpool": "PASS",
+              "other": "PASS"
+            }
+          }
+        ],
+        "parent": {
+          "id": "p1-2",
+          "type": "RA_PARENT",
+          "expression": "rank(x2)",
+          "settings": {
+            "universe": "SMALL",
+            "region": "ALL",
+            "delay": 1,
+            "simulationMode": "FULL",
+            "maxTrade": "ON"
+          },
+          "final": "PENDING",
+          "children": [
+            "p1-2EUR",
+            "p1-2USA"
+          ]
+        }
+      }
+    ]
+  }
+]
