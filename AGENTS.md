@@ -5,7 +5,7 @@
 
 ## Hard Guardrails
 
-- **CI-enforced** (`test_repo_guardrails.py`): D1 only, no `+`/`*`/`trade_when`, `lambda_max <= 1`, slots `<= 4` (GLB solo `3×6`, others `<=4` & `4/6/8`), immutable `COMPLETED_FULL`/`RESULTS_UNOBSERVED`, reconcile `<= 1`, empty-200 PC -> `PENDING_PC_COMPUTING`, no credential leaks.
+- **CI-enforced** (`test_repo_guardrails.py`): D1 only, no `+`/`*`/`trade_when`, `lambda_max <= 1`, slots `<= 4` (GLB solo `3×6`, others `<=4` & `4/6/8`; ARC ⑧ `1×8→7→6`), immutable `COMPLETED_FULL`/`RESULTS_UNOBSERVED`, reconcile `<= 1`, empty-200 PC -> `PENDING_PC_COMPUTING`, no credential leaks.
 - **Scheduled submit**: JobOS alone may auto-submit user-listed IDs via `submission-plan` after final gates and drain. One attempt; read-only reconciliation.
 - **Forbidden**: Local Web GUI, edits in `reference/` or `legacy_core/Core/runtime_data/`, agent reads/prints of `Password/config.yaml`.
 - **Scope**: Max 2 data categories/signal; `GLB` opt-in only (active high-multiplier theme or user request); reconcile transient errors max 1x read-only -> `RESULTS_UNOBSERVED` (no blind resend).

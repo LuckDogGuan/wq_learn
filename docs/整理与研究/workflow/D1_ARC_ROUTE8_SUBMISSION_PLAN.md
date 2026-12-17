@@ -1,8 +1,8 @@
 # 路线⑧｜ARC 路线规则与计划入口
 
-2026-12-15 起草，2026-12-16 复核 · 仅设计，未启用。当前默认路线仍为⑦。ARC 指 BRAIN Region Agnostic Alpha（RAA）。
+2026-12-15 起草，2026-12-16 已实现[离线回放](../../../arc_route8/README.md)，线上未启用。默认路线仍为⑦。ARC 指 BRAIN Region Agnostic Alpha（RAA）。
 
-[ADR-0004 隔离决策](../../adr/0004-arc-route8-isolation.md) · [研究依据与模板](D1_ARC_ROUTE8_RESEARCH.md) · [实施与验收清单](D1_ARC_ROUTE8_IMPLEMENTATION_CHECKLIST.md)
+[ADR-0004 隔离决策](../../adr/0004-arc-route8-isolation.md) · [研究依据与模板](D1_ARC_ROUTE8_RESEARCH.md) · [实施与验收清单](D1_ARC_ROUTE8_IMPLEMENTATION_CHECKLIST.md) · [进度与交接](../records/experiments/ROUTE8_RUN_LOG.md)
 
 ## 1. 先保护⑦
 
@@ -48,14 +48,18 @@
 | 状态 | 含义 |
 |---|---|
 | `ARC_SCREENING` | 已回收，未满两区或仍在精修 |
-| `ARC_SC_PENDING` | 至少两区基础达标，尚无两区通过 SC，仍有待核证据 |
-| `ARC_FINAL_PENDING` | 至少两区合格，PC、父本终检或跨路线证据待补 |
-| `ARC_PC_RESCUE` | 所有合格区 PC 均明确失败，按剩余轮次研究，不交付 |
+| `ARC_BASE_PENDING` | 地区基础检查尚未返回完整结论，补齐后仍有可能达到两区 |
+| `ARC_SC_PENDING` | 已过 SC 不足两区，但加上基础通过且 SC 待算的地区仍可能满两区 |
+| `ARC_FINAL_PENDING` | 至少两区合格，PC、父本终检、仓库精选或跨路线证据待补。缺失与明确未过分开记录 |
+| `ARC_PC_RESCUE` | 至少两区合格，所有合格区 PC 均明确失败，且没有可能改变结论的待判地区。按剩余轮次研究，不交付 |
+| `ARC_FINAL_BLOCKED` | 父本出现明确的其他终检阻断项。保留原始检查名、值及时间，不当作待算或 PC 全败 |
 | `ARC_DELIVERABLE` | 父本检查通过，满足仓库精选，⑦冲突复核通过 |
 | `ARC_PLATFORM_OK_REVIEW` | 平台可交，但精选或⑦冲突复核未过，待人工判断 |
 | `ARC_SEALED` | 停止当前谱系精修，保留历史最佳版本独立的交付状态；不覆盖待对账记录 |
 
 这些状态只写入⑧库和交接文件。模拟受理、回收状态与研究判定分别记录，缺子本或归属不明不能记为弱因子。试点不对父子本执行属性 PATCH。
+
+例：欧、美两区通过 SC 但 PC 均失败，亚洲基础已过且 SC 待算，仍记 `ARC_FINAL_PENDING`。若亚洲随后 SC 失败且无其他待核地区，才转 PC 救援。若只有一个地区通过 SC，其他地区均已明确失败，回到 `ARC_SCREENING`，不请求 PC。六轮用尽只停止新变体，已有版本照常补证。
 
 ## 5. 交付与提交
 

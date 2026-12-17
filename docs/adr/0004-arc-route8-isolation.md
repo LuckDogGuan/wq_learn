@@ -1,6 +1,6 @@
 # ADR-0004 · 路线⑧ ARC 与路线⑦独立运行
 
-Status: accepted · 2026-12-15 · 用户确认设计方向。仅记录决策，未实施、未授权切换或实盘试点。
+Status: accepted · 2026-12-15 确认设计方向。2026-12-16 已实现独立离线回放；同日 13:16 CST 获用户明确授权暂停⑦并部署最小路径 `arc_route8_live/` 试点，15:37 CST 获用户明确授权将⑧升级为独立 24×7 持续回测守护进程 `worldquant-arc-route8.service`（保留⑦停机状态、每批前查互斥与零提交红线），未授权自动提交或绕过回切对账。
 
 [路线规则](../整理与研究/workflow/D1_ARC_ROUTE8_SUBMISSION_PLAN.md) · [研究依据](../整理与研究/workflow/D1_ARC_ROUTE8_RESEARCH.md) · [实施清单](../整理与研究/workflow/D1_ARC_ROUTE8_IMPLEMENTATION_CHECKLIST.md)
 
