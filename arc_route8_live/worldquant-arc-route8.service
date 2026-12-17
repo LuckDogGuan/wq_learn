@@ -1,0 +1,19 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=WorldQuant BRAIN Route 8 ARC Continuous Research Daemon (Isolated from Route 7)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/worldquont/arc_route8_pilot
+Environment=PYTHONPATH=/root/worldquont/arc_route8_pilot:/root/worldquont/releases/jobos_dynbatch_20261208/wq_research_v2/src
+ExecStart=/root/miniconda3/bin/python -u -m arc_route8_live daemon arc_daemon_v2 --handoff /root/worldquont/arc_route8_pilot/handoff_20261216/handoff.json --wds-priors /root/worldquont/arc_route8_pilot/wds_arc_priors.json --proven-anchors /root/worldquont/arc_route8_pilot/arc_route8_live/runtime/proven_anchors.json --prior-experiments arc_daemon_v1 --universes SMALL,MEDIUM,LARGE --fields-per-dataset 12 --max-explore-rounds 3 --max-concurrency 3 --max-child-slots 6 --poll-interval 3.0 --day-budget 4600 --daily-cap 4800 --daily-reserve 200
+Restart=always
+RestartSec=15
+MemoryMax=512M
+StandardOutput=append:/root/worldquont/arc_route8_pilot/arc_daemon.log
+StandardError=append:/root/worldquont/arc_route8_pilot/arc_daemon.log
+
+[Install]
+WantedBy=multi-user.target
