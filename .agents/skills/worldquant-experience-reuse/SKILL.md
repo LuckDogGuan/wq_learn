@@ -74,6 +74,13 @@ Lead with the decision. Then provide:
 6. `最小验证`: the smallest safe current comparison or read-only check.
 
 When the user wants the compact legacy view, emit `category`, `rule`, `is_universal`, `type`, and `note`; derive these fields from the current judgment rather than copying old labels.
-- 决策标签映射：`PENDING`/未观测→`unknown`；可直接沿用→`apply`。
-- 需改写法/加门控/换池/整改→`adapt`；需当前验证→`retest`。
-- 完全禁止→`reject`；以上仅为建议标签，AI 可按当前证据覆盖并说明原因。
+
+### Decision label priority (generic rubric)
+
+Apply in order from top to bottom (override only with an explicit reason):
+
+1. **`unknown`**: Platform state is `PENDING`, empty-200, `429`, timeout, or `RESULTS_UNOBSERVED`, or key factual evidence is missing. Never guess pass/fail or convert unobserved state into `reject`.
+2. **`reject`**: The question asks whether to run or keep a specific action that is explicitly proven harmful, breaks a hard guardrail, or fails via single-lever tweaking, **with no proposed replacement/fix** (e.g., banned syntax/`>2` categories, unbounded tail wrapped in `ts_target_tvr_*`, lengthening decay on borderline PC, weak neutralization family, bare high-crowding single dataset, or switching straight into a known degrading universe).
+3. **`adapt`**: The core idea or asset remains valuable, **and a concrete valid modification/remediation exists** — rewriting/re-layering, adding a gate or 2nd orthogonal category, switching to a verified peer universe/leg, de-duplicating, re-tagging, or keeping the baseline while removing only the risky step. If the question asks how to handle a conflict/constraint/failure or move from A to B with a known viable alternative, prefer `adapt` over `reject`.
+4. **`apply`**: Target coordinates match an `active` rule's `scope` (same region/universe/signal class/mechanism) with no unresolved hard conflict. **Output `apply` directly** even if `confidence=medium` or a cheap sanity check is recommended; do not downgrade to `retest`/`adapt` solely because empirical rules carry scope caveats.
+5. **`retest`**: Only when no direct matching `active` rule exists (`hypothesis`, cross-region transfer without same-region evidence, or `conflicted` peer evidence) and it is not a `PENDING`/unobserved platform state.
