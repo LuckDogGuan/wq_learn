@@ -1,0 +1,4 @@
+interface:
+  display_name: "WorldQuant Experience Reuse"
+  short_description: "Reuse evidence-bounded WorldQuant research lessons"
+  default_prompt: "Use $worldquant-experience-reuse to assess which prior WorldQuant lessons apply to this Alpha research task."

@@ -102,6 +102,12 @@ Thumbs.db
 # --- Standalone Browser Extension Bundle (contains 35+ MB data snapshots) ---
 WebDataScope-*/
 
+# 永久入库的规则/基准 JSONL 例外（不受上方 *.jsonl 忽略影响）
+!.agents/skills/worldquant-experience-reuse/references/rules.jsonl
+!.agents/skills/worldquant-experience-reuse/references/source-index.jsonl
+!docs/整理与研究/因子研究经验/基准案例/Q-cases/questions.jsonl
+!docs/整理与研究/因子研究经验/基准案例/Q-cases/golden_answers.jsonl
+
 # local scratch / staging (not for GitHub)
 # 归档策略（2026-12-09 起）：`.scratch/` 一律不进库，只作临时工作区。
 #   需要长期留存的产物先落到 `docs/agy_os_autopilot/{handoffs,specs}/` 或
