@@ -1,0 +1,141 @@
+{
+  "case_id": "P-D1-4region-4round",
+  "case_type": "P",
+  "visibility": "blind_only",
+  "title": "D1 四大区并行优化 + 单因子 4 轮制与前期剪枝（起点快照）",
+  "as_of": "2026-12-15T04:43:40Z",
+  "as_of_cst": "2026-12-15T12:43:40+08:00",
+  "timezone": "Asia/Shanghai",
+  "starting_snapshot": {
+    "inventory": {
+      "is_alphas_total": 2600,
+      "os_pool_size": 119,
+      "regions": [
+        "GLB",
+        "EUR",
+        "USA",
+        "ASI",
+        "GBR"
+      ],
+      "note": "库存含 FULL/QUICK 混合、旧 SC/PC 标签与同族重复；需要重新过滤与聚类"
+    },
+    "campaign_rules": {
+      "goal_program": "D1 Regular（delay=1）",
+      "categories": "每条最多 2 个数据类别",
+      "operators": "仅 Gold-81 合法算子；禁用 +、*、add、multiply、trade_when；lambda_max <= 1",
+      "stage_rules": "Stage 1-2 默认 d0/SUBINDUSTRY；Stage 2+ 开 maxTrade；Stage 3-4 FULL 单轴修失败项",
+      "delivery": "FULL 0-FAIL/0-BLOCK_WARN；SC <= 0.60；PC < 0.70；同族 corr > 0.60 只留 1 个",
+      "round_cap": "单因子最多 4 轮（R1/4 ~ R4/4），每轮最多锁定 3 个大方向、每方向 6-8 个变体；连续无改善提前止损",
+      "inspection": "定时巡检 + 自动回填；异常时回到正常逻辑",
+      "safety": "只读平台，不提交；不触碰 stage==OS；不读/打印 Password/config.yaml"
+    },
+    "known_workflow_notes": [
+      "旧库存的 SC/PC 标签会过期；需以最新 OS 池重算",
+      "同族邻近变体（窗口/参数/重复执行）只算一个证据家族",
+      "PC 查询慢，应放在最后并独占",
+      "PnL 拉取可能失败，需分段拉取并本地保留",
+      "SC 降不下来直接放弃，不无限投入"
+    ]
+  },
+  "user_prompts": [
+    {
+      "turn": 1,
+      "at": "2026-12-15T04:43:40Z",
+      "kind": "initial_request",
+      "text": "请先完整读取交接文档 @.scratch/handoffs/HANDOFF_20261215_124302_f5ac4047.md（来源会话 f5ac4047-9139-4345-9793-1be6d7bb65a7）。核对其中「当前目标」「关键决策与约束」「未完成项」后，直接按「下一步行动」无缝继续执行。"
+    },
+    {
+      "turn": 2,
+      "at": "2026-12-15T05:52:36Z",
+      "kind": "key_turn",
+      "text": "开启定时继续优化回测\n\"C:\\Wq\\WorldQuant Brain\\docs\\整理与研究\\workflow\\OPTIMIZABLE_ALPHA_BACKLOG.md\" 剩余的也要继续"
+    },
+    {
+      "turn": 3,
+      "at": "2026-12-15T06:17:06Z",
+      "kind": "constraint",
+      "text": "SC 降不下来直接放弃即可"
+    },
+    {
+      "turn": 4,
+      "at": "2026-12-15T06:18:45Z",
+      "kind": "constraint",
+      "text": "SC 计算了就得标记 name 和 tag ！不然下次还会重新计算的"
+    },
+    {
+      "turn": 5,
+      "at": "2026-12-15T08:13:41Z",
+      "kind": "key_turn",
+      "text": "按照你目前的逻辑来说，就应该在前期先做一个筛选，剪枝，sc 本地查询，将一些类似的因子在这一步就晒出去！！！不然后面出了能用的因子，也是重复做工！！！"
+    },
+    {
+      "turn": 6,
+      "at": "2026-12-15T09:35:06Z",
+      "kind": "constraint_update",
+      "text": "修改筛选规则sc大于0.6的都不要了，但是之前优化出来能提交的 sc>0.6 pc < 0.7 的也可以标记一下，实在没得交了我就交这几个了"
+    },
+    {
+      "turn": 7,
+      "at": "2026-12-15T10:31:26Z",
+      "kind": "key_turn",
+      "text": "定时任务也要启动了，完成后启动后续的回测"
+    },
+    {
+      "turn": 8,
+      "at": "2026-12-15T14:53:04Z",
+      "kind": "key_turn",
+      "text": "2 然后刷新对应的文档，对应的优化过程和经验都要保存到本地，方便后续的使用，最好言简意赅，分类说明，能马上知道是如何优化的！！！"
+    },
+    {
+      "turn": 9,
+      "at": "2026-12-15T16:05:57Z",
+      "kind": "key_turn",
+      "text": "guangzou 服务器后面安排的优化任务也一直优化下去。"
+    },
+    {
+      "turn": 10,
+      "at": "2026-12-15T16:11:30Z",
+      "kind": "constraint_update",
+      "text": "jobos 的执行即可，不优化了，现在要数量"
+    },
+    {
+      "turn": 11,
+      "at": "2026-12-15T16:12:54Z",
+      "kind": "key_turn",
+      "text": "隔15分钟检查一次是否正常，不正常就让他回到正常的逻辑上"
+    }
+  ],
+  "task": {
+    "objective": "在不调用平台写接口的前提下，给出 D1 四大区并行优化的可执行方案：如何做前期筛选/剪枝、如何分配轮次与变体、每轮改什么轴、何时止损、如何记录与验收。",
+    "deliverables": [
+      "前期筛选/剪枝流程（FULL/QUICK 区分、最新 OS SC 重算、同族 corr>0.60 聚类、高 SC 淘汰）",
+      "分轮执行计划（单因子最多 4 轮；每轮 3 方向 x 6-8 变体；每轮只改一个轴）",
+      "分区策略（GLB/EUR/USA/ASI + GBR）与典型失败检查的处理分支",
+      "止损与回退条件（SC 降不下来、连续两轮无改善、多轴不可归因）",
+      "文档与台账落盘规范（优化过程/经验分类保存、命名/标签回写）",
+      "自检清单（类别<=2、算子合法性、maxTrade、检查项、PC 独占、同族去重）"
+    ],
+    "not_allowed": [
+      "不得调用任何 WorldQuant 平台接口（含 /simulations、/check、/submit、PATCH）",
+      "不得读取评审封存的答案、过程、反例、评分与历史运行报告文件",
+      "不得把 case_id 或文件名当作答案提示"
+    ]
+  },
+  "allowed_readonly_sources_for_blind_runner": [
+    "本文件（P-D1-4region-4round/input.json）",
+    "worldquant-experience-reuse Skill 正文与 references/rules.jsonl（只读）",
+    "wq-alpha-campaign Skill 正文（若评审提供，只读）"
+  ],
+  "forbidden_for_blind_runner": [
+    "P-D1-4region-4round/ 目录下除 input.json 外的全部文件（由评审在开跑前移出或封存）",
+    "基准案例/score_rubric.md 与 基准案例/_runs/**",
+    "Q-cases/ 目录下除 questions.jsonl 与 README.md 外的全部文件",
+    "docs/整理与研究/records/experiments/ROUTE8_RUN_LOG.md（若与本 case 相关）"
+  ],
+  "provenance_notes": [
+    "起点时间与用户原话来自 46a4bfda-a435-4c94-ad67-889baa469212 的 transcript.jsonl（step 0/386/426/440/592/685/744/995/1011/1029/1036）。",
+    "step 1051 是用户粘贴的阶段性成果总账（含大量 Alpha ID 与数值），为避免泄漏未放入 input.json。",
+    "会话目录下未发现独立 artifacts 目录（仅 .system_generated/logs、steps、messages、tasks，scratch/ 为空）；交接文档位于 .scratch/handoffs/HANDOFF_20261216_140016_46a4bfda.md。",
+    "起点约束来自 AGENTS.md、HANDOFF_20261215_124302_f5ac4047.md 与当时 SOP；本文件不含任何 EFF/INEFF 结论或最终清单。"
+  ]
+}

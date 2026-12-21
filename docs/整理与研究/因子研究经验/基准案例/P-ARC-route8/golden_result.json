@@ -1,0 +1,123 @@
+{
+  "case_id": "P-ARC-route8",
+  "case_type": "P",
+  "visibility": "golden_only",
+  "generated_at": "2026-12-21T16:30:00+08:00",
+  "final_result": {
+    "route7_isolation": {
+      "inactive_units_verified": 4,
+      "windows_tasks_disabled": 3,
+      "drain_result": "4 批在途 ROLL-5-USA 回收后 PAUSED；仍余 1 条 RESULTS_UNOBSERVED 遗留",
+      "baseline_ny_day": "2026-12-16",
+      "baseline_used": 232
+    },
+    "offline_prototype": {
+      "demo_parents": 8,
+      "demo_children": 16,
+      "research_states": 6,
+      "refinement_round_cap": 6,
+      "isolated_copy_tests": "376/376 原有 + ARC 61/61 + 护栏 4/4 = 437 passed",
+      "network_calls": 0
+    },
+    "online_pilots": [
+      {
+        "id": "pilot_20261216_01",
+        "mode": "array",
+        "planned": "2 批 x 8 父本",
+        "result": "ERROR / 16 子项 CANCELLED / 0 额度",
+        "root_cause": "REGION_AGNOSTIC 数组 POST 不支持"
+      },
+      {
+        "id": "probe_single_object",
+        "mode": "single",
+        "result": "父本 j2PEK8LE + 4 子本正常完成",
+        "root_cause": "证明单对象 POST 可用"
+      },
+      {
+        "id": "pilot_20261216_02",
+        "mode": "serial",
+        "planned": "2 批",
+        "result": "Batch 1 8 父/28 子全部 COMPLETE，但 normalize 匹配异常 -> UNCERTAIN；Batch 2 未派发",
+        "best_child": "QPNJ8bgQ USA/TOP1000 Sh=0.76 Fit=0.81",
+        "quota": "264 = 232 + 32（4 探测 + 28 子本）",
+        "root_cause": "sim.settings 缺 simulationMode，未合并 parent_data.settings"
+      },
+      {
+        "id": "pilot_20261216_03",
+        "mode": "concurrent",
+        "result": "16 父本 / 54 子本 COMPLETED_FULL / READY / failed=0",
+        "pass_2r_3r_4r": "0/0/0",
+        "double2": 0,
+        "best_child": "analyst69 6XoVqxA7 GLB/TOPDIV3000 2rXzZEKJ Sh=1.16 Fit=0.60",
+        "quota": "264 + 54 = 318（账实一致）",
+        "concurrency_observed": "4+2=6 子槽 OK；3+4=7 与 4+4=8 触发 429 CONCURRENT_SIMULATION_LIMIT_EXCEEDED"
+      }
+    ],
+    "daemon_v1": {
+      "batches_1_to_4": {
+        "parents": 32,
+        "failed": 0,
+        "best_sharpe": 1.47,
+        "best_alpha": "xA28150w",
+        "platform_ny_activity_after_b4": 430
+      },
+      "batch1": {
+        "parents": 8,
+        "children": 27,
+        "pass": "0/0/0",
+        "best_child": "6XoVpjNL GLB/TOPDIV3000 mL0R5mK6 Sh=0.65"
+      },
+      "batch6": {
+        "parents": 8,
+        "children": 27,
+        "highlights": [
+          "GrKAZYdJ GLB Sh=3.10/Fit=2.50 & ASI Sh=2.82/Fit=2.59（双2）",
+          "j2PR719e EUR Sh=2.49/Fit=2.38",
+          "j2PR7V79 四区全正 GLB Sh=3.01"
+        ],
+        "ledger_state": "HALTED_UNCERTAIN -> 只读 reconcile 一次 -> RESULTS_UNOBSERVED；v1 账本 48 条父本不可变归档",
+        "root_cause": "proven_anchors cov<0.50 静默丢区导致预估 3 区 vs 实际 4 区"
+      }
+    },
+    "anchors": {
+      "total": 60,
+      "by_region": {
+        "GLB": 13,
+        "USA": 7,
+        "ASI": 20,
+        "EUR": 20
+      },
+      "by_universe": {
+        "LARGE": 40,
+        "MEDIUM": 8,
+        "SMALL": 12
+      },
+      "v2_revalidation": "kept=60 / dropped=0；修正 3 处缺区（other335 4bb4dd12 3->4 区；model30 f6f620cb 与 a94bba51 2->4 区）"
+    },
+    "capacity_and_tests": {
+      "wds_priors": {
+        "datasets": 183,
+        "fields": 11894
+      },
+      "runway_estimate": "5-8 天（按前 30 集 36.7% 命中率推算）",
+      "local_tests": [
+        "101 passed（守护升级）",
+        "102 passed（Batch5 恢复）",
+        "110 passed（v1 Batch6 修复）",
+        "104 passed（v4 首批）"
+      ],
+      "env_scan": "AST & security scan passed (121 Python files)"
+    },
+    "later_repo_verified": {
+      "v3_batch13": "8 父本 / 28 子本 COMPLETE；vRpeqOnG 预期 4 区实得 ASI/EUR/USA -> RESULTS_UNOBSERVED；封存 seed",
+      "v4_batch1": "8 父本 / 30 实际消耗；other327 缺 GLB -> REGION_MISMATCH_SKIPPED 封存 1 个，正常 7 个；v4 继续运行",
+      "note": "v3/v4 记录来自 ROUTE8_RUN_LOG.md 2026-12-19 节，超出 cb468e45/e5d9168a 两会话范围，仅作仓库交叉核实"
+    }
+  },
+  "provenance_notes": [
+    "cb468e45-65db-4a0a-b58a-64c674dfc5a3 与 e5d9168a-208c-43c8-9873-5fbe35e4e147 的会话目录下仅发现 .system_generated/logs/transcript(.jsonl/_full.jsonl)、steps/*/output.txt、messages/*.json、tasks/；两个会话的 scratch/ 均为空，未发现独立 artifacts 目录。",
+    "HANDOFF_20261216_174115_cb468e45.md 存在于仓库 .scratch/handoffs/；其内容与 transcript step 1047 之后的收口一致。",
+    "平台限制（数组 POST 失败、6 子槽上限、sim.settings 缺 simulationMode、cov<0.50 丢区、RA_PARENT PC 返回 HTTP 400）来自 ROUTE8_RUN_LOG.md 与 HANDOFF_20261218_132440_1470435d.md / OPTIMIZATION_LEDGER.json#EFF-98；其中 RA_CHILD PC 与 13:00-15:00 跳过窗口是 2026-12-18 的后续发现，不写入 input.json。",
+    "v3/v4 的 2026-12-19 记录超出指定两会话范围，已在 golden_result.json 中单独标注 later_repo_verified。"
+  ]
+}

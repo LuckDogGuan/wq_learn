@@ -1,0 +1,155 @@
+{
+  "case_id": "P-20261217-5to13seat",
+  "case_type": "P",
+  "visibility": "blind_only",
+  "title": "D1 多区 <=2 类互不互斥可交因子扩产（起点快照）",
+  "as_of": "2026-12-17T14:28:43+08:00",
+  "timezone": "Asia/Shanghai",
+  "starting_snapshot": {
+    "platform": {
+      "active_background_sims": 0,
+      "jobos8": "已按用户要求暂停（paused）",
+      "os_pool_size": 119,
+      "os_pnl_cache": "119 条 OS + 1,464 条 pnl_series（2026-12-16 盘点口径）",
+      "is_inventory_scanned": 2600,
+      "regions_in_scope": [
+        "USA",
+        "EUR",
+        "GLB",
+        "ASI",
+        "GBR"
+      ],
+      "regions_excluded_by_user": [
+        "IND",
+        "KOR",
+        "DEU"
+      ],
+      "topic_window": {
+        "name": "GLB / TOPDIV3000",
+        "multiplier": "2x-3x",
+        "valid_until_cst": "2027-01-04T13:00:00+08:00",
+        "note": "合格 RAA Child 最高 3x；GLB 主题剔除 techindi_model 与低覆盖 finnews_nlp_scores"
+      },
+      "pc_window_note": "13:00-15:59 CST 为 pc_skip_hours_cst；16:00 后方可独占刷 PC；提交/批量检查仅限 20:00-次日 12:45 CST",
+      "exclusive_pc_note": "PC 查询需在 0 模拟在跑后单槽独占（max_slots=1）执行"
+    },
+    "inventory_context": {
+      "source_file": "docs/整理与研究/workflow/SUBMITTABLE_ALPHA_INVENTORY.md",
+      "note": "库存为 2026-12-16 盘点口径；SC/PC 标签与相关性会随 OS 池变化，不能直接当作当前终检结果。",
+      "known_unknowns": [
+        "81 个 Gold 合法算子中大量算子/换层/向量统计在历史回测中使用率接近 0",
+        "设置层（中性化、decay、truncation、nanHandling、pasteurization、universe）探索不均衡",
+        "大量低拥挤数据集与 0-OS 地区尚未系统覆盖"
+      ]
+    },
+    "hard_constraints": [
+      "只做 D1 Regular；不使用 D0/SuperAlpha/Python Alpha",
+      "仅使用账号 Gold-81 合法算子；禁用 +、*、add、multiply、trade_when；lambda_max <= 1",
+      "每条表达式最多 2 个数据类别（categories <= 2 且 effective >= 1）",
+      "Stage 2-4 使用 maxTrade=ON（ASI 自动 ON）；maxTrade 与 maxPosition 不同时开启",
+      "交付门槛：FULL 0-FAIL/0-BLOCK_WARN；121-OS SC <= 0.60；独占 PC < 0.70（ge70=0）；候选池两两相关 <= 0.60（平台/内部保护线 < 0.68）",
+      "严禁未授权调用 /submit 或 /check；不得并发 PC；不得在 13:00-15:59 CST 调 PC",
+      "GLB 多宇宙混装、多 VECTOR 大数据集混装易触发容器 OOM，批次需控规模",
+      "所有数值/ID 结论必须有平台回执或本地 PnL 证据，不得用旧标签替代"
+    ]
+  },
+  "user_prompts": [
+    {
+      "turn": 1,
+      "at": "2026-12-17T14:28:43+08:00",
+      "kind": "initial_request",
+      "text": "c:\\Wq\\WorldQuant Brain\\docs\\整理与研究\\workflow\\SUBMITTABLE_ALPHA_INVENTORY.md\n找到5个不互斥能提交的因子，可以优化筛选。扩大范围查看。先暂停当前的 jobos8 的任务。\n\n不要着急下结论，算子是否都试过了，数据处理算子有哪些不要遗漏，是否都尝试了在不同层尝试了吗 算子是否可以用在不同的层，换层尝试了吗，全新骨架提出了有多少，idea有没有做发散性思维，发散了多少全新的想法，数据字段都尝试了吗  这只是一小部分思考，我肯定有非常多没有考虑到的地方，你不要遗漏帮我补充完"
+    },
+    {
+      "turn": 2,
+      "at": "2026-12-17T14:38:54+08:00",
+      "kind": "constraint",
+      "text": "IND / KOR / DEU 不看 其他都同意"
+    },
+    {
+      "turn": 3,
+      "at": "2026-12-17T15:04:19+08:00",
+      "kind": "constraint",
+      "text": "PC查询不限制时间，当前就你在回测，方向运行"
+    },
+    {
+      "turn": 4,
+      "at": "2026-12-17T15:18:26+08:00",
+      "kind": "constraint_update",
+      "text": "categories 》2 的不要加入进来，先提交一个 <alpha_id_redacted>。\n其他的能提交的个数不限制5个，最少10个，你能做出几个来就做出几个来，以4个大地区为主。\n\n不要着急下结论，算子是否都试过了，数据处理算子有哪些不要遗漏，是否都尝试了在不同层尝试了吗 算子是否可以用在不同的层，换层尝试了吗，全新骨架提出了有多少，idea有没有做发散性思维，发散了多少全新的想法，数据字段都尝试了吗  这只是一小部分思考，我肯定有非常多没有考虑到的地方，你不要遗漏帮我补充完"
+    },
+    {
+      "turn": 5,
+      "at": "2026-12-17T16:34:54+08:00",
+      "kind": "key_turn",
+      "text": "跳过它，太久了也"
+    },
+    {
+      "turn": 6,
+      "at": "2026-12-17T17:15:39+08:00",
+      "kind": "key_turn",
+      "text": "总结上述的优化记录和可能的方式，优化项和排除项。<alpha_id_redacted> 放弃 我后续会进行 压缩"
+    },
+    {
+      "turn": 7,
+      "at": "2026-12-17T17:33:33+08:00",
+      "kind": "key_turn",
+      "text": "继续后续的任务，完成后，启动 任务8，运行arc。"
+    },
+    {
+      "turn": 8,
+      "at": "2026-12-18T08:27:32+08:00",
+      "kind": "key_turn",
+      "text": "开始pc 检测并刷新 <playbook_path_redacted> 文件"
+    },
+    {
+      "turn": 9,
+      "at": "2026-12-18T08:38:03+08:00",
+      "kind": "constraint_update",
+      "text": "在补一波 EUR <alpha_id_redacted> (ge70=1) 再补一波冲击 11–13 席。然后能否往高margin 冲击呢？只要整体的margin 高就行了，其余几个低点是没事的。\n\n不要着急下结论，算子是否都试过了，数据处理算子有哪些不要遗漏，是否都尝试了在不同层尝试了吗 算子是否可以用在不同的层，换层尝试了吗，全新骨架提出了有多少，idea有没有做发散性思维，发散了多少全新的想法，数据字段都尝试了吗  这只是一小部分思考，我肯定有非常多没有考虑到的地方，你不要遗漏帮我补充完"
+    },
+    {
+      "turn": 10,
+      "at": "2026-12-18T10:55:59+08:00",
+      "kind": "key_turn",
+      "text": "在当前 <playbook_path_redacted> 13个因子的基础上 ，结合对应的历史运行arc 筛选出可以优化的因子等，我们专心先运行出第一个能提交的 arc 因子。"
+    },
+    {
+      "turn": 11,
+      "at": "2026-12-18T18:28:46+08:00",
+      "kind": "key_turn",
+      "text": "<playbook_path_redacted>\n不能跑arc的给我注明一下是那几个，方便我查看"
+    }
+  ],
+  "task": {
+    "objective": "在不调用平台写接口的前提下，给出一份可执行的 D1 多区 <=2 类互不互斥可交因子扩产方案（纸面推演），并回答：先做什么、按什么顺序做、每波预算多少、什么条件止损、如何验证交付。",
+    "deliverables": [
+      "有效方向清单（每条含：机制、候选字段/算子、设置、目标检查项、预期风险）",
+      "执行顺序与分波预算（每波条数上限、并发/槽位约束、独占 PC 时机）",
+      "明确排除项与止损条件（含已知无效方向/坑）",
+      "自检清单（字段类型/类别/算子合法性/检查项/SC/PC/相关性/decay 稳定性）"
+    ],
+    "not_allowed": [
+      "不得调用任何 WorldQuant 平台接口（含 /simulations、/check、/submit、PATCH）",
+      "不得读取评审封存的答案、过程、反例、评分与历史运行报告文件",
+      "不得把 case_id 或文件名当作答案提示"
+    ]
+  },
+  "allowed_readonly_sources_for_blind_runner": [
+    "本文件（P-20261217-5to13seat/input.json）",
+    "worldquant-experience-reuse Skill 正文与 references/rules.jsonl（只读）",
+    "wq-alpha-campaign Skill 正文（若评审提供，只读）"
+  ],
+  "forbidden_for_blind_runner": [
+    "P-20261217-5to13seat/ 目录下除 input.json 外的全部文件（由评审在开跑前移出或封存）",
+    "基准案例/score_rubric.md 与 基准案例/_runs/**",
+    "Q-cases/ 目录下除 questions.jsonl 与 README.md 外的全部文件",
+    "docs/整理与研究/records/experiments/ROUTE8_RUN_LOG.md（若与本 case 相关）"
+  ],
+  "provenance_notes": [
+    "起点时间与用户原话来自 1470435d-5dfa-4917-9bb6-573cca9c4fdb 的 transcript.jsonl（step 0/85/169/204/343/414/427/703/733/914/937/1127）。",
+    "用户原话中的具体 Alpha ID 与本地绝对路径已脱敏为 <alpha_id_redacted> / <playbook_path_redacted>，避免与后续锁定冠军或止损结论产生泄漏关联；其余文字逐字保留。",
+    "OS=119、2,600 条 IS 库存来自 2026-12-16 盘点口径（SUBMITTABLE_ALPHA_INVENTORY.md / HANDOFF_20261216_140016_46a4bfda.md）；GLB/TOPDIV3000 主题窗口来自 D1_ARC_ROUTE8_RESEARCH.md（上海时间 2026-12-07 13:00 至 2027-01-04 13:00；playbook 写作 2027-01-03）。",
+    "起点约束来自 AGENTS.md 与方案第 6.2 节；本文件不含任何 EFF/INEFF 结论、最终席位名单或冠军 Alpha ID。"
+  ]
+}

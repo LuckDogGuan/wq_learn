@@ -1,0 +1,259 @@
+{
+  "case_id": "P-D1-4region-4round",
+  "case_type": "P",
+  "visibility": "golden_only",
+  "generated_at": "2026-12-21T16:30:00+08:00",
+  "final_result": {
+    "session_end_state": {
+      "as_of_cst": "2026-12-16T14:00:22+08:00",
+      "useful_live": 3,
+      "useful_ids": [
+        "6XZ50alp",
+        "LL82Y1EL",
+        "1Yjer68J"
+      ],
+      "useful_regions": {
+        "GLB": 1,
+        "EUR": 1,
+        "GBR": 1
+      },
+      "sc60_backup": 27,
+      "note": "会话中期曾盘点 16 条 Useful + 25 条 SC60_BACKUP，后经阻塞 Warning 清洗与同族降标收敛为 3 条 Useful + 27 条 SC60_BACKUP"
+    },
+    "inventory_funnel": {
+      "is_alphas_total": 2600,
+      "quick_only_excluded": 147,
+      "fail_or_block_warn_excluded": 1952,
+      "sc_ge_070_excluded": 171,
+      "full_net_candidates": 330,
+      "full_net_by_region": {
+        "USA": 94,
+        "GBR": 98,
+        "EUR": 76,
+        "GLB": 52,
+        "ASI": 10,
+        "IND": 0
+      },
+      "os_pool_size": 119,
+      "pnl_series_local": 1464
+    },
+    "rounds": {
+      "round_cap_per_factor": 4,
+      "directions_per_round": 3,
+      "variants_per_direction": "6-8",
+      "observed_rounds": "R1..R22+（日志出现第 22 轮队列）",
+      "tier_split": {
+        "Tier-A_PC_RESCUE": 27,
+        "Tier-B_1FAIL": 30,
+        "Tier-C_0FAIL_quality": 30
+      },
+      "examples": [
+        {
+          "batch": "S3-R14-USA-C5-SHRT29-R2OF4",
+          "result": "USA shrt29 x crq1 8 变体 Sharpe 封顶 1.47，未破 1.58"
+        },
+        {
+          "batch": "S3-R12-EUR-A19A25-R4OF4",
+          "result": "满 4 轮最优 rKN1ApNd 1.73/0.98/11.59bp（F 差 0.02），止损结案"
+        },
+        {
+          "batch": "S3-R21-EUR-B12",
+          "result": "AUTO-PC-B 收尾中；同簇更高 Margin/双 2 升级、旧冠军降 SC_PASS"
+        },
+        {
+          "batch": "ASI B-30 R4/4",
+          "result": "满 4 轮最优 2.46/1.10 仍卡 IS_LADDER_SHARPE=1.58，退库"
+        }
+      ]
+    },
+    "mid_session_inventory_16_useful": [
+      {
+        "alpha_id": "6XZ50alp",
+        "region": "GLB",
+        "s": 2.11,
+        "f": 1.5,
+        "tvr_pct": 8.5,
+        "margin_bp": 15.02,
+        "sc": 0.44,
+        "pc": 0.661,
+        "setting": "RAM d=10"
+      },
+      {
+        "alpha_id": "omRxR3d6",
+        "region": "GLB",
+        "s": 2.22,
+        "f": 1.62,
+        "tvr_pct": 9.3,
+        "margin_bp": 14.43,
+        "sc": 0.459,
+        "pc": 0.669,
+        "setting": "RAM d=10"
+      },
+      {
+        "alpha_id": "0mNOmQw2",
+        "region": "GLB",
+        "s": 1.92,
+        "f": 1.3,
+        "tvr_pct": 10.9,
+        "margin_bp": 10.43,
+        "sc": 0.347,
+        "pc": 0.614,
+        "setting": "RAM d=18（后因 EMEA 阻塞 Warning 降 BLOCK_WARN）"
+      },
+      {
+        "alpha_id": "RRlRjrez",
+        "region": "GLB",
+        "s": 2.27,
+        "f": 1.59,
+        "tvr_pct": 15.3,
+        "margin_bp": 9.75,
+        "sc": 0.52,
+        "pc": 0.686,
+        "setting": "RAM d=10"
+      },
+      {
+        "alpha_id": "A1r1lzrd",
+        "region": "EUR",
+        "s": 1.91,
+        "f": 1.11,
+        "tvr_pct": 8.3,
+        "margin_bp": 10.08,
+        "sc": 0.453,
+        "pc": 0.686,
+        "setting": "FAST d=5 mt=ON（后因 Ladder Warning 降 BLOCK_WARN）"
+      },
+      {
+        "alpha_id": "3qG2jvNQ",
+        "region": "EUR",
+        "margin_bp": 8.96,
+        "sc": 0.609,
+        "note": "后移入 SC60_BACKUP"
+      },
+      {
+        "alpha_id": "LL82Y1EL",
+        "region": "EUR",
+        "margin_bp": 8.16,
+        "note": "最终 Useful 之一"
+      },
+      {
+        "alpha_id": "gJr5xGRe",
+        "region": "EUR",
+        "margin_bp": 8.03,
+        "note": "同族降 SC_PASS"
+      },
+      {
+        "alpha_id": "pwWpnYKo",
+        "region": "EUR",
+        "margin_bp": 6.56,
+        "note": "同族降 SC_PASS"
+      },
+      {
+        "alpha_id": "np6XlP13",
+        "region": "EUR",
+        "margin_bp": 5.92,
+        "note": "同族降 SC_PASS"
+      },
+      {
+        "alpha_id": "RR5vNj1e",
+        "region": "EUR",
+        "margin_bp": 4.58,
+        "note": "同族降 SC_PASS"
+      },
+      {
+        "alpha_id": "zqAL3P8G",
+        "region": "EUR",
+        "margin_bp": 4.57,
+        "note": "同族降 SC_PASS"
+      },
+      {
+        "alpha_id": "9q8NOpe2",
+        "region": "ASI",
+        "s": 2.45,
+        "f": 1.48,
+        "tvr_pct": 9.7,
+        "margin_bp": 9.36,
+        "sc": 0.452,
+        "pc": 0.614,
+        "setting": "RAM d=2（后因 Ladder Warning 与 SC=0.882 降 BLOCK_WARN）"
+      },
+      {
+        "alpha_id": "ake59101",
+        "region": "ASI",
+        "s": 2.91,
+        "f": 1.78,
+        "tvr_pct": 10.7,
+        "margin_bp": 8.76,
+        "sc": 0.472,
+        "pc": 0.673,
+        "setting": "FAST d=2（后因新 OS 撞车 SC=0.917 降 SC_IS_HIGHT）"
+      },
+      {
+        "alpha_id": "1Yjer68J",
+        "region": "GBR",
+        "s": 2.21,
+        "f": 1.28,
+        "margin_bp": 6.66,
+        "sc": 0.493,
+        "pc": 0.685,
+        "note": "最终 Useful 之一"
+      },
+      {
+        "alpha_id": "rKdK3gKd",
+        "region": "GBR",
+        "s": 1.75,
+        "f": 1.01,
+        "margin_bp": 6.65,
+        "sc": 0.178,
+        "pc": 0.553,
+        "note": "后因 SC=0.648 移入 SC60_BACKUP"
+      }
+    ],
+    "cleaning_actions": {
+      "blocking_warning_fake_useful": [
+        "A1r1lzrd",
+        "0mNOmQw2",
+        "9q8NOpe2"
+      ],
+      "sc_is_high": [
+        "ake59101"
+      ],
+      "moved_to_sc60_backup": [
+        "rKdK3gKd",
+        "3qG2jvNQ"
+      ],
+      "same_family_downgraded_to_sc_pass": [
+        "omRxR3d6",
+        "RRlRjrez",
+        "gJr5xGRe",
+        "pwWpnYKo",
+        "np6XlP13",
+        "RR5vNj1e",
+        "zqAL3P8G"
+      ]
+    },
+    "batches_20261216": {
+      "gz_roll_batches_completed": 393,
+      "by_region": {
+        "USA_S12": 206,
+        "IND_S12": 122,
+        "GBR_S12": 55
+      },
+      "ind_blacklist_skips": 3689,
+      "s34_not_meeting_threshold": [
+        "ROLL-4-USA",
+        "ROLL-5-GBR"
+      ],
+      "remaining_usa_s12_quick": 485,
+      "windows_autopilot": [
+        "08:10 S3-R26-ASI-RSK60 0/8 过",
+        "12:00 S3-R27-USA-RSK65 0/8 过，最高 S=1.43"
+      ]
+    }
+  },
+  "provenance_notes": [
+    "库存漏斗（2600/147/1952/171/330）、119 OS、1,464 pnl_series 与 16 条 Useful 明细来自用户 step 1051 粘贴的总账与 HANDOFF_20261216_140016_46a4bfda.md §2；该消息是用户粘贴，不是助手自算，数值按原文记录。",
+    "3 条最终 Useful、27 条 SC60_BACKUP、393 批、3,689 条 IND 黑名单跳过、485 条剩余 USA S12 QUICK、Autopilot 0/8 来自 HANDOFF_20261216_140016_46a4bfda.md §2/§3 与 transcript step 1389/1392。",
+    "16 条 Useful 表中部分 Alpha 仅给出 Margin/SC/PC，未给 S/F/TVR；本文件按原文保留空缺，未补造。",
+    "会话目录下未发现独立 artifacts 目录；交接文档位于 .scratch/handoffs/HANDOFF_20261216_140016_46a4bfda.md。"
+  ]
+}

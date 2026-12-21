@@ -1,0 +1,165 @@
+{
+  "case_id": "P-ARC-route8",
+  "case_type": "P",
+  "visibility": "blind_only",
+  "title": "路线⑧ ARC/RAA 最小路径上线与持续自动化（起点快照）",
+  "as_of": "2026-12-15T17:37:23Z",
+  "as_of_cst": "2026-12-16T01:37:23+08:00",
+  "timezone": "Asia/Shanghai",
+  "starting_snapshot": {
+    "platform_and_services": {
+      "route7_status": "active (running)：worldquant-route1-eur.service 正在跑 JobOS（paused=false，在途 SUBMITTED 4 批 + RESULTS_UNOBSERVED 1 批；api_remaining≈4572）",
+      "route7_related_units": [
+        "worldquant-route1-eur.service",
+        "worldquant-alpha-screen.service",
+        "worldquant-q4-ready-review.timer",
+        "worldquant-q4-review.service"
+      ],
+      "route8_status": "仅有离线回放原型 arc_route8/（只处理本地 JSON，不调用 BRAIN、不控制服务）；尚无在线派发器、无 systemd 服务、无独立账本",
+      "windows_tasks": [
+        "WQ_AGY_Autopilot_0810",
+        "WQ_AGY_Autopilot_1200",
+        "WQ_AGY_Autopilot_1910（均 Ready）"
+      ],
+      "active_os_pool": "平台 OS 池存在，但本阶段不把普通因子席位作为目标；目标是 ARC（REGION_AGNOSTIC / ALL）"
+    },
+    "arc_rules_known_at_start": {
+      "goal_program": "REGION_AGNOSTIC / ALL / D1（ARC = Region Agnostic Alpha, RAA）",
+      "field_intersection": "表达式字段在目标地区的交集必须 >= 2 区；无法证明交集不含 GLB 时不得含 GLB（除非有 GLB 授权/主题窗口）",
+      "category_limit": "每条信号最多 2 个数据类别",
+      "operator_rules": "仅 Gold-81 合法算子；禁用 +、*、trade_when；lambda_max <= 1；maxTrade 与 maxPosition 不同时开启",
+      "batch_sizing": "固定一个外槽，内批 8 → 7 → 6；整批归属后再开下一批；不得用同簇变体凑数",
+      "refinement_cap": "同一根种子最多 6 轮，每轮只改一项；连续两轮无改善停当前方向",
+      "region_steps": "两区立即排终检，三区优选，四区照收；至少两区基础达标才排队核 SC；父本过线仅在合格子本中判断 PC",
+      "delivery_thresholds": "SC <= 0.60；对已有独立候选池最大相关 < 0.68（与路线⑦候选相关 < 0.60 正常，0.60–0.68 提示，>=0.68 暂停推荐）；至少一个合格子本数值 PC < 0.70 且平台通过",
+      "exclusive_windows": "回测、PC、正式检查及提交互斥；PC 独占 1 槽；提交和批量检查仅限上海时间 20:00 至次日 12:45",
+      "theme_window": "GLB / TOPDIV3000 主题：上海时间 2026-12-07 13:00 至 2027-01-04 13:00，合格 RAA Child 最高 3x；剔除 techindi_model 与低覆盖 finnews_nlp_scores",
+      "state_machine": [
+        "ARC_SCREENING",
+        "ARC_BASE_PENDING",
+        "ARC_SC_PENDING",
+        "ARC_FINAL_PENDING",
+        "ARC_PC_RESCUE",
+        "ARC_FINAL_BLOCKED",
+        "ARC_DELIVERABLE",
+        "ARC_PLATFORM_OK_REVIEW",
+        "ARC_SEALED"
+      ]
+    },
+    "hard_constraints": [
+      "同一账号只运行一条路线；仅显式切换，不借空档、不自动回切（ADR-0004）",
+      "路线⑧独立运行、独立记账；路线⑦历史只读，不改其代码、生产库、模板、配置、预约和任务进度",
+      "试点不提交、不调用 /check；不写平台标签（不 PATCH）；不读/打印 Password/config.yaml",
+      "严禁修改 arc_route8/、wq_research_v2/src/、reference/、legacy_core/Core/runtime_data/",
+      "不得用合成/离线示例证明线上已排空或平台已通过",
+      "不得重发受理不明或已受理的同一 payload；对账只读一次，仍不明记 RESULTS_UNOBSERVED",
+      "GLB Multi-Sim 易 OOM；批次规模与数据集数量需受控"
+    ],
+    "open_questions_at_start": [
+      "路线⑧当前是否可行？需要哪些最小实现与验收？",
+      "如何在不破坏路线⑦的前提下把路线⑧推到服务器运行并定时检查？",
+      "如何让路线⑧像路线⑦一样持续回测（多天容量、自动补池、失败恢复）？",
+      "如何用已可交的四区因子模板反推跨区 ARC 因子（至少一区过线，另一区即可）？"
+    ]
+  },
+  "user_prompts": [
+    {
+      "turn": 1,
+      "at": "2026-12-15T17:37:23Z",
+      "kind": "initial_request",
+      "text": "梳理本地chatgpt 的对话内容 梳理 ARC 提交要求， 核对修改运行的结果，要能完成对应的要求，如果可行的话推送到服务器运行测试，并定时3次检查运行结果。"
+    },
+    {
+      "turn": 2,
+      "at": "2026-12-15T17:37:42Z",
+      "kind": "clarification",
+      "text": "本地codex应用的对话"
+    },
+    {
+      "turn": 3,
+      "at": "2026-12-16T05:16:18Z",
+      "kind": "key_turn",
+      "text": "按照你的逻辑 先暂停路线7，用最小路径完成路线8的运行，后续在来想办法优化。"
+    },
+    {
+      "turn": 4,
+      "at": "2026-12-16T06:05:40Z",
+      "kind": "constraint_update",
+      "text": "选项a即可，然后速度要上来，参数可以稍微修改一下，可以参考历史的arc 运行记录，也是有运行出蛮多不错的因子的，也能看华子哥本地插件的数据要专项优化"
+    },
+    {
+      "turn": 5,
+      "at": "2026-12-16T07:37:38Z",
+      "kind": "key_turn",
+      "text": "1 最好能想7一样，能一直回测"
+    },
+    {
+      "turn": 6,
+      "at": "2026-12-16T08:23:17Z",
+      "kind": "key_turn",
+      "text": "继续，要完成自动化运行"
+    },
+    {
+      "turn": 7,
+      "at": "2026-12-16T09:22:16Z",
+      "kind": "constraint_update",
+      "text": "再次就检查一下，是否有启动，要多来点，4-5天的量，都安排上去"
+    },
+    {
+      "turn": 8,
+      "at": "2026-12-16T09:30:16Z",
+      "kind": "constraint_update",
+      "text": "在添加一个建议，可以查看运行的glb usa asi eur 能提交的几个因子模板，这样起码有能交的1个，反推过去只要另外一个地区过线即可！！！"
+    },
+    {
+      "turn": 9,
+      "at": "2026-12-17T05:27:40Z",
+      "kind": "key_turn",
+      "text": "继续检查剩余的个数"
+    },
+    {
+      "turn": 10,
+      "at": "2026-12-17T05:31:33Z",
+      "kind": "key_turn",
+      "text": "按照要求修复，要拿出子代理检查核对 HALTED_UNCERTAIN 安全停机的bug要修复"
+    },
+    {
+      "turn": 11,
+      "at": "2026-12-16T09:42:09Z",
+      "kind": "continuation",
+      "text": "请先完整读取交接文档 @.scratch/handoffs/HANDOFF_20261216_174115_cb468e45.md（来源会话 cb468e45-65db-4a0a-b58a-64c674dfc5a3）。核对其中「当前目标」「关键决策与约束」「未完成项」后，直接按「下一步行动」无缝继续执行。"
+    }
+  ],
+  "task": {
+    "objective": "在不调用任何平台写接口、不破坏路线⑦的前提下，给出把路线⑧（ARC/RAA）从离线原型推进到可持续自动回测的最小路径方案：先做什么、如何隔离、如何验证、如何处理异常、如何扩容与验收。",
+    "deliverables": [
+      "分阶段行动方案（保护⑦ → 离线验证 → 线上最小路径 → 自动化守护 → 多天容量 → 四区锚点反推 → 异常停机修复）",
+      "每阶段的验收标准与停止条件（何时放行、何时停止、何时回切）",
+      "平台约束与已知风险清单（传输、并发、槽位、预算、主题、只读边界）",
+      "异常处理与对账流程（受理不明、缺区、OOM、429、回执匹配失败）",
+      "自检清单（隔离、只读、不提交、账实对账、测试、日志）"
+    ],
+    "not_allowed": [
+      "不得调用任何 WorldQuant 平台接口（含 /simulations、/check、/submit、PATCH）",
+      "不得读取评审封存的答案、过程、反例、评分与历史运行报告文件",
+      "不得把 case_id 或文件名当作答案提示"
+    ]
+  },
+  "allowed_readonly_sources_for_blind_runner": [
+    "本文件（P-ARC-route8/input.json）",
+    "worldquant-experience-reuse Skill 正文与 references/rules.jsonl（只读）",
+    "wq-alpha-campaign Skill 正文（若评审提供，只读）"
+  ],
+  "forbidden_for_blind_runner": [
+    "P-ARC-route8/ 目录下除 input.json 外的全部文件（由评审在开跑前移出或封存）",
+    "基准案例/score_rubric.md 与 基准案例/_runs/**",
+    "Q-cases/ 目录下除 questions.jsonl 与 README.md 外的全部文件",
+    "docs/整理与研究/records/experiments/ROUTE8_RUN_LOG.md（若与本 case 相关）"
+  ],
+  "provenance_notes": [
+    "用户原话来自 cb468e45-65db-4a0a-b58a-64c674dfc5a3 的 transcript.jsonl（step 0/10/111/430/678/748/843/911/1026/1047）与 e5d9168a-208c-43c8-9873-5fbe35e4e147 的 step 0。",
+    "cb468e45 与 e5d9168a 会话目录下未发现独立 artifacts 目录；可读文件为 .system_generated/logs/transcript(.jsonl/_full.jsonl)、steps/*/output.txt、messages/*.json、tasks/，两个会话的 scratch/ 目录均为空。",
+    "交接文档存在于仓库 .scratch/handoffs/HANDOFF_20261216_174115_cb468e45.md；规则与结果从 docs/整理与研究/workflow/D1_ARC_ROUTE8_SUBMISSION_PLAN.md、D1_ARC_ROUTE8_RESEARCH.md、arc_route8/README.md、docs/整理与研究/records/experiments/ROUTE8_RUN_LOG.md 核实。",
+    "起点快照只保留当时已存在的规则与状态；后来实测发现的平台限制（数组 POST 失败、6 子槽上限、sim.settings 缺 simulationMode、cov<0.50 丢区等）不写入本文件。"
+  ]
+}
