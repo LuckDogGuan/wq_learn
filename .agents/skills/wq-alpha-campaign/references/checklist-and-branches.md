@@ -65,7 +65,7 @@
 - [ ] 分布塑形尝试数：`quantile(gaussian)` ____；`quantile(cauchy)` ____；`tail` ____；`signed_power` ____；`scale` ____；`winsorize` ____；`normalize` ____；是否检查保序变换放在 `quantile` 前导致冗余（INEFF-92）：____。
 - [ ] 融合骨架尝试数：`min` ____；`max` ____；`subtract` ____；`divide` ____；`vector_neut` ____；`group_backfill 配 group_zscore` ____；`bucket` 配 `densify` ____；`if_else` ____；SW-02 ____；SW-07 ____；是否已摆脱单一 `min`：____。
 - [ ] 动态换手尝试数：`ts_target_tvr_decay` ____；`ts_target_tvr_hump` ____；`hump` ____；是否只包在有界信号（gaussian/tail/signed_power）外层：____；`target_tvr` 尝试值：____；是否避开 cauchy 外层与 ASI 0.04：____。
-- [ ] 类别与合规：每条有效类别数不超过 2：____；GLB 是否只在主题 opt-in 或用户要求时跑：____；全部过 ExprValidator：____；`lambda_max <= 1`：____；无禁用语法：____。
+- [ ] 类别与合规：每条有效类别数不超过 2：____；GLB 是否只在主题 opt-in 或用户要求时跑：____；全部过 ExprValidator：____；`lambda_max <= 1`：____；无禁用语法（只禁 `+`、`*`、`add`、`multiply`、`trade_when`；`/` 不是禁用算子）：____；未读取/打印 `Password/`：____。
 - [ ] 本轮 consult 调用：____ 次；被否决的规则/原因：____；标记为待复验的边界：____。
 
 ## 2. 情况判断与处理分支表
@@ -141,6 +141,18 @@
 |---|---|---|
 | 存量 16–34bp 高 Margin 裸因子（≤8 算子、≤3 字段，PPA 形态） | 先核对 PPA 资格与当前 Power Pool 规则；先新鲜独占 PC，再决定是否重建为 RA；`ge70` 大直接止损，不占席位；注意 PPA SC 不低于 0.50 时可能出现伪 Prod Correlation FAIL（AGENTS.md） | `P0Prn02J`（ASI 34.1bp, S=1.82 F=1.61, SC=0.344）→ PC=0.8235 ge70=85 ge80=5；`j2VNLJNW`（ASI 24.8bp, S=1.59 F=1.12, SC=0.366）→ PC=0.8823 ge70=258 ge80=34；`e71Kn6Wg`（ASI 16.6bp, S=1.78 F=1.16, SC=0.354）→ PC=0.7593 ge70=22；`88GdMGNX`（ASI 17.7bp, S=2.21 F=1.91, SC=0.387）→ PC=0.9789 ge70=969；`0mRzbmRq`（USA M=11.6bp, SC=0.520/0.558）→ PC=0.811 ge70=341；重建 RA `omJAbAlm`（M=13.3bp）仍 PC=0.7989 ge70=186 |
 
+### 2.11 三档分层、优先级与 1-FIX 单轴精准抢救（仅差 1 项检查）
+
+| 档位 | 入档条件 | 首选动作 | 止损 |
+|---|---|---|---|
+| `PC_RESCUE` | 0-FAIL 且 SC 合格；PC 临界或高收益近线 | 先减后加 R1→R2（`signed_power` 提幂、`quantile(gaussian)`、换中性化、SW-02 换层），再 R3 换腿/残差 | `ge70` 大或 max>0.80；或两轮无改善 |
+| `1-FAIL` | 仅 1 项 check 失败且其余指标有余量 | 1-FIX 菜单，每因子只改 1 个杠杆 | 换 2 个杠杆仍失败或引发新失败 |
+| `0-FAIL` 提质 | 0-FAIL 且 0-BLOCK_WARN（阻塞 Warning 视同 FAIL） | 向 Double-2/高 Margin/未点亮金字塔/更低相关提质 | 提质丢掉 0-FAIL 则回退母本 |
+
+- 优先级：高收益近线 > 未点亮金字塔（按平台当前金字塔分布实时读取，不写死名单）> 其余；同层先做可直接转 PC 的候选。
+- 1-FIX 菜单（一次一轴，保留母本对照）：① adv20 门控（`if_else`/`bucket`/`densify` 门控低流动性段，不用乘性/加性运算）；② 换 universe（先单测池作用）；③ 换中性化（STATISTICAL/RAM/FAST/COUNTRY/SUBINDUSTRY 单轴）；④ ATOM→RA（单集拼第 2 类转多集 RA，先复核 ATOM/RA 检查项不对称）；⑤ 换层（SW-01..SW-10 单次换位）。
+- 轮次纪律：单因子 4 轮制（R1 减法/中性化/decay → R2 非线性/平滑 → R3 换腿/残差 → R4 组合冲刺），每轮不超过 3 方向 × 6–8 变体；满 4 轮或连续两轮无改善止损。
+
 ## 3. 失败做法与用户纠正清单
 
 ### 3.1 失败做法（做法 | 原因与真实反例 | 正确做法）
@@ -162,6 +174,11 @@
 | 用 QUICK、旧 PC 或历史标签当终检 | 2,406 条历史候选重算最新 OS 池后 SC=0.978–0.9997 撞车（INEFF-91） | 必须 FULL、最新 OS 池重算 SC、新鲜独占 PC |
 | 一轮同时改多个参数/多轴 | 多轴变更无法归因（INEFF-71） | 固定基线，单轴对照，合并变体补拆解 |
 | 引入项目禁用语法或 cnhkmcp C 类模板（线性加乘、条件交易、D0/SuperAlpha/Python、104 算子全集、自动提交等） | 项目只允许 81 合法算子与 D1；C 类内容与硬约束冲突（`AGENTS.md`；`references/external-cnhkmcp.md`） | 只用当前合法白名单；外部内容按 A/B/C 映射表取舍 |
+| 把 `/`（除法）误当禁用算子而砍掉合法候选 | 项目只禁 `+`、`*`、`add`、`multiply`、`trade_when`；`/` 与 `divide` 合法 | 复核禁用清单，保留合法除法 |
+| PnL 拉取失败不补拉、不落盘，每次全量重抓 | 数据缺口使 SC/相关不可比，重复拉取浪费预算 | 按日期区间分段补拉只补缺口，本地持久化日频 PnL 后 `.diff()` 计算 |
+| 白天 `13:00–15:59 CST` 查 PC，或在 `20:00–12:45 CST` 外批 `/check`/提交 | 违反时段硬边界与独占互斥 | 避开禁窗；PC 最后查且单槽独占 |
+| 读取/打印 `Password/` 或把凭证写进日志/回执 | 安全红线（`AGENTS.md`） | 只由环境/配置注入，输出统一脱敏 |
+| 写死动态席位名单或 OS 池规模等易过时数值 | 状态会过时 | 一律去 SSOT/平台实时读取（`run_config.json`、最新 OS 池） |
 
 ### 3.2 用户关键决策原话（按会话步骤）
 

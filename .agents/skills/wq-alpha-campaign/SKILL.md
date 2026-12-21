@@ -18,6 +18,10 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
   - 历史有效/无效归因：`docs/agents/OPTIMIZATION_LEDGER.json`
   - 经验库导航与反例：`docs/整理与研究/因子研究经验/README.md`、`docs/整理与研究/因子研究经验/成败经验与反例库.md`
 - 平台写操作（回测、PATCH、提交、服务停启）以当轮用户授权为准；旧会话授权不继承，默认只读。
+- **只读安全**：默认只读——不提交、不触碰 OS（已提交/生产池）、不写平台标签；**严禁读取/打印 `Password/`** 或凭证配置；日志与回执脱敏。
+- **时段硬边界**：PC 查询避开 `13:00–15:59 CST`；提交与批 `/check` 仅 `20:00–12:45 CST`（细节以当轮 `goal/run_config.json` 与 `AGENTS.md` 为准，旧会话豁免不继承）。
+- **算子口径**：只禁 `+`、`*`、`add`、`multiply`、`trade_when`；`/`（`divide`）**不是**禁用算子，方向反转用 `reverse`，不因误禁砍掉合法候选。
+- **CHN 永久排除**：不回测、不核对阈值、不计入候选（见 `references/checklist-and-branches.md`）。
 
 ## 决策点与 consult/refresh 调用
 
@@ -31,12 +35,55 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 
 `consult` 只读、不扫历史、不写文件。坐标未知时保留显式未知，不替用户补假设。
 
+## 核心作战 SOP（每轮必用）
+
+### 先减后加 SOP（R1→R4，单因子 4 轮制）
+
+先做减法找真信号，再做精准加法。**严格 A/B 单轴对照**：固定母本，一次只改一轴；合并变体必须拆解归因；同族邻近变体只算 1 次独立证据。
+
+| 轮 | 主题 | 动作要点 |
+|---|---|---|
+| R1 | 减法剥离（冗余/中性化/decay） | 剥离保序冗余（如 `quantile` 内的 `rank`/`zscore`/单调 `signed_power`）、过强嵌套与过度平滑；中性化与 decay 在本轮做减法扫频；逐项确认哪层真正贡献指标 |
+| R2 | 非线性/平滑 | 在精简母本上加 `signed_power`、`quantile(gaussian)`、`tail`、`hump`、`ts_decay_linear`；换手控制只包在有界信号外层（`quantile(gaussian)`/`tail`/`signed_power`） |
+| R3 | 换腿/残差 | 换字段腿、换中性化、换层（SW-01..SW-10）、`vector_neut`/`subtract` 残差化；单轴替换并留母本对照 |
+| R4 | 组合冲刺 | 只在 R1–R3 留下稳定强腿后做严格 ≤2 类融合（`min`/`max`/`divide`/`subtract`/`vector_neut`）；禁用 `+`、`*`、`add`、`multiply`、`trade_when` |
+
+- 轮次纪律：每轮不超过 3 个方向 × 6–8 个变体，记录 `R1/4`…`R4/4`；**满 4 轮或连续两轮无改善即止损**。
+- SC 前置：算完 SC 立即回写 name/tag，SC 降不下来直接放弃，避免重复计算。
+
+### 三档分层与优先级
+
+| 档位 | 入档条件 | 首选动作 | 止损/退出 |
+|---|---|---|---|
+| `PC_RESCUE` | 0-FAIL 且 SC 合格；PC 临界（如 0.70 ≤ max ≤ 0.78 且 ge70 小）或高收益近线 | 先减后加 R1→R2：`signed_power` 提幂、`quantile(gaussian)`、换中性化、SW-02 换层；再 R3 换腿/残差 | `ge70` 大或 max>0.80；或 R1→R2 两轮无改善 |
+| `1-FAIL` | 仅 1 项 check 失败且其余指标有余量 | 走下方 1-FIX 单轴菜单，每因子只改 1 个杠杆 | 换 2 个杠杆仍失败或触发新失败 |
+| `0-FAIL` 提质 | 0-FAIL 且 0-BLOCK_WARN（阻塞 Warning 视同 FAIL） | 向 Double-2/高 Margin/未点亮金字塔/更低相关提质，仍走先减后加 | 提质导致 0-FAIL 丢失则回退母本 |
+
+- 优先级：**高收益近线**（高 Margin、仅差一项）与**未点亮金字塔**（按平台当前金字塔分布实时读取，不写死名单）优先分配精修轮次与预算。
+- FULL 0-FAIL 是终检口径；QUICK 只作预热，不得当交付依据。
+
+### 1-FIX 单轴精准抢救菜单（仅差 1 项检查）
+
+每因子只改一个杠杆，保留母本对照；一次未过即记录，不叠加多轴：
+
+1. **adv20 门控**：用 `if_else`/`bucket`/`densify` 对低流动性段做门控（不用乘性/加性运算）。
+2. **换 universe**：先单测池作用；不盲目换池（`O0MKo82R` 迁 TOP2000 加幂次反失败）。
+3. **换中性化**：STATISTICAL/RAM/FAST/COUNTRY/SUBINDUSTRY 单轴切换。
+4. **ATOM→RA**：单集拼第 2 类转多集 RA（≤2 类），先按当前平台文档复核 ATOM/RA 检查项不对称。
+5. **换层**：SW-01..SW-10 单次换位。
+
+### 执行纪律：15 分钟巡检与 JobOS 优先
+
+- 每 15 分钟巡检一次：汇总各批状态、完成/失败/在途数、耗时与预算余量；**批次完成即自动汇总落盘**，不等整波。
+- 异常（超时/429/5xx/OOM）一律回到正常分流逻辑：只读回查、按预算跳过或拆小批，不临场盲目重发。
+- **执行优先走 JobOS**（作业提交、轮询、窗口让位、账实对账）；JobOS 不可用或用户另行指示时才退回直接调用，并记录任务 ID 与结果映射。
+
 ## 整轮作战流程
 
 ### Step 0 · 开工边界与现场确认
 
 - 输入：`AGENTS.md`、`goal/run_config.json`、`D1_THEME_PRIORITY_CALENDAR.md`、`SUBMITTABLE_ALPHA_INVENTORY.md`、当轮用户目标。
-- 动作：确认可跑地区/池/阶段（Stage 1–2 与 Stage 3–4 的差异）、用户排除项、当轮授权范围；确认并发槽与在途模拟；记录后台服务开工前状态。
+- 动作：确认可跑地区/池/阶段（Stage 1–2 与 Stage 3–4 的差异）、用户排除项、当轮授权范围；确认并发槽与在途模拟；记录后台服务开工前状态；确认时段窗口与只读边界（不读 `Password/`、PC 避开 `13:00–15:59 CST`）。
 - 产出：本轮范围卡（Region/Universe/目标席位/限制/授权清单）。
 - 停止条件：范围卡里每个坐标都能在 SSOT 文件中找到依据；授权边界写清「可回测 / 可 PATCH / 可提交 / 可停启服务」。
 - consult：不调用。
@@ -44,9 +91,9 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 ### Step 1 · 库存扫查
 
 - 输入：最新库存文件、最新 OS 池与 PnL 缓存、`OPTIMIZATION_LEDGER.json`。
-- 动作：按 `FULL`、0-FAIL 且 0-BLOCK_WARN、类别数、SC、同族聚类、PC 新鲜度分层；把每条候选归入「主推 / 互换备选 / 待复验 / 止损」。
-- 产出：候选池表（ID、坐标、指标、SC、PC 时点、失败项、同族关系、证据定位）。
-- 停止条件：每条进入视野的候选都有四选一结论和依据；旧标签、旧 PC、QUICK 结果不得当终检。
+- 动作：先做**重算前置**——用最新 OS 池日频 PnL 重算 SC 与两两相关，高 SC 撞车先剪枝，不沿用旧标签；再按 `FULL`（QUICK 仅预热）、0-FAIL 且 0-BLOCK_WARN（阻塞 Warning 视同 FAIL）、类别数、SC、同族聚类（同族相关超阈值只留 1 条）、PC 新鲜度分层；把每条候选归入「主推 / 互换备选 / 待复验 / 止损」。
+- 产出：候选池表（ID、坐标、指标、SC full/4Y、PC 时点、失败项、同族关系、证据定位、重算池日期与池大小）。
+- 停止条件：每条进入视野的候选都有四选一结论和依据，且 SC/相关已按最新 OS 池重算；旧标签、旧 PC、QUICK 结果不得当终检。
 - consult：调用一次，按坐标与字段族查历史结论和反例。
 
 ### Step 2 · 盲区审计与发散自检
@@ -76,15 +123,15 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 ### Step 5 · SC 与两两 .diff() 相关筛选
 
 - 输入：wave_results、最新 OS 池、已锁定席位 PnL。
-- 动作：对每个 0-FAIL 候选重算最新 OS 池 SC（full 与近 4 年窗口）、与已锁定席位的最大相关、波内两两 `.diff()` 相关；命中同族阈值只留 1 条。
-- 产出：PC 候选清单、`DROP_CORR` 原因表、候选间相关矩阵。
+- 动作：**PnL 分段补拉与本地持久化**——拉取失败/截断时按日期区间分段补拉（只补缺口），成功后本地持久化日频 PnL（OS 池与候选 pnl_series，键含 Alpha ID、池日期与窗口）；对累计 PnL 做 `.diff()` 得日频变化，再按日频序列重算最新 OS 池 SC（full 与近 4 年窗口）、与已锁定席位的最大相关、波内两两相关；命中同族阈值只留 1 条；算完 SC 立即回写 name/tag，SC 降不下来直接放弃。
+- 产出：PC 候选清单、`DROP_CORR` 原因表、候选间相关矩阵、本地 PnL 缓存指针。
 - 停止条件：每个 0-FAIL 候选都有 SC（full/4Y）、`max_locked`、波内两两值；未通过者写明是 SC、相关还是类别/失败项。
 - consult：阈值或边界有冲突时调用。
 
 ### Step 6 · 独占 PC 核验
 
 - 输入：PC 候选清单、0 在途模拟确认、`goal/run_config.json` 的 PC 窗口。
-- 动作：严守 `AGENTS.md` 互斥规则；串行独占、按 `Retry-After` 退避；记录 `max`、`ge70`、`ge80` 与耗时；`PENDING`、空 200、429、超时不算通过。
+- 动作：严守 `AGENTS.md` 互斥规则；PC 查询避开 `13:00–15:59 CST`，提交/批 `/check` 仅 `20:00–12:45 CST`；单槽串行独占、按 `Retry-After` 退避；记录 `max`、`ge70`、`ge80` 与耗时；`PENDING`、空 200、429、超时不算通过。
 - 产出：PC 实测表（OBSERVED / PENDING_PC_COMPUTING / 通过 / 止损）。
 - 停止条件：每个候选有 OBSERVED 结果或明确的 PENDING 状态；通过者 `max < 0.70` 且按项目门槛 `ge70 = 0`；临界者可留作单轴救援但不占席位。
 - consult：不调用。
@@ -103,7 +150,9 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 
 | 现象 | 首选动作 | 止损信号 |
 |---|---|---|
-| PC ≥ 0.70，`ge70` 小 | 单轴降幂、换中性化、换层、加第二正交腿、融合 | `ge70` 很大或单腿高拥挤 |
+| PC ≥ 0.70，`ge70` 小 | `PC_RESCUE`：先减后加 R1→R2（`signed_power` 提幂、`quantile(gaussian)`、换中性化、换层），再 R3 换腿/残差 | `ge70` 很大或单腿高拥挤 |
+| 仅差 1 项 check（`1-FAIL`） | 走 1-FIX 单轴菜单：adv20 门控 / 换 universe / 换中性化 / ATOM→RA / 换层，一次一轴 | 换 2 个杠杆仍失败或引发新失败 |
+| 0-FAIL 高收益近线 / 未点亮金字塔 | 优先进入 `PC_RESCUE`/提质轮次；金字塔按平台当前分布实时读取 | 踩多轴或为提质丢掉 0-FAIL |
 | SC 偏高 | 换中性化、加分布塑形、换腿、核对 4Y 窗口 | 多次换轴仍超线 |
 | Margin 偏低 | 看换手是否已低于 Fitness 拐点；有界信号外加换手控制、tail、FAST、signed_power | 为提 Margin 触发阶梯/子区失败 |
 | 子区/日本/稳健失败 | 换分组与回填、长平滑、门控、COUNTRY 保护 | 单集反复调参 |
@@ -114,9 +163,10 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 
 ## 参考文件
 
-- `references/workflow-details.md`：分波编排、停机/恢复、独占 PC 互斥、两两 `.diff()` 算法、打标与备选、超时跳过。
+- `references/workflow-details.md`：分波编排、停机/恢复、先减后加 R1–R4、三档分层与 1-FIX、PnL 分段补拉与本地持久化、15 分钟巡检与 JobOS 优先、独占 PC 互斥与时段硬边界、两两 `.diff()` 算法、打标与备选、超时跳过。
 - `references/checklist-and-branches.md`：开工前强制自检清单（逐项填数）、情况判断分支表（真实案例）、失败做法与用户纠正。
 - `references/empirical-boundaries.md`：参数与边界（适用坐标、样本数/来源、证据 ID、平台语义 vs 经验倾向）。
+- `references/arc-ops.md`：路线⑧等系统上线类任务专属核验点（回执合并 `sim.settings` 与 `parent_data.settings`、WDS 先验与多区 0-FAIL 锚点交集、跨日日预算与平台 activity 账实对账、`SMALL→MEDIUM→LARGE` 溢出、离线测试与在线隔离）。
 - `references/external-cnhkmcp.md`：cnhkmcp 4.3.18 A/B/C 映射与排除项（由 S3 维护）。
 
 ## 会话收尾磨刀步骤

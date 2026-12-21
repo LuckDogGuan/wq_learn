@@ -74,3 +74,6 @@ Lead with the decision. Then provide:
 6. `最小验证`: the smallest safe current comparison or read-only check.
 
 When the user wants the compact legacy view, emit `category`, `rule`, `is_universal`, `type`, and `note`; derive these fields from the current judgment rather than copying old labels.
+- 决策标签映射：`PENDING`/未观测→`unknown`；可直接沿用→`apply`。
+- 需改写法/加门控/换池/整改→`adapt`；需当前验证→`retest`。
+- 完全禁止→`reject`；以上仅为建议标签，AI 可按当前证据覆盖并说明原因。

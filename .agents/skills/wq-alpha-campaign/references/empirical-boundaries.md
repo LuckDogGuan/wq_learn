@@ -9,12 +9,14 @@
 - 单区/单族观察不得写成普适规律。跨区推广前需在至少 2 个市场结构明显不同的地区复验。
 - 出现可比反例时标 `conflicted` 并保留双方证据，不覆盖原条目。
 - 指标均为会话 `1470435d`（2026-12-17/18）与 `OPTIMIZATION_LEDGER.json` 的历史快照，不代表当前平台状态。
+- 算子口径：项目只禁 `+`、`*`、`add`、`multiply`、`trade_when`；`/`（`divide`）不是禁用算子，不要误禁合法除法。
 
 ## 1. 参数与机制边界
 
 | 边界 / 规律 | 适用 Region / Universe / 字段类型 | 样本数与来源 | 证据 Alpha ID（前后变化） | 标签 |
 |---|---|---|---|---|
-| `signed_power(quantile(..., gaussian), 2.5–4.0)` 配 decay 12–15、truncation 0.10 可同时抬 Margin、降 SC、降 PC | EUR/TOP2500；PV 与 MODEL（mdl39 × eb60 × adv20，MATRIX） | n=3 对；1470435d Waves 24–26 | `3qkgpn6z`（PC 0.7411, M 11.9bp, SC 0.402）→ `1YlLY8LX`（sp3.5, PC 0.5445 ge70=0, M 16.0bp, SC 0.218）；`d53ebpWK`（PC 0.8335, M 22.8bp）→ `gJgK6q9O`（RAM sp4.0, PC 0.6323 ge70=0, M 33.4bp）；`0mNdmOrr`（sp2.5、d12、t0.10, PC 0.6461, M 15.1bp） | 经验倾向（需复验） |
+| 嵌套写法 `signed_power(quantile(x, gaussian), p)`（等价 `quantile(x, driver="gaussian")`），取 `p=2.0..4.0`、`d=12..15`、`t=0.10`，可同时抬 Margin、降 SC、降 PC（幂次每提高 0.5 约再降 PC 0.05） | EUR/TOP2500；PV 与 MODEL（mdl39 × eb60 × adv20，MATRIX） | n=3 对；1470435d Waves 24–26 | `3qkgpn6z`（PC 0.7411, M 11.9bp, SC 0.402）→ `1YlLY8LX`（sp3.5, PC 0.5445 ge70=0, M 16.0bp, SC 0.218）；`d53ebpWK`（PC 0.8335, M 22.8bp）→ `gJgK6q9O`（RAM sp4.0, PC 0.6323 ge70=0, M 33.4bp）；`0mNdmOrr`（sp2.5、d12、t0.10, PC 0.6461, M 15.1bp） | 经验倾向（需复验） |
+| `quantile(gaussian)` 单步压 PC 过 0.70：把外层 `rank` 换为 `quantile(x, gaussian)` 并温和放长 decay，常可把 PC 0.71–0.735（ge70=1..4）压穿 0.70 | 特定样本：GLB/MINVOL1M other335/vwap；EUR PV+MODEL；少量 ASI 对照 | n=3；EFF-83 与 1470435d；样本有限，非普适保证 | `vR2Mr5Yw`（PC 0.7415, ge70=4）→ `xA2M2Gzb`（mt=ON 与 `divide`，PC 0.7178）→ `Wjokv9bQ`（外层 rank 换 gaussian、decay 5→10，PC 0.6891, ge70=0）；EUR `d53gJE6J`（gaussian 配 th5）0-FAIL；ASI `pwMQJWPv` 原 COUNTRY PC=0.8195 → 改 STATISTICAL 配 gaussian PC=0.5569（含中性化切换，非单步归因） | 经验倾向（需复验）；来源为 EUR/GLB 特定样本，非普适保证 |
 | 高幂次 `signed_power` 并非处处有利 | ASI/MINVOL1M；USA/TOP2000（同一 O0MKo82R 家族） | n=4；1470435d Waves 25–26 | ASI：`JjWmMRxj`（sp2.2, S 1.91, M 7.6bp, FAIL LOW_ASI_JPN）、`j2PXzN3W`（sp2.8, S 1.46, FAIL LOW_ASI_JPN）；USA/TOP2000：`P0Y6QkYJ`（sp2.0, S 1.84 F 0.91 M 4.9bp, FAIL LOW_FITNESS 与 IS_LADDER）、`XgvLmdvX`（sp2.5, S 1.65 F 0.79, 同样 FAIL） | 经验倾向（需复验）；与 EUR 方向相反，标 conflicted |
 | RAM 相对 STATISTICAL 的效果依信号与幂次而变 | EUR/TOP2500；PV 与 MODEL（mdl39 × eb60） | n=3；1470435d Wave 24/26 与 ledger EFF-11 | 同字段对：`3qkgpn6z` STAT PC 0.7411 vs `d53ebpWK` RAM PC 0.8335（RAM 更高）；但配 sp4.0 后 `gJgK6q9O` RAM PC 0.6323、M 33.4bp；`9qdKqZEK` STAT 配 SW-02 PC 0.6545，与 `gJgK6q9O` 相关 0.5356。EFF-11 另一 EUR 家族中 RAM 比 SUBINDUSTRY PC 低约 0.19 | 经验倾向（需复验）；标 conflicted，不可写为「RAM 总降 PC」 |
 | FAST 中性化在 ASI/EUR 可提 Margin 或降 SC | ASI/MINVOL1M（pv60r × oth436_divyld）；EUR/TOP2500（mdl39 × eb60） | n=2；1470435d Wave 23/23b | `pwMQJWPv` STAT（S 2.63 F 1.52 M 7.3bp PC 0.5569）→ `88Erm8OX` FAST、sp1.6、d12、t0.10（S 1.96 F 1.22 M 10.0bp PC 0.6464 ge70=0）；`mL0JvKK1` FAST（S 2.49 F 1.91 M 30.8bp, SC 0.436/0.514） | 经验倾向（需复验） |
@@ -48,6 +50,7 @@
 - `signed_power` 高幂次：EUR 可降 PC 提 Margin（`1YlLY8LX`、`gJgK6q9O`）；ASI 触发 JPN 失败（`JjWmMRxj`、`j2PXzN3W`）；USA/TOP2000 触发 Fitness/阶梯失败（`P0Y6QkYJ`、`XgvLmdvX`）。结论：按 Region/池分 scope，标 `conflicted`。
 - `vector_neut`：`A1rYALeE` 自身 SC 低；`GrKYRQXO` 高 Margin 但 SC 超线；`vRp9KR5a` 在 ASI 失败。结论：mixed，不可当通用降 PC 工具。
 - `SLOW` / `SLOW_AND_FAST`：本组 EUR 两个族偏弱；不外推为所有地区/信号无效（另有 ARC 证据见 `INEFF-105`，属另一证据族）。
+- `quantile(gaussian)` 降 PC：EFF-83（GLB/MINVOL1M other335/vwap）与 1470435d（EUR PV+MODEL）特定样本有效；样本量小、未跨区复验，不能当普适保证。
 
 ## 3. 复验与升级规则
 
