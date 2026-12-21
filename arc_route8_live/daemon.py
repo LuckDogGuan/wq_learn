@@ -51,6 +51,25 @@ HEARTBEAT_FILENAME = "daemon_heartbeat.json"
 CURSOR_FILENAME = "daemon_cursor.json"
 CACHE_FILENAME = "daemon_field_cache.json"
 SNAPSHOT_FILENAME = "daemon_snapshot.json"
+DAILY_BUDGET_STATE_FILENAME = "route8_daily_budget_state.json"
+LIT_PYRAMIDS_FILENAME = "lit_pyramids.json"
+DEFAULT_ROUTE8_DAILY_SIM_BUDGET = 1000
+DEFAULT_EXCLUDE_CATEGORIES = ("model",)
+DEFAULT_PRIORITY_CATEGORIES = (
+    "macro",
+    "socialmedia",
+    "sentiment",
+    "news",
+    "earnings",
+    "institutions",
+    "insiders",
+    "shortinterest",
+    "risk",
+    "analyst",
+    "other",
+)
+MARGIN_LIFT_THRESHOLD = 0.0010  # 10 bp
+DEFAULT_ORCHESTRATOR_PATH = ROOT / "scripts" / "ops" / "route8_route7_orchestrator.py"
 ROUTE7_SYSTEMD_UNITS = (
     "worldquant-route1-eur.service",
     "worldquant-alpha-screen.service",
@@ -59,10 +78,27 @@ ROUTE7_SYSTEMD_UNITS = (
 )
 ROUTE7_HANDBACK_UNITS = (
     "worldquant-route1-eur.service",
-    "worldquant-q4-ready-review.timer",
 )
 ALLOWED_REFINEMENT_NEUTS = ("STATISTICAL", "REVERSION_AND_MOMENTUM", "FAST", "SUBINDUSTRY")
 DECAY_LADDER = (10, 14, 18, 22)
+_DATASET_PREFIX_CATEGORIES = (
+    ("shortinterest", "shortinterest"),
+    ("socialmedia", "socialmedia"),
+    ("institutions", "institutions"),
+    ("fundamental", "fundamental"),
+    ("sentiment", "sentiment"),
+    ("insiders", "insiders"),
+    ("earnings", "earnings"),
+    ("imbalance", "imbalance"),
+    ("analyst", "analyst"),
+    ("option", "option"),
+    ("macro", "macro"),
+    ("model", "model"),
+    ("other", "other"),
+    ("news", "news"),
+    ("risk", "risk"),
+    ("pv", "pv"),
+)
 
 
 def _region_priority_tier(regs: list[str] | tuple[str, ...]) -> int:
@@ -99,15 +135,268 @@ def read_control(runtime_dir: Path | None = None) -> dict[str, Any]:
     return dict(json.loads(path.read_text(encoding="utf-8")))
 
 
-def write_control(*, paused: bool, reason: str = "", runtime_dir: Path | None = None) -> dict[str, Any]:
+def write_control(
+    *,
+    paused: bool,
+    reason: str = "",
+    handback_ny_day: str | None = None,
+    extra: dict[str, Any] | None = None,
+    runtime_dir: Path | None = None,
+) -> dict[str, Any]:
     rt = runtime_dir or LIVE_RUNTIME
-    data = {
+    data: dict[str, Any] = {
         "paused": bool(paused),
         "reason": str(reason),
         "updated_at_utc": datetime.now(timezone.utc).isoformat(),
     }
+    if handback_ny_day is not None:
+        data["handback_ny_day"] = str(handback_ny_day)
+    if extra:
+        for key, val in extra.items():
+            if key not in ("paused", "reason", "updated_at_utc"):
+                data[key] = val
     _atomic_write_json(rt / CONTROL_FILENAME, data)
     return data
+
+
+def _normalize_categories(raw: tuple[str, ...] | list[str] | str | None) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    parts = raw.split(",") if isinstance(raw, str) else list(raw)
+    out: list[str] = []
+    for part in parts:
+        cat = str(part or "").strip().lower()
+        if cat and cat not in out:
+            out.append(cat)
+    return tuple(out)
+
+
+def load_lit_pyramids(path: Path | None) -> dict[str, set[str]]:
+    """Load lit pyramid snapshot JSON into `{REGION_OR_ALL: {category_lower, ...}}`."""
+    if path is None or not Path(path).is_file():
+        return {}
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    out: dict[str, set[str]] = {}
+
+    def _add(reg: Any, cat: Any) -> None:
+        r_key = str(reg or "").strip().upper()
+        c_key = str(cat or "").strip().lower()
+        if not r_key or not c_key:
+            return
+        if r_key == "GLOBAL":
+            r_key = "ALL"
+        out.setdefault(r_key, set()).add(c_key)
+
+    if isinstance(raw, dict):
+        for g_key in ("global_excluded", "lit_categories", "excluded_categories"):
+            vals = raw.get(g_key)
+            if isinstance(vals, list):
+                for cat in vals:
+                    _add("ALL", cat)
+        reg_map = raw.get("by_region") or raw.get("lit_by_region") or raw.get("regions")
+        if isinstance(reg_map, dict):
+            for reg, cats in reg_map.items():
+                if isinstance(cats, list):
+                    for cat in cats:
+                        _add(reg, cat)
+                elif isinstance(cats, dict):
+                    for cat, active in cats.items():
+                        if active:
+                            _add(reg, cat)
+        items = raw.get("items")
+        if isinstance(items, list):
+            for ent in items:
+                if isinstance(ent, dict) and ent.get("lit", True):
+                    _add(ent.get("region"), ent.get("category"))
+        if reg_map is None and items is None:
+            for key, val in raw.items():
+                ukey = str(key).strip().upper()
+                if ukey in ("ASI", "EUR", "GLB", "USA", "ALL", "GLOBAL", "GBR", "IND", "CHN", "JPN", "HKG", "KOR", "DEU", "AMR") and isinstance(val, list):
+                    for cat in val:
+                        _add(ukey, cat)
+    elif isinstance(raw, list):
+        for ent in raw:
+            if isinstance(ent, dict) and ent.get("lit", True):
+                _add(ent.get("region"), ent.get("category"))
+    return out
+
+
+def _infer_dataset_category_hint(
+    ds: str,
+    dataset_meta: dict[str, dict[str, Any]],
+    field_cache: dict[str, list[dict[str, Any]]],
+    *,
+    preferred_universe: str | None = None,
+) -> str:
+    meta_cat = str((dataset_meta.get(ds) or {}).get("category") or "").strip().lower()
+    if meta_cat:
+        return meta_cat
+    keys = list(field_cache.keys())
+    if preferred_universe:
+        pref = f"{str(preferred_universe).upper()}:"
+        keys.sort(key=lambda k: (0 if str(k).startswith(pref) else 1, str(k)))
+    target_suffix = f":{ds}"
+    for key in keys:
+        if not str(key).endswith(target_suffix):
+            continue
+        entries = field_cache.get(key) or []
+        for ent in entries:
+            cat = str(ent.get("category") or "").strip().lower()
+            if cat:
+                return cat
+    low = str(ds or "").strip().lower()
+    for prefix, cat in _DATASET_PREFIX_CATEGORIES:
+        if re.fullmatch(rf"{prefix}\d+", low):
+            return cat
+    return ""
+
+
+def _resolve_primary_category(fields_meta: dict[str, dict[str, Any]]) -> str:
+    cats = [str(m.get("category") or "").strip().lower() for m in fields_meta.values() if m.get("category")]
+    non_pv = [c for c in cats if c != "pv"]
+    if non_pv:
+        return non_pv[0]
+    return cats[0] if cats else ""
+
+
+def _category_lit_status(
+    category: str,
+    regions: list[str] | tuple[str, ...],
+    *,
+    exclude_categories: tuple[str, ...] = (),
+    lit_by_region: dict[str, set[str]] | None = None,
+    priority_categories: tuple[str, ...] = (),
+) -> tuple[bool, int, int, int]:
+    """Return `(is_excluded, lit_bucket, prio_idx, unlit_region_count)`."""
+    cat = str(category or "").strip().lower()
+    excl_set = set(exclude_categories) | (lit_by_region.get("ALL", set()) if lit_by_region else set())
+    if cat and cat in excl_set:
+        return True, 99, 999, 0
+    reg_list = [str(r).upper() for r in regions if str(r).strip()]
+    if lit_by_region and cat and reg_list:
+        unlit_regs = [r for r in reg_list if cat not in lit_by_region.get(r, set())]
+        if not unlit_regs:
+            return True, 99, 999, 0
+        if len(unlit_regs) == len(reg_list):
+            lit_bucket = 0
+        elif len(unlit_regs) >= 2:
+            lit_bucket = 1
+        else:
+            lit_bucket = 2
+        unlit_count = len(unlit_regs)
+    else:
+        lit_bucket = 0
+        unlit_count = len(reg_list)
+    if priority_categories:
+        prio_idx = priority_categories.index(cat) if cat in priority_categories else len(priority_categories)
+    else:
+        prio_idx = 0
+    return False, lit_bucket, prio_idx, unlit_count
+
+
+def read_daily_budget_state(runtime_dir: Path | None = None) -> dict[str, Any]:
+    rt = runtime_dir or LIVE_RUNTIME
+    path = rt / DAILY_BUDGET_STATE_FILENAME
+    if not path.is_file():
+        return {}
+    try:
+        return dict(json.loads(path.read_text(encoding="utf-8")))
+    except Exception:
+        return {}
+
+
+def sync_daily_budget_state(
+    ny_day: str,
+    platform_activity: int | None,
+    runtime_dir: Path | None = None,
+    *,
+    handback_ny_day: str | None = None,
+) -> dict[str, Any]:
+    """Persist NY-day starting platform activity for Route 8 daily budget accounting."""
+    rt = runtime_dir or LIVE_RUNTIME
+    cur = read_daily_budget_state(rt)
+    if cur.get("ny_day") != ny_day or not isinstance(cur.get("route8_day_start_activity"), int):
+        start_act = int(platform_activity) if isinstance(platform_activity, int) and platform_activity >= 0 else 0
+        cur = {
+            "ny_day": str(ny_day),
+            "route8_day_start_activity": start_act,
+            "handback_ny_day": None,
+        }
+    elif isinstance(platform_activity, int) and platform_activity >= 0 and platform_activity < int(cur["route8_day_start_activity"]):
+        # Platform counter reset unexpectedly (e.g. fresh NY day boundary).
+        cur["route8_day_start_activity"] = int(platform_activity)
+    if handback_ny_day is not None:
+        cur["handback_ny_day"] = str(handback_ny_day)
+    cur["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
+    _atomic_write_json(rt / DAILY_BUDGET_STATE_FILENAME, cur)
+    return cur
+
+
+def compute_route8_daily_usage(
+    db: Any,
+    ny_day: str,
+    platform_activity: int | None,
+    runtime_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Return Route 8 NY-day consumption: max(ledger SUM(actual), platform_activity - start_activity)."""
+    state = sync_daily_budget_state(ny_day, platform_activity, runtime_dir)
+    start_act = int(state["route8_day_start_activity"])
+    row = db.execute("SELECT COALESCE(SUM(actual), 0) FROM batches WHERE day = ?", (str(ny_day),)).fetchone()
+    ledger_actual = int(row[0] or 0) if row else 0
+    platform_delta = (
+        max(0, int(platform_activity) - start_act)
+        if isinstance(platform_activity, int) and platform_activity >= 0
+        else 0
+    )
+    return {
+        "ny_day": str(ny_day),
+        "start_activity": start_act,
+        "platform_activity": int(platform_activity) if isinstance(platform_activity, int) else None,
+        "platform_delta": platform_delta,
+        "ledger_actual": ledger_actual,
+        "route8_used": max(ledger_actual, platform_delta),
+    }
+
+
+def invoke_orchestrator_handback(
+    *,
+    experiment: str,
+    ny_day: str,
+    live_dir: Path,
+    orchestrator_path: Path | None = None,
+    check_systemd: bool = True,
+) -> tuple[bool, list[str]]:
+    """Invoke out-of-process Route 8 -> Route 7 orchestrator handback."""
+    orch = Path(orchestrator_path) if orchestrator_path is not None else DEFAULT_ORCHESTRATOR_PATH
+    if not orch.is_file():
+        return False, [f"orchestrator_missing:{orch}"]
+    ledger_path = Path(arc_ledger_mod.RUNTIME).resolve() / f"{experiment}.sqlite3"
+    cmd = [
+        sys.executable,
+        str(orch),
+        "handback-to-route7",
+        "--ny-day", str(ny_day),
+        "--route8-runtime", str(live_dir),
+        "--route8-ledger", str(ledger_path),
+        "--route8-control", str(live_dir / CONTROL_FILENAME),
+        "--route8-heartbeat", str(live_dir / HEARTBEAT_FILENAME),
+        "--called-from-route8",
+    ]
+    if check_systemd:
+        cmd.append("--verify-quota")
+    else:
+        cmd.extend(["--dry-run", "--skip-quota-check"])
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
+    except Exception as exc:
+        return False, [f"orchestrator_error:{type(exc).__name__}"]
+    if proc.returncode == 0:
+        return True, list(ROUTE7_HANDBACK_UNITS)
+    detail = (proc.stderr or proc.stdout or f"rc={proc.returncode}").strip().splitlines()[-1][:200]
+    return False, [f"orchestrator_rc_{proc.returncode}:{detail}"]
 
 
 def read_heartbeat(runtime_dir: Path | None = None) -> dict[str, Any]:
@@ -179,8 +468,9 @@ def handback_to_route7(
     return len(started) == len(units), started
 
 
-def _load_turnover_map(experiment: str, live_dir: Path) -> dict[str, float]:
-    out: dict[str, float] = {}
+def _load_child_metrics_maps(experiment: str, live_dir: Path) -> tuple[dict[str, float], dict[str, float]]:
+    tvr_out: dict[str, float] = {}
+    margin_out: dict[str, float] = {}
     for raw_path in sorted(live_dir.glob(f"{experiment}_batch*_raw.json")):
         try:
             reconciled_path = raw_path.with_name(raw_path.name.replace("_raw.json", "_reconciled.json"))
@@ -190,10 +480,21 @@ def _load_turnover_map(experiment: str, live_dir: Path) -> dict[str, float]:
         for item in (data.get("collected") or []):
             for ch in (item.get("child_datas") or []):
                 cid = str(ch.get("id") or "")
-                tvr = (ch.get("is") or {}).get("turnover")
-                if cid and isinstance(tvr, (int, float)):
-                    out[cid] = float(tvr)
-    return out
+                if not cid:
+                    continue
+                isb = ch.get("is") or {}
+                tvr = isb.get("turnover")
+                if isinstance(tvr, (int, float)) and not isinstance(tvr, bool):
+                    tvr_out[cid] = float(tvr)
+                margin = isb.get("margin")
+                if isinstance(margin, (int, float)) and not isinstance(margin, bool):
+                    margin_out[cid] = float(margin)
+    return tvr_out, margin_out
+
+
+def _load_turnover_map(experiment: str, live_dir: Path) -> dict[str, float]:
+    tvr_out, _ = _load_child_metrics_maps(experiment, live_dir)
+    return tvr_out
 
 
 def _lookup_fid_meta(
@@ -255,11 +556,17 @@ def propose_refinements(
     anchor_fields_by_univ_fid: dict[tuple[str, str], dict[str, Any]] | None = None,
     extra_tested_fps: set[str] | None = None,
     max_refinements: int = 4,
+    exclude_categories: tuple[str, ...] | list[str] | str | None = (),
+    lit_by_region: dict[str, set[str]] | None = None,
+    priority_categories: tuple[str, ...] | list[str] | str | None = (),
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], set[str]]:
     """Propose up to one validated single-axis refinement per promising seed (round < 6, 1-3 fields)."""
     rep = report(db)
     sealed = set(rep.get("sealed_seeds") or [])
-    turnover_map = _load_turnover_map(experiment, live_dir)
+    turnover_map, margin_map = _load_child_metrics_maps(experiment, live_dir)
+    excl_cats = _normalize_categories(exclude_categories)
+    prio_cats = _normalize_categories(priority_categories)
+    use_cat_prio = bool(prio_cats or lit_by_region)
     rows = db.execute(
         "SELECT batch, seed, fingerprint, candidate, verdict, receipt FROM parents ORDER BY batch ASC, position ASC"
     ).fetchall()
@@ -287,7 +594,7 @@ def propose_refinements(
     ref_fid_universes: dict[str, str] = {}
     seen_clusters: set[str] = set()
 
-    scored_seeds: list[tuple[int, float, str, list[dict[str, Any]]]] = []
+    scored_seeds: list[tuple[int, int, int, float, str, list[dict[str, Any]]]] = []
     for seed, entries in seed_rows.items():
         if seed in sealed or len(entries) >= 6:
             continue
@@ -308,11 +615,35 @@ def propose_refinements(
                     if str(ch.get("region") or "").upper() == "USA":
                         usa_strong = 1
             best_multi_score = max(best_multi_score, strong_regs * 2 + usa_strong)
-        scored_seeds.append((best_multi_score, best_abs_sh, seed, entries))
+        lit_bucket, prio_idx = 0, 0
+        if excl_cats or use_cat_prio:
+            sample_cand = entries[-1]["candidate"]
+            sample_u = str((sample_cand.get("settings") or {}).get("universe") or "").upper()
+            sample_v = validator.validate(str(sample_cand.get("expression") or ""), dict(sample_cand.get("settings") or {}))
+            sample_metas: dict[str, dict[str, Any]] = {}
+            for fid in (sample_v.fields_used if sample_v.valid else ()):
+                if fid in AUX_PV1_FIELD_META:
+                    sample_metas[fid] = dict(AUX_PV1_FIELD_META[fid])
+                else:
+                    fm = _lookup_fid_meta(
+                        fid, str(sample_cand.get("expression") or ""), field_priors or {}, field_cache,
+                        preferred_universe=sample_u, anchor_fields_by_univ_fid=anchor_fields_by_univ_fid,
+                        strict_universe=True,
+                    )
+                    if fm is not None:
+                        sample_metas[fid] = fm
+            pcat = _resolve_primary_category(sample_metas)
+            sample_regs = list(sample_cand.get("regions") or [])
+            is_excl, lit_bucket, prio_idx, _ = _category_lit_status(
+                pcat, sample_regs, exclude_categories=excl_cats, lit_by_region=lit_by_region, priority_categories=prio_cats,
+            )
+            if is_excl:
+                continue
+        scored_seeds.append((lit_bucket if use_cat_prio else 0, prio_idx if use_cat_prio else 0, best_multi_score, best_abs_sh, seed, entries))
 
-    scored_seeds.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    scored_seeds.sort(key=lambda item: (item[0], item[1], -item[2], -item[3], item[4]))
 
-    for _, _, seed, entries in scored_seeds:
+    for _, _, _, _, seed, entries in scored_seeds:
         if len(refinements) >= int(max_refinements):
             break
         # Pick the seed's highest-abs-Sharpe attempt as parent for the next single-axis tweak
@@ -340,8 +671,12 @@ def propose_refinements(
             key=lambda ch: abs(float((ch.get("evidence") or {}).get("sharpe") or 0.0)),
             default=None,
         )
-        best_cid = str(((best_child or {}).get("evidence") or {}).get("id") or "")
+        best_ev = (best_child or {}).get("evidence") or {}
+        best_cid = str(best_ev.get("id") or "")
+        best_sh = float(best_ev.get("sharpe") or 0.0)
         best_tvr = turnover_map.get(best_cid)
+        raw_margin = best_ev.get("margin")
+        best_margin = float(raw_margin) if isinstance(raw_margin, (int, float)) and not isinstance(raw_margin, bool) else margin_map.get(best_cid)
 
         base_expr = str(cand["expression"]).strip()
         base_settings = dict(cand["settings"])
@@ -379,6 +714,20 @@ def propose_refinements(
         if not ok_fields:
             continue
 
+        primary_cat = _resolve_primary_category(cand_fields_meta)
+        common_regs = set(POOLS.get(pref_univ, {}).keys())
+        for fm in cand_fields_meta.values():
+            common_regs.intersection_update(fm.get("regions") or [])
+        is_excl_ref, _, _, _ = _category_lit_status(
+            primary_cat,
+            sorted(common_regs) if common_regs else list(cand.get("regions") or []),
+            exclude_categories=excl_cats,
+            lit_by_region=lit_by_region,
+            priority_categories=prio_cats,
+        )
+        if is_excl_ref:
+            continue
+
         base_categories = {str(m.get("category") or "") for m in cand_fields_meta.values() if m.get("category")}
         can_add_pv_aux = len(base_categories | {"pv"}) <= 2
 
@@ -391,6 +740,26 @@ def propose_refinements(
                 variants.append((base_expr, {**base_settings, "decay": nxt_decay, "truncation": max(cur_trunc, 0.10)}))
         if best_tvr is not None and best_tvr < 0.06 and cur_decay > 5:
             variants.append((base_expr, {**base_settings, "decay": 5}))
+
+        # Deadzone Margin-lifting branch for seeds with Margin < 10 bp (0.0010)
+        if (
+            best_margin is not None
+            and best_margin < MARGIN_LIFT_THRESHOLD
+            and best_sh > 0
+            and "greater(abs(" not in base_expr
+            and "ts_target_tvr_hump(" not in base_expr
+        ):
+            deadzone_sig = f"if_else(greater(abs({base_expr}), 0.75), {base_expr}, 0)"
+            lift_settings = {**base_settings, "decay": max(cur_decay, 12), "truncation": max(cur_trunc, 0.10)}
+            variants.append((
+                f"ts_target_tvr_hump({deadzone_sig}, lambda_min=0, lambda_max=0.9, target_tvr=0.07)",
+                lift_settings,
+            ))
+            hump_sig = f"ts_target_tvr_hump({base_expr}, lambda_min=0, lambda_max=0.9, target_tvr=0.07)"
+            variants.append((
+                f"if_else(greater(abs({hump_sig}), 0.75), {hump_sig}, 0)",
+                lift_settings,
+            ))
 
         cur_neut = str(base_settings.get("neutralization") or "STATISTICAL").upper()
         for alt_neut in ALLOWED_REFINEMENT_NEUTS:
@@ -927,6 +1296,9 @@ def refresh_daemon_snapshot(
     daily_cap: int = 4800,
     daily_reserve: int = 200,
     glb_basis: str = "active_theme",
+    exclude_categories: tuple[str, ...] | list[str] | str | None = (),
+    priority_categories: tuple[str, ...] | list[str] | str | None = (),
+    lit_pyramids_path: Path | None = None,
     scan_chunk: int = 12,
     min_exploration_clusters: int = 24,
     now_utc: datetime | None = None,
@@ -936,6 +1308,12 @@ def refresh_daemon_snapshot(
     cursor_path = live_dir / CURSOR_FILENAME
     cache_path = live_dir / CACHE_FILENAME
     snap_path = live_dir / SNAPSHOT_FILENAME
+
+    excl_cats = _normalize_categories(exclude_categories)
+    prio_cats = _normalize_categories(priority_categories)
+    resolved_lit_path = Path(lit_pyramids_path) if lit_pyramids_path is not None else (live_dir / LIT_PYRAMIDS_FILENAME)
+    lit_by_region = load_lit_pyramids(resolved_lit_path)
+    use_cat_prio = bool(prio_cats or lit_by_region)
 
     univ_tuple = _normalize_universes(universes, universe)
     prior_tuple = _normalize_prior_experiments(prior_experiments)
@@ -979,6 +1357,9 @@ def refresh_daemon_snapshot(
         anchor_fields_by_univ_fid=anchor_fields_by_univ_fid,
         extra_tested_fps=prior_fps,
         max_refinements=int(max_refinements_per_batch),
+        exclude_categories=excl_cats,
+        lit_by_region=lit_by_region,
+        priority_categories=prio_cats,
     )
     reserved_fid_universes: dict[str, str] = {}
     for ref in refinements:
@@ -990,7 +1371,23 @@ def refresh_daemon_snapshot(
     used_priority_clusters = {str(r.get("cluster") or "") for r in refinements}
     selected_anchors: list[dict[str, Any]] = []
     anchor_fields: dict[str, dict[str, Any]] = {}
-    for anc in anchors:
+    ordered_anchors: list[tuple[int, int, int, int, dict[str, Any]]] = []
+    for a_idx, anc in enumerate(anchors):
+        anc_fmap = dict(anc.get("fields") or {})
+        anc_regs = list(anc.get("regions") or [])
+        anc_cat = _resolve_primary_category(anc_fmap)
+        is_excl, lit_bucket, prio_idx, unlit_cnt = _category_lit_status(
+            anc_cat,
+            anc_regs,
+            exclude_categories=excl_cats,
+            lit_by_region=lit_by_region,
+            priority_categories=prio_cats,
+        )
+        if is_excl:
+            continue
+        ordered_anchors.append((lit_bucket if use_cat_prio else 0, prio_idx if use_cat_prio else 0, -unlit_cnt if use_cat_prio else 0, a_idx, anc))
+    ordered_anchors.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+    for _, _, _, _, anc in ordered_anchors:
         if len(selected_anchors) >= max(0, int(max_anchors_per_batch)):
             break
         anc_seed = str(anc.get("seed") or "")
@@ -1029,10 +1426,25 @@ def refresh_daemon_snapshot(
     dataset_meta: dict[str, dict[str, Any]] = dict(wds_priors.get("dataset_meta") or {})
     field_priors: dict[str, dict[str, Any]] = dict(wds_priors.get("field_priors") or {})
     trap_patterns = tuple(re.compile(pat, re.I) for pat in (wds_priors.get("trap_field_patterns") or []))
-    dataset_order = [
+    raw_dataset_order = [
         ds for ds in (wds_priors.get("ranked_datasets") or list(DEFAULT_DATASETS))
         if ds not in excluded_ds
     ]
+    global_excl_cats = set(excl_cats) | lit_by_region.get("ALL", set())
+    dataset_order: list[str] = []
+    for ds in raw_dataset_order:
+        cat_hint = _infer_dataset_category_hint(ds, dataset_meta, field_cache)
+        if cat_hint and cat_hint in global_excl_cats:
+            continue
+        dataset_order.append(ds)
+    if prio_cats:
+        ranked_ds: list[tuple[int, int, str]] = []
+        for idx, ds in enumerate(dataset_order):
+            cat_hint = _infer_dataset_category_hint(ds, dataset_meta, field_cache)
+            prio = prio_cats.index(cat_hint) if cat_hint in prio_cats else len(prio_cats)
+            ranked_ds.append((prio, idx, ds))
+        ranked_ds.sort(key=lambda item: (item[0], item[1]))
+        dataset_order = [ds for _, _, ds in ranked_ds]
 
     validator = ExprValidator()
     now = now_utc or datetime.now(timezone.utc)
@@ -1055,7 +1467,7 @@ def refresh_daemon_snapshot(
         active_universe = cur_univ
 
         def _collect_universe(cur_tpl_offset: int) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], set[str]]:
-            staged: list[tuple[int, int, int, int, int, list[dict[str, Any]], str, dict[str, Any], str, list[str]]] = []
+            staged: list[tuple[tuple[Any, ...], list[dict[str, Any]], str, dict[str, Any], str, list[str]]] = []
             for d_pos, ds in enumerate(dataset_order):
                 cache_key = f"{cur_univ}:{ds}"
                 entries = field_cache.get(cache_key)
@@ -1072,6 +1484,15 @@ def refresh_daemon_snapshot(
                 for f_idx, ent in enumerate(capped_entries):
                     regs = sorted(ent.get("coverages") or {})
                     if len(regs) < 2 or (glb_basis not in ("active_theme", "user_request") and "GLB" in regs):
+                        continue
+                    is_excl_ent, lit_bucket, prio_idx, unlit_cnt = _category_lit_status(
+                        str(ent.get("category") or ""),
+                        regs,
+                        exclude_categories=excl_cats,
+                        lit_by_region=lit_by_region,
+                        priority_categories=prio_cats,
+                    )
+                    if is_excl_ent:
                         continue
                     fid = str(ent["id"])
                     if fid in reserved_fid_universes and reserved_fid_universes[fid] != cur_univ:
@@ -1100,7 +1521,12 @@ def refresh_daemon_snapshot(
                     if chosen_expr is None:
                         continue
                     reg_tier = _region_priority_tier(regs)
-                    staged.append((rounds_done, reg_tier, 0, f_idx, d_pos, [ent], chosen_expr, dict(cand_settings), seed, chosen_used))
+                    sort_key = (
+                        (lit_bucket, prio_idx, -unlit_cnt, rounds_done, reg_tier, 0, f_idx, d_pos)
+                        if use_cat_prio
+                        else (rounds_done, reg_tier, 0, f_idx, d_pos)
+                    )
+                    staged.append((sort_key, [ent], chosen_expr, dict(cand_settings), seed, chosen_used))
 
                 if int(max_pairs_per_dataset) > 0:
                     for p_idx, (ea, eb, inter_regs) in enumerate(
@@ -1110,6 +1536,15 @@ def refresh_daemon_snapshot(
                             glb_basis=glb_basis,
                         )
                     ):
+                        is_excl_pair, plit_bucket, pprio_idx, punlit_cnt = _category_lit_status(
+                            str(ea.get("category") or ""),
+                            inter_regs,
+                            exclude_categories=excl_cats,
+                            lit_by_region=lit_by_region,
+                            priority_categories=prio_cats,
+                        )
+                        if is_excl_pair:
+                            continue
                         fid_a = str(ea["id"])
                         fid_b = str(eb["id"])
                         if (fid_a in reserved_fid_universes and reserved_fid_universes[fid_a] != cur_univ) or (
@@ -1145,14 +1580,19 @@ def refresh_daemon_snapshot(
                         if chosen_pexpr is None:
                             continue
                         preg_tier = _region_priority_tier(inter_regs)
-                        staged.append((prounds, preg_tier, 1, p_idx, d_pos, [ea, eb], chosen_pexpr, dict(cand_settings), pseed, chosen_pused))
+                        psort_key = (
+                            (plit_bucket, pprio_idx, -punlit_cnt, prounds, preg_tier, 1, p_idx, d_pos)
+                            if use_cat_prio
+                            else (prounds, preg_tier, 1, p_idx, d_pos)
+                        )
+                        staged.append((psort_key, [ea, eb], chosen_pexpr, dict(cand_settings), pseed, chosen_pused))
 
-            staged.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
+            staged.sort(key=lambda item: item[0])
             exp_list: list[dict[str, Any]] = []
             f_meta: dict[str, dict[str, Any]] = dict(priority_fields)
             clusters: set[str] = set()
             max_emit = max(48, int(min_exploration_clusters) * 2)
-            for _, _, _, _, _, ent_list, chosen_expr, cand_settings, seed, chosen_used in staged:
+            for _, ent_list, chosen_expr, cand_settings, seed, chosen_used in staged:
                 if len(exp_list) >= max_emit and len(clusters) >= int(min_exploration_clusters):
                     break
                 for ent in ent_list:
@@ -1292,6 +1732,12 @@ def run_daemon(
     day_budget: int = 4600,
     daily_cap: int = 4800,
     daily_reserve: int = 200,
+    route8_daily_sim_budget: int = DEFAULT_ROUTE8_DAILY_SIM_BUDGET,
+    exclude_categories: tuple[str, ...] | list[str] | str | None = (),
+    priority_categories: tuple[str, ...] | list[str] | str | None = DEFAULT_PRIORITY_CATEGORIES,
+    lit_pyramids_path: Path | None = None,
+    orchestrator_path: Path | None = None,
+    orchestrator_handback_fn: Any = None,
     glb_basis: str = "active_theme",
     check_systemd: bool = True,
     route7_check_fn: Any = check_route7_inactive,
@@ -1306,13 +1752,62 @@ def run_daemon(
     sleep_fn: Any = time.sleep,
     clock_fn: Any = time.monotonic,
 ) -> dict[str, Any]:
-    """Run isolated continuous Route 8 daemon until stopped, paused, or max_cycles reached."""
+    """Run isolated continuous Route 8 loop until stopped, paused, daily budget handed back, or max_cycles."""
     live_dir = runtime_dir or LIVE_RUNTIME
     live_dir.mkdir(parents=True, exist_ok=True)
     wds_priors = load_wds_arc_priors(wds_priors_path)
     univ_tuple = _normalize_universes(universes, universe)
     prior_tuple = _normalize_prior_experiments(prior_experiments)
+    excl_cats = _normalize_categories(exclude_categories)
+    prio_cats = _normalize_categories(priority_categories)
     read_control(live_dir)
+
+    def _run_daily_budget_handback(ny_day_val: str, usage: dict[str, Any], rep_obj: dict[str, Any], cycle_num: int) -> dict[str, Any]:
+        reason = f"daily_budget_{int(route8_daily_sim_budget)}_handback_route7"
+        write_control(
+            paused=True,
+            reason=reason,
+            handback_ny_day=ny_day_val,
+            runtime_dir=live_dir,
+        )
+        sync_daily_budget_state(ny_day_val, usage.get("platform_activity"), live_dir, handback_ny_day=ny_day_val)
+        if orchestrator_handback_fn is not None:
+            ok_hb, hb_detail = orchestrator_handback_fn(ny_day_val, usage)
+        elif route7_handback_fn is not handback_to_route7:
+            ok_hb, hb_detail = route7_handback_fn()
+        else:
+            ok_hb, hb_detail = invoke_orchestrator_handback(
+                experiment=experiment,
+                ny_day=ny_day_val,
+                live_dir=live_dir,
+                orchestrator_path=orchestrator_path,
+                check_systemd=check_systemd,
+            )
+        metrics = _summarize_metrics(rep_obj, live_dir, experiment)
+        hb_payload = {
+            "experiment": experiment,
+            "status": "HANDBACK_TO_ROUTE7" if ok_hb else "HANDBACK_FAILED",
+            "reason": reason,
+            "handback_ny_day": ny_day_val,
+            "cycle": cycle_num,
+            "ledger_state": rep_obj["state"],
+            "ny_day": ny_day_val,
+            "route8_daily_budget": int(route8_daily_sim_budget),
+            "route8_daily_used": usage["route8_used"],
+            "route8_day_start_activity": usage["start_activity"],
+            "route8_ledger_actual_today": usage["ledger_actual"],
+            "route8_platform_delta_today": usage["platform_delta"],
+            "handback_ok": bool(ok_hb),
+            "handback_units": list(hb_detail),
+            **metrics,
+        }
+        write_heartbeat(hb_payload, live_dir)
+        print(
+            f"[ARC-DAEMON] cycle={cycle_num} daily_budget={route8_daily_sim_budget} used={usage['route8_used']} "
+            f"-> handback_to_route7 ok={ok_hb} detail={hb_detail}",
+            flush=True,
+        )
+        return hb_payload
 
     cycles = 0
     last_hb: dict[str, Any] = {}
@@ -1354,13 +1849,14 @@ def run_daemon(
                 last_hb = {
                     "experiment": experiment,
                     "status": f"HALTED_{cur['state']}",
+                    "alert": f"ROUTE8_{cur['state']}_NO_AUTO_HANDBACK",
                     "cycle": cycles,
                     "ledger_state": cur["state"],
                     "last_batch": cur.get("last"),
                     **metrics,
                 }
                 write_heartbeat(last_hb, live_dir)
-                print(f"[ARC-DAEMON] cycle={cycles} halted ledger_state={cur['state']}", flush=True)
+                print(f"[ARC-DAEMON] cycle={cycles} halted ledger_state={cur['state']} (no auto handback)", flush=True)
                 if max_cycles is None or cycles < int(max_cycles):
                     sleep_fn(halt_sleep_sec)
                 continue
@@ -1369,6 +1865,13 @@ def run_daemon(
             ny_day = datetime.now(timezone.utc).astimezone(NY_TZ).date().isoformat()
             used_today = query_daily_activity(client, ny_day)
             remaining = max(0, int(daily_cap) - used_today - int(daily_reserve))
+            if int(route8_daily_sim_budget) > 0:
+                with closing(open_ledger(experiment)) as db:
+                    initialize(db)
+                    cur_pre = report(db)
+                    usage_pre = compute_route8_daily_usage(db, ny_day, used_today, live_dir)
+                if cur_pre["state"] == "READY" and usage_pre["route8_used"] >= int(route8_daily_sim_budget):
+                    return _run_daily_budget_handback(ny_day, usage_pre, cur_pre, cycles)
             if remaining < 32:
                 with closing(open_ledger(experiment)) as db:
                     cur = report(db)
@@ -1411,6 +1914,9 @@ def run_daemon(
                     daily_cap=daily_cap,
                     daily_reserve=daily_reserve,
                     glb_basis=glb_basis,
+                    exclude_categories=excl_cats,
+                    priority_categories=prio_cats,
+                    lit_pyramids_path=lit_pyramids_path,
                     sleep_fn=sleep_fn,
                 )
 
@@ -1497,6 +2003,14 @@ def run_daemon(
                 proven_anchors_remaining=anc_rem,
             )
             after_used = summary.get("platform_ny_activity_after")
+            usage_after: dict[str, Any] | None = None
+            if int(route8_daily_sim_budget) > 0:
+                with closing(open_ledger(experiment)) as db:
+                    initialize(db)
+                    usage_after = compute_route8_daily_usage(db, ny_day, after_used, live_dir)
+                if rep["state"] == "READY" and usage_after["route8_used"] >= int(route8_daily_sim_budget):
+                    return _run_daily_budget_handback(ny_day, usage_after, rep, cycles)
+
             last_hb = {
                 "experiment": experiment,
                 "status": "RUNNING" if rep["state"] == "READY" else f"HALTED_{rep['state']}",
@@ -1507,10 +2021,15 @@ def run_daemon(
                 "active_universe": cursor_data.get("universe", univ_tuple[0]),
                 "quota_used": after_used,
                 "quota_remaining": (max(0, int(daily_cap) - int(after_used) - int(daily_reserve)) if isinstance(after_used, int) else None),
+                "route8_daily_budget": int(route8_daily_sim_budget) if int(route8_daily_sim_budget) > 0 else None,
+                "route8_daily_used": usage_after["route8_used"] if usage_after else None,
+                "route8_day_start_activity": usage_after["start_activity"] if usage_after else None,
                 "last_batch": rep.get("last"),
                 **runway,
                 **metrics,
             }
+            if rep["state"] != "READY":
+                last_hb["alert"] = f"ROUTE8_{rep['state']}_NO_AUTO_HANDBACK"
             write_heartbeat(last_hb, live_dir)
             print(
                 f"[ARC-DAEMON] cycle={cycles} status={last_hb['status']} univ={last_hb['active_universe']} "

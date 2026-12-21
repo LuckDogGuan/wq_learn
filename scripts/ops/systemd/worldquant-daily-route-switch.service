@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily WorldQuant BRAIN safe handoff from Route 7 to Route 8 (before NY rollover)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=/root/worldquont
+Environment=PYTHONPATH=/root/worldquont:/root/worldquont/releases/jobos_dynbatch_20261208/wq_research_v2/src
+TimeoutStartSec=35min
+ExecStart=/root/miniconda3/bin/python /root/worldquont/scripts/ops/route8_route7_orchestrator.py switch-to-route8 --wait-ny-rollover --verify-quota --drain-timeout-sec 900 --rollover-wait-sec 900 --poll-interval-sec 10
+StandardOutput=append:/root/worldquont/data/route_switch/daily_switch.log
+StandardError=append:/root/worldquont/data/route_switch/daily_switch.log

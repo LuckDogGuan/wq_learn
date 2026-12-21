@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily 12:50 CST trigger to switch WorldQuant BRAIN from Route 7 to Route 8 before NY rollover
+
+[Timer]
+# EST winter NY rollover is 13:00 Asia/Shanghai; shift to 11:50:00 during EDT summer (12:00 CST rollover).
+OnCalendar=*-*-* 12:50:00 Asia/Shanghai
+Persistent=false
+AccuracySec=30s
+Unit=worldquant-daily-route-switch.service
+
+[Install]
+WantedBy=timers.target

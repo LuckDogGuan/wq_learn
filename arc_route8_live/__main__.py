@@ -16,6 +16,9 @@ from arc_route8.ledger import initialize, open_ledger, report
 from .client import ArcBrainClient
 from .daemon import (
     CACHE_FILENAME,
+    DEFAULT_EXCLUDE_CATEGORIES,
+    DEFAULT_PRIORITY_CATEGORIES,
+    DEFAULT_ROUTE8_DAILY_SIM_BUDGET,
     audit_and_repair_field_cache,
     prewarm_field_cache,
     read_control,
@@ -82,6 +85,34 @@ def main(argv: list[str] | None = None) -> int:
     dmn.add_argument("--day-budget", type=int, default=4600)
     dmn.add_argument("--daily-cap", type=int, default=4800)
     dmn.add_argument("--daily-reserve", type=int, default=200)
+    dmn.add_argument(
+        "--route8-daily-sim-budget",
+        type=int,
+        default=DEFAULT_ROUTE8_DAILY_SIM_BUDGET,
+        help="NY-day child simulation budget for Route 8 before pausing and handing back to Route 7 (0 disables)",
+    )
+    dmn.add_argument(
+        "--exclude-categories",
+        default=",".join(DEFAULT_EXCLUDE_CATEGORIES),
+        help="Comma-separated dataset categories excluded from Route 8 selection (default: model)",
+    )
+    dmn.add_argument(
+        "--priority-categories",
+        default=",".join(DEFAULT_PRIORITY_CATEGORIES),
+        help="Comma-separated unlit pyramid priority categories ordered ahead of others",
+    )
+    dmn.add_argument(
+        "--lit-pyramids",
+        type=Path,
+        default=None,
+        help="Optional lit_pyramids.json snapshot to dynamically exclude lit (region, category) pairs",
+    )
+    dmn.add_argument(
+        "--orchestrator-path",
+        type=Path,
+        default=None,
+        help="Optional override path to scripts/ops/route8_route7_orchestrator.py",
+    )
     dmn.add_argument("--no-systemd-check", action="store_true", help="Skip systemctl check in non-systemd dev tests")
     dmn.add_argument("--auto-handback-route7", action="store_true", help="When Route 8 candidates are fully exhausted and drained, pause Route 8 and start Route 7")
     dmn.add_argument("--max-cycles", type=int, default=None, help="Optional loop limit for testing")
@@ -217,6 +248,11 @@ def main(argv: list[str] | None = None) -> int:
             day_budget=args.day_budget,
             daily_cap=args.daily_cap,
             daily_reserve=args.daily_reserve,
+            route8_daily_sim_budget=args.route8_daily_sim_budget,
+            exclude_categories=args.exclude_categories,
+            priority_categories=args.priority_categories,
+            lit_pyramids_path=args.lit_pyramids,
+            orchestrator_path=args.orchestrator_path,
             check_systemd=not args.no_systemd_check,
             auto_handback_route7=bool(args.auto_handback_route7),
             max_cycles=args.max_cycles,
