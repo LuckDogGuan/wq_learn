@@ -25,4 +25,4 @@
 | AMR | [AMR](../因子研究经验/地区研究/AMR/README.md) | [AMR/TOP600](AMR_TOP600_D1.md) |
 | ALL（ARC 合成坐标） | [ALL](../因子研究经验/地区研究/ALL/README.md) | [ARC/源统计](../因子研究经验/全局覆盖/来源统计.csv) |
 
-原有 [地区与 Universe 说明](REGION_AND_UNIVERSE_GUIDE.md) 保留市场机制和历史兼容性记录。具体运行约束以仓库 `AGENTS.md`、`goal/run_config.json`、有效主题、当前平台 setting options 为准，历史档案中的倍率、OS、槽位、队列及免额度状态需按时间复核。GLB 单区固定 3×6，只有当前主题允许或用户明确指定才运行，历史小区探索安排不视为现行授权。
+原有 [地区与 Universe 说明](../../archive/整理与研究/regions/REGION_AND_UNIVERSE_GUIDE.md) 保留市场机制和历史兼容性记录。具体运行约束以仓库 `AGENTS.md`、`goal/run_config.json`、有效主题、当前平台 setting options 为准，历史档案中的倍率、OS、槽位、队列及免额度状态需按时间复核。GLB 单区固定 3×6，只有当前主题允许或用户明确指定才运行，历史小区探索安排不视为现行授权。

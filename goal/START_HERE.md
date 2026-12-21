@@ -24,9 +24,9 @@
 
 保留 [SuperAlpha 运行手册](../docs/sa_own_35/SA_OWN_35_WORKFLOW.md)、[SA 运行日志](../docs/sa_own_35/sa_own_35_log.md) 和独立台账，等待后续明确指令。
 
-## 路线 ⑧ 设计中，未启用
+## 路线 ⑧ · ARC 独立运行与日限额双向协同
 
-ARC 父本路线处于设计阶段，未授权启动、派发或切换。先读 [ADR-0004](../docs/adr/0004-arc-route8-isolation.md) 与 [路线规则](../docs/整理与研究/workflow/D1_ARC_ROUTE8_SUBMISSION_PLAN.md)，再查 [研究依据与真实父子样本](../docs/整理与研究/workflow/D1_ARC_ROUTE8_RESEARCH.md) 和 [实施验收清单](../docs/整理与研究/workflow/D1_ARC_ROUTE8_IMPLEMENTATION_CHECKLIST.md)。
+遵循 [ADR-0004](../docs/adr/0004-arc-route8-isolation.md) 与 [ADR-0005](../docs/adr/0005-route8-daily1000-route7-synergy.md)（`wq_research_v2/src/wq_research_v2/*.py` 0 行改动）。每日纽约日路线⑧前 `1,000` 个子本预算主攻未点亮塔位（默认排除 `model` 并读取 `lit_pyramids.json` 动态排除已亮类别，含 `< 10 bp` 死区提 Margin 分支）；达标且 `READY` 0 在途后由进程外交接器 [route8_route7_orchestrator.py](../scripts/ops/route8_route7_orchestrator.py) 解除路线⑦ `paused=true` 并仅启动 `worldquant-route1-eur.service`。次日 `12:50 CST` 定时器（`scripts/ops/systemd/worldquant-daily-route-switch.timer`，EDT 夏令时改 `11:50`）安全排空路线⑦后切回路线⑧。双向只读协同导出见 [route7_route8_synergy.py](../scripts/ops/route7_route8_synergy.py)；规范与样本见 [路线规则](../docs/整理与研究/workflow/D1_ARC_ROUTE8_SUBMISSION_PLAN.md)、[研究依据](../docs/整理与研究/workflow/D1_ARC_ROUTE8_RESEARCH.md) 与 [实施验收清单](../docs/整理与研究/workflow/D1_ARC_ROUTE8_IMPLEMENTATION_CHECKLIST.md)。
 
 ## 显式启动路线 ④
 

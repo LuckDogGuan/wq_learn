@@ -67,7 +67,7 @@
       {
         "rank": 3,
         "source": "Admin Original Posts (WL13229 + KH94146, 254 verified posts)",
-        "path": "docs/整理与研究/04_分方向优化与模板.md",
+        "path": "docs/archive/整理与研究/04_分方向优化与模板.md",
         "key_rules": [
           "WL13229: min(rank(A), rank(B)) dual-branch; never ts_decay_linear(rank(x), d) without dense=true",
           "WL13229: never add noise to lower PC; preserve >=70% Sharpe on sub-universe",
