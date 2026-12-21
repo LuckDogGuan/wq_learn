@@ -72,6 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     dmn.add_argument("--universes", default="SMALL,MEDIUM,LARGE", help="Comma-separated overflow universes")
     dmn.add_argument("--fields-per-dataset", type=int, default=12)
     dmn.add_argument("--max-explore-rounds", type=int, default=2)
+    dmn.add_argument("--max-pairs-per-dataset", type=int, default=0)
+    dmn.add_argument("--max-pair-rounds", type=int, default=2)
+    dmn.add_argument("--parents-per-day", type=float, default=800.0)
     dmn.add_argument("--max-concurrency", type=int, default=3)
     dmn.add_argument("--max-child-slots", type=int, default=6)
     dmn.add_argument("--poll-interval", type=float, default=3.0)
@@ -80,12 +83,17 @@ def main(argv: list[str] | None = None) -> int:
     dmn.add_argument("--daily-cap", type=int, default=4800)
     dmn.add_argument("--daily-reserve", type=int, default=200)
     dmn.add_argument("--no-systemd-check", action="store_true", help="Skip systemctl check in non-systemd dev tests")
+    dmn.add_argument("--auto-handback-route7", action="store_true", help="When Route 8 candidates are fully exhausted and drained, pause Route 8 and start Route 7")
     dmn.add_argument("--max-cycles", type=int, default=None, help="Optional loop limit for testing")
 
     pw = sub.add_parser("prewarm-cache", help="Prewarm verified multi-region WDS field cache across universes")
     pw.add_argument("--wds-priors", type=Path, required=True, help="Precomputed wds_arc_priors.json path")
     pw.add_argument("--universes", default="SMALL,MEDIUM", help="Comma-separated universes to scan")
     pw.add_argument("--fields-per-dataset", type=int, default=12)
+    pw.add_argument("--max-explore-rounds", type=int, default=5)
+    pw.add_argument("--max-pairs-per-dataset", type=int, default=8)
+    pw.add_argument("--max-pair-rounds", type=int, default=2)
+    pw.add_argument("--parents-per-day", type=float, default=800.0)
     pw.add_argument("--max-datasets", type=int, default=None)
     pw.add_argument("--output", type=Path, default=None, help="Output cache JSON path")
     pw.add_argument("--meta", type=Path, default=None, help="Checkpoint meta JSON path")
@@ -108,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     rec = sub.add_parser("reconcile", help="Run the single allowed read-only reconciliation on an UNCERTAIN batch")
     rec.add_argument("experiment", help="Experiment ledger name")
     rec.add_argument("--batch", type=int, default=None, help="Optional batch id (defaults to latest)")
-    rec.add_argument("--fetch", action="store_true", help="Allow read-only GET from inflight checkpoint if raw.json is absent")
+    rec.add_argument("--fetch", action="store_true", help="Refresh accepted receipts by read-only GET before attempting reconciliation")
 
     aud = sub.add_parser("audit-field-cache", help="Re-verify every cached field in daemon_field_cache.json for missing regions")
     aud.add_argument("--cache", type=Path, default=None, help="Path to daemon_field_cache.json")
@@ -199,6 +207,9 @@ def main(argv: list[str] | None = None) -> int:
             universes=args.universes,
             fields_per_dataset=args.fields_per_dataset,
             max_explore_rounds=args.max_explore_rounds,
+            max_pairs_per_dataset=args.max_pairs_per_dataset,
+            max_pair_rounds=args.max_pair_rounds,
+            parents_per_day=args.parents_per_day,
             max_concurrency=args.max_concurrency,
             max_child_slots=args.max_child_slots,
             poll_interval_sec=args.poll_interval,
@@ -207,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
             daily_cap=args.daily_cap,
             daily_reserve=args.daily_reserve,
             check_systemd=not args.no_systemd_check,
+            auto_handback_route7=bool(args.auto_handback_route7),
             max_cycles=args.max_cycles,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
@@ -220,6 +232,10 @@ def main(argv: list[str] | None = None) -> int:
             wds_priors,
             universes=args.universes,
             fields_per_dataset=args.fields_per_dataset,
+            max_explore_rounds=args.max_explore_rounds,
+            max_pairs_per_dataset=args.max_pairs_per_dataset,
+            max_pair_rounds=args.max_pair_rounds,
+            parents_per_day=args.parents_per_day,
             cache_path=args.output,
             meta_path=args.meta,
             max_datasets=args.max_datasets,

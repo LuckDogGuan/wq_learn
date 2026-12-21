@@ -1,5 +1,8 @@
 # WorldQuant BRAIN 地区（Region）与股票池/宇宙范围（Universe）完全指南（D1-Only 开发与排障真源）
 
+> **2026-12-18 合并入口**　最新查询得到 D1 EQUITY 29 个 Region×Universe（含 ALL 合成坐标 3 个），以 [D1 实时坐标与中性化目录](../因子研究经验/数据目录/D1实时坐标.json) 和 [地区×类别研究](../因子研究经验/地区研究/README.md) 为主。下文保留历史定义、市场机制和设置经验，现行枚举及运行约束按最新资料核对。
+
+
 > [!IMPORTANT]
 > - **数据真源**：本指南的 `Region × Delay × Universe × Neutralization` 全部经 **`cnhkmcp:get_platform_setting_options`**、**`get_pyramid_multipliers`**、**`get_pyramid_alphas`** 于 **`2026-11-25`** 实时核验（18 组官方 EQUITY 组合），并结合官方术语表（[BRAIN_OFFICIAL_GLOSSARY.md](../../official_guides/BRAIN_OFFICIAL_GLOSSARY.md)）与账号 `JG81923`（Gold，92 OS，100% D1）实测约束整理。
 > - **核心红线**：全工作区严格锁定 **`Delay = 1 (D1)`**；**每个地区必须独立建档、独立回测、独立对比、独立漏斗导出**，严禁跨地区混池平均或把 D0 参数带入 D1。

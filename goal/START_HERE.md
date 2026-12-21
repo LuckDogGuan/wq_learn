@@ -8,6 +8,8 @@
 
 检查储备、调整初筛门槛或准备二次优化时，读取 [D1 仓库研究记忆](../docs/memory/D1_RESEARCH_MEMORY.md)。
 
+研究经验、地区类别、历史算子与字段覆盖、新骨架、实验清单以 [因子研究经验知识库](../docs/整理与研究/因子研究经验/README.md) 为统一入口。先定位实际广州观察和反例，再按现行运行配置确定本轮计划。
+
 王哥 Skill、管理员原帖和 `cnhkmcp` 配置优先查看 [本地资料与配置](../docs/整理与研究/records/rules/CNHKMCP_WORKFLOW_SKILLS_OPTIMIZATION_20261126.md#代理共用入口)。
 
 ## 路线 ① · 基础优化

@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from arc_route8 import ledger as arc_ledger_mod
-from arc_route8.ledger import initialize, open_ledger, report
+from arc_route8.ledger import REGION_MISMATCH_SKIPPED, initialize, open_ledger, report
 from arc_route8.planning import POOLS, candidates as validate_candidates, select_batch
 from wq_research_v2.expr_validator import ExprValidator
 
@@ -32,13 +32,16 @@ from .client import ArcBrainClient
 from .pilot import LIVE_RUNTIME, run_pilot
 from .proven_anchors import load_proven_anchors
 from .snapshot_builder import (
+    AUX_PV1_FIELD_META,
     DEFAULT_DATASETS,
     DEFAULT_SETTINGS,
     DEFAULT_TEMPLATES,
     EXCLUDED_DATASETS,
+    PAIR_TEMPLATES,
     _verify_exact_regions,
     fetch_dataset_verified_fields,
     query_daily_activity,
+    wrap_field_inner,
 )
 from .wds_arc_priors import load_wds_arc_priors
 
@@ -54,8 +57,28 @@ ROUTE7_SYSTEMD_UNITS = (
     "worldquant-q4-ready-review.timer",
     "worldquant-q4-ready-review.service",
 )
+ROUTE7_HANDBACK_UNITS = (
+    "worldquant-route1-eur.service",
+    "worldquant-q4-ready-review.timer",
+)
 ALLOWED_REFINEMENT_NEUTS = ("STATISTICAL", "REVERSION_AND_MOMENTUM", "FAST", "SUBINDUSTRY")
-DECAY_LADDER = (10, 17, 22)
+DECAY_LADDER = (10, 14, 18, 22)
+
+
+def _region_priority_tier(regs: list[str] | tuple[str, ...]) -> int:
+    """Rank region sets to maximize passing region count, favoring 4R and USA-inclusive 3R."""
+    rset = {str(r).upper() for r in regs}
+    n = len(rset)
+    has_usa = "USA" in rset
+    if n >= 4:
+        return 0
+    if n == 3 and has_usa:
+        return 1
+    if n == 3:
+        return 2
+    if has_usa:
+        return 3
+    return 4
 
 
 def _atomic_write_json(path: Path, payload: Any) -> Path:
@@ -129,11 +152,39 @@ def check_route7_inactive(
     return len(active) == 0, active
 
 
+def handback_to_route7(
+    units: tuple[str, ...] = ROUTE7_HANDBACK_UNITS,
+    *,
+    check_systemd: bool = True,
+) -> tuple[bool, list[str]]:
+    """Explicitly start Route 7 systemd units after Route 8 has drained and paused itself."""
+    if not check_systemd:
+        return True, list(units)
+    if shutil.which("systemctl") is None:
+        return False, ["systemctl_unavailable"]
+    started: list[str] = []
+    for unit in units:
+        try:
+            proc = subprocess.run(
+                ["systemctl", "start", unit],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            if proc.returncode == 0:
+                started.append(unit)
+        except Exception:
+            continue
+    return len(started) == len(units), started
+
+
 def _load_turnover_map(experiment: str, live_dir: Path) -> dict[str, float]:
     out: dict[str, float] = {}
     for raw_path in sorted(live_dir.glob(f"{experiment}_batch*_raw.json")):
         try:
-            data = json.loads(raw_path.read_text(encoding="utf-8"))
+            reconciled_path = raw_path.with_name(raw_path.name.replace("_raw.json", "_reconciled.json"))
+            data = json.loads((reconciled_path if reconciled_path.is_file() else raw_path).read_text(encoding="utf-8"))
         except Exception:
             continue
         for item in (data.get("collected") or []):
@@ -219,7 +270,7 @@ def propose_refinements(
     seed_rows: dict[str, list[dict[str, Any]]] = {}
     for r_batch, r_seed, r_fp, r_cand, r_verdict, r_receipt in rows:
         verdict = str(r_verdict or "")
-        if verdict == "SIMULATION_FAILED" or not r_receipt:
+        if verdict in ("SIMULATION_FAILED", REGION_MISMATCH_SKIPPED) or not r_receipt:
             continue
         seed_rows.setdefault(str(r_seed), []).append({
             "batch": int(r_batch),
@@ -236,22 +287,32 @@ def propose_refinements(
     ref_fid_universes: dict[str, str] = {}
     seen_clusters: set[str] = set()
 
-    scored_seeds: list[tuple[float, str, list[dict[str, Any]]]] = []
+    scored_seeds: list[tuple[int, float, str, list[dict[str, Any]]]] = []
     for seed, entries in seed_rows.items():
         if seed in sealed or len(entries) >= 6:
             continue
         if any(e["verdict"] == "ARC_DELIVERABLE" for e in entries):
             continue
         best_abs_sh = 0.0
+        best_multi_score = 0
         for e in entries:
-            for ch in (e["receipt"].get("children") or []):
+            chs = e["receipt"].get("children") or []
+            strong_regs = 0
+            usa_strong = 0
+            for ch in chs:
                 ev = ch.get("evidence") or {}
-                best_abs_sh = max(best_abs_sh, abs(float(ev.get("sharpe") or 0.0)))
-        scored_seeds.append((best_abs_sh, seed, entries))
+                sh_val = abs(float(ev.get("sharpe") or 0.0))
+                best_abs_sh = max(best_abs_sh, sh_val)
+                if sh_val >= 1.25:
+                    strong_regs += 1
+                    if str(ch.get("region") or "").upper() == "USA":
+                        usa_strong = 1
+            best_multi_score = max(best_multi_score, strong_regs * 2 + usa_strong)
+        scored_seeds.append((best_multi_score, best_abs_sh, seed, entries))
 
-    scored_seeds.sort(key=lambda item: (-item[0], item[1]))
+    scored_seeds.sort(key=lambda item: (-item[0], -item[1], item[2]))
 
-    for _, seed, entries in scored_seeds:
+    for _, _, seed, entries in scored_seeds:
         if len(refinements) >= int(max_refinements):
             break
         # Pick the seed's highest-abs-Sharpe attempt as parent for the next single-axis tweak
@@ -295,6 +356,9 @@ def propose_refinements(
         cand_fields_meta: dict[str, dict[str, Any]] = {}
         ok_fields = True
         for fid in used_fids:
+            if fid in AUX_PV1_FIELD_META:
+                cand_fields_meta[fid] = dict(AUX_PV1_FIELD_META[fid])
+                continue
             fmeta = _lookup_fid_meta(
                 fid,
                 base_expr,
@@ -315,12 +379,16 @@ def propose_refinements(
         if not ok_fields:
             continue
 
+        base_categories = {str(m.get("category") or "") for m in cand_fields_meta.values() if m.get("category")}
+        can_add_pv_aux = len(base_categories | {"pv"}) <= 2
+
         variants: list[tuple[str, dict[str, Any]]] = []
         cur_decay = int(base_settings.get("decay", 10))
-        if best_tvr is not None and best_tvr > 0.20 and cur_decay < 22:
+        cur_trunc = float(base_settings.get("truncation", 0.08))
+        if best_tvr is not None and best_tvr > 0.14 and cur_decay < 22:
             nxt_decay = next((d for d in DECAY_LADDER if d > cur_decay), None)
             if nxt_decay is not None:
-                variants.append((base_expr, {**base_settings, "decay": nxt_decay}))
+                variants.append((base_expr, {**base_settings, "decay": nxt_decay, "truncation": max(cur_trunc, 0.10)}))
         if best_tvr is not None and best_tvr < 0.06 and cur_decay > 5:
             variants.append((base_expr, {**base_settings, "decay": 5}))
 
@@ -332,30 +400,74 @@ def propose_refinements(
         if (neg_08_cnt >= 2 or min(sharpes, default=0.0) <= -0.90) and not base_expr.startswith("reverse("):
             variants.append((f"reverse({base_expr})", dict(base_settings)))
 
-        if len(used_fids) == 1:
-            fid = used_fids[0]
+        # High-Margin multi-op refinement ladder (TVR-decay, non-decay TVR-hump, vector_neut(vol/cap), cap-bucket, adv20 gate)
+        if max_abs_sh >= 1.35 and not base_expr.startswith("if_else("):
+            if "ts_target_tvr_decay(" not in base_expr:
+                variants.append((
+                    f'signed_power(tail(quantile(ts_target_tvr_decay({base_expr}, lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+                    {**base_settings, "decay": max(cur_decay, 12), "truncation": max(cur_trunc, 0.10)},
+                ))
+            if "ts_target_tvr_hump(" not in base_expr:
+                variants.append((
+                    f'signed_power(tail(quantile(ts_target_tvr_hump({base_expr}, lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+                    {**base_settings, "decay": max(cur_decay, 12), "truncation": max(cur_trunc, 0.10)},
+                ))
+            if can_add_pv_aux and "vector_neut(" not in base_expr:
+                variants.append((
+                    f'signed_power(tail(quantile(vector_neut({base_expr}, rank(ts_std_dev(returns, 22))), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+                    {**base_settings, "decay": max(cur_decay, 14), "truncation": max(cur_trunc, 0.10)},
+                ))
+                variants.append((
+                    f'signed_power(tail(quantile(vector_neut({base_expr}, rank(cap)), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+                    {**base_settings, "decay": max(cur_decay, 14), "truncation": max(cur_trunc, 0.10)},
+                ))
+            if can_add_pv_aux and "bucket(" not in base_expr:
+                variants.append((
+                    f'signed_power(tail(quantile(group_neutralize({base_expr}, densify(bucket(rank(cap), range="0.2, 1, 0.2"))), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+                    {**base_settings, "decay": max(cur_decay, 12), "truncation": max(cur_trunc, 0.10)},
+                ))
+            if can_add_pv_aux and "adv20" not in base_expr:
+                variants.append((
+                    f"if_else(rank(adv20) > 0.35, {base_expr}, 0)",
+                    {**base_settings, "decay": max(cur_decay, 12), "truncation": max(cur_trunc, 0.10)},
+                ))
+            if "hump(" not in base_expr and "ts_target_tvr_hump(" not in base_expr:
+                variants.append((
+                    f"hump({base_expr}, hump=0.01)",
+                    {**base_settings, "decay": max(cur_decay, 12), "truncation": max(cur_trunc, 0.10)},
+                ))
+
+        core_fids = [fid for fid in used_fids if fid not in AUX_PV1_FIELD_META]
+        if len(core_fids) == 1:
+            fid = core_fids[0]
             fmeta = cand_fields_meta[fid]
-            inner = (
-                f"ts_backfill(vec_avg({fid}), 60)"
-                if fmeta.get("type") == "VECTOR" or f"vec_avg({fid})" in base_expr
-                else f"ts_backfill({fid}, 60)"
-            )
-            for tpl in DEFAULT_TEMPLATES:
+            is_vec = fmeta.get("type") == "VECTOR" or any(f"{agg}({fid})" in base_expr for agg in ("vec_avg", "vec_max", "vec_min", "vec_stddev", "vec_range", "vec_sum"))
+            for t_idx, tpl in enumerate(DEFAULT_TEMPLATES):
+                inner = wrap_field_inner(fid, "VECTOR" if is_vec else "MATRIX", len(entries) + t_idx)
                 alt_expr = tpl.format(x=inner)
                 if alt_expr != base_expr:
                     variants.append((alt_expr, dict(base_settings)))
 
-        expected_sorted = sorted(used_fids)
+        allowed_ref_fids = set(used_fids) | (set(AUX_PV1_FIELD_META) if can_add_pv_aux else set())
+        core_fid_set = set(core_fids)
         for v_expr, v_settings in variants:
             vrep = validator.validate(v_expr, v_settings)
-            if not vrep.valid or sorted(vrep.fields_used) != expected_sorted:
+            if not vrep.valid:
+                continue
+            v_fids = set(vrep.fields_used)
+            if not (core_fid_set <= v_fids <= allowed_ref_fids):
                 continue
             if vrep.payload_fingerprint in tested_fps:
                 continue
             tested_fps.add(vrep.payload_fingerprint)
             for fid, fmeta in cand_fields_meta.items():
-                ref_fields[fid] = fmeta
-                ref_fid_universes[fid] = pref_univ
+                if fid in v_fids:
+                    ref_fields[fid] = fmeta
+                    if fid not in AUX_PV1_FIELD_META:
+                        ref_fid_universes[fid] = pref_univ
+            for aux_fid in v_fids:
+                if aux_fid in AUX_PV1_FIELD_META and aux_fid not in ref_fields:
+                    ref_fields[aux_fid] = dict(AUX_PV1_FIELD_META[aux_fid])
             refinements.append({
                 "seed": seed,
                 "cluster": cluster,
@@ -371,6 +483,8 @@ def propose_refinements(
 
 def _summarize_metrics(rep: dict[str, Any], live_dir: Path, experiment: str) -> dict[str, Any]:
     parents = rep.get("parents") or []
+    skipped = rep.get("skipped") or []
+    skipped_ids = {p["parent"] for p in skipped}
     two_plus = 0
     three_plus = 0
     four_cnt = 0
@@ -393,12 +507,15 @@ def _summarize_metrics(rep: dict[str, Any], live_dir: Path, experiment: str) -> 
     base_4r = 0
     for raw_path in sorted(live_dir.glob(f"{experiment}_batch*_raw.json")):
         try:
-            data = json.loads(raw_path.read_text(encoding="utf-8"))
+            reconciled_path = raw_path.with_name(raw_path.name.replace("_raw.json", "_reconciled.json"))
+            data = json.loads((reconciled_path if reconciled_path.is_file() else raw_path).read_text(encoding="utf-8"))
         except Exception:
             continue
         for item in (data.get("collected") or []):
             par = item.get("parent_data") or {}
             pid = par.get("id")
+            if pid in skipped_ids:
+                continue
             children = item.get("child_datas") or []
             base_ok = 0
             for ch in children:
@@ -421,6 +538,7 @@ def _summarize_metrics(rep: dict[str, Any], live_dir: Path, experiment: str) -> 
     return {
         "completed_parents": len(parents),
         "failed_parents": len(rep.get("failed") or []),
+        "skipped_parents": len(skipped),
         "sealed_seeds": len(rep.get("sealed_seeds") or []),
         "base_2r": base_2r,
         "base_3r": base_3r,
@@ -436,6 +554,40 @@ def _summarize_metrics(rep: dict[str, Any], live_dir: Path, experiment: str) -> 
 
 def _seed_name(universe: str, dataset: str, field_id: str) -> str:
     return f"{dataset}:{field_id}" if str(universe).upper() == "SMALL" else f"{str(universe).upper()}:{dataset}:{field_id}"
+
+
+def _pair_seed_name(universe: str, dataset: str, fid_a: str, fid_b: str) -> str:
+    pair_key = f"{fid_a}__{fid_b}"
+    return f"{dataset}:PAIR:{pair_key}" if str(universe).upper() == "SMALL" else f"{str(universe).upper()}:{dataset}:PAIR:{pair_key}"
+
+
+def _iter_dataset_pairs(
+    entries: list[dict[str, Any]],
+    *,
+    max_pairs: int = 8,
+    glb_basis: str = "active_theme",
+) -> list[tuple[dict[str, Any], dict[str, Any], list[str]]]:
+    """Select up to `max_pairs` intra-dataset field pairs with >=2 intersecting regions, prioritized by 4R/3R(USA)."""
+    limit = max(0, int(max_pairs))
+    if limit == 0 or len(entries) < 2:
+        return []
+    candidates_pairs: list[tuple[int, int, int, dict[str, Any], dict[str, Any], list[str]]] = []
+    n = min(len(entries), 16)
+    for i in range(n):
+        ea = entries[i]
+        regs_a = set((ea.get("coverages") or {}).keys())
+        for j in range(i + 1, n):
+            eb = entries[j]
+            if str(ea.get("id") or "") == str(eb.get("id") or ""):
+                continue
+            inter = sorted(regs_a & set((eb.get("coverages") or {}).keys()))
+            if len(inter) < 2:
+                continue
+            if glb_basis not in ("active_theme", "user_request") and "GLB" in inter:
+                continue
+            candidates_pairs.append((_region_priority_tier(inter), i, j, ea, eb, inter))
+    candidates_pairs.sort(key=lambda item: (item[0], item[1], item[2]))
+    return [(ea, eb, inter) for _, _, _, ea, eb, inter in candidates_pairs[:limit]]
 
 
 def _normalize_universes(universes: tuple[str, ...] | list[str] | str | None, fallback: str = "SMALL") -> tuple[str, ...]:
@@ -482,13 +634,14 @@ def _load_prior_experiments_state(prior_experiments: tuple[str, ...]) -> tuple[s
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
             rows = conn.execute(
-                "SELECT p.seed, p.fingerprint FROM parents p JOIN batches b ON p.batch=b.id WHERE b.state!='REJECTED'"
+                "SELECT p.seed, p.fingerprint, p.verdict FROM parents p JOIN batches b ON p.batch=b.id WHERE b.state!='REJECTED'"
             ).fetchall()
-            for seed, fp in rows:
+            for seed, fp, verdict in rows:
                 if fp:
                     prior_fps.add(str(fp))
                 if seed:
-                    prior_rounds[str(seed)] = prior_rounds.get(str(seed), 0) + 1
+                    rounds = 6 if verdict == REGION_MISMATCH_SKIPPED else 1
+                    prior_rounds[str(seed)] = prior_rounds.get(str(seed), 0) + rounds
         finally:
             conn.close()
     return prior_fps, prior_rounds
@@ -496,7 +649,8 @@ def _load_prior_experiments_state(prior_experiments: tuple[str, ...]) -> tuple[s
 
 def _load_seed_rounds(db: Any) -> dict[str, int]:
     rows = db.execute(
-        "SELECT seed, count(*) FROM parents WHERE parent IS NOT NULL GROUP BY seed"
+        "SELECT seed, CASE WHEN sum(verdict=?) > 0 THEN 6 ELSE count(*) END "
+        "FROM parents WHERE parent IS NOT NULL GROUP BY seed", (REGION_MISMATCH_SKIPPED,)
     ).fetchall()
     return {str(r[0]): int(r[1]) for r in rows}
 
@@ -572,26 +726,31 @@ def compute_runway_stats(
     *,
     fields_per_dataset: int = 12,
     max_explore_rounds: int = 2,
+    max_pairs_per_dataset: int = 0,
+    max_pair_rounds: int = 2,
     glb_basis: str = "active_theme",
-    parents_per_day: float = 640.0,
+    parents_per_day: float = 800.0,
     proven_anchors_remaining: int = 0,
 ) -> dict[str, Any]:
     """Compute cached coverage & remaining exploration runway across configured universes."""
     nonempty_ds = 0
     total_fields = 0
     eligible_parents = 0
+    eligible_pair_parents = 0
     by_universe: dict[str, dict[str, int]] = {}
     for univ in _normalize_universes(universes):
         u_ds = 0
         u_fields = 0
         u_parents = 0
+        u_pair_parents = 0
         prefix = f"{univ}:"
         for key, entries in field_cache.items():
             if not str(key).startswith(prefix) or not isinstance(entries, list) or not entries:
                 continue
             ds = str(key)[len(prefix):]
             ds_eligible = False
-            for ent in entries[: max(1, int(fields_per_dataset))]:
+            capped_entries = entries[: max(1, int(fields_per_dataset))]
+            for ent in capped_entries:
                 regs = sorted((ent.get("coverages") or {}).keys())
                 if len(regs) < 2 or (glb_basis not in ("active_theme", "user_request") and "GLB" in regs):
                     continue
@@ -601,22 +760,37 @@ def compute_runway_stats(
                 done = int(seed_rounds.get(seed, 0))
                 if done < 6 and done < int(max_explore_rounds):
                     u_parents += int(max_explore_rounds) - done
+            if int(max_pairs_per_dataset) > 0:
+                for ea, eb, _ in _iter_dataset_pairs(
+                    capped_entries,
+                    max_pairs=int(max_pairs_per_dataset),
+                    glb_basis=glb_basis,
+                ):
+                    pseed = _pair_seed_name(univ, str(ea.get("dataset") or ds), str(ea["id"]), str(eb["id"]))
+                    pdone = int(seed_rounds.get(pseed, 0))
+                    if pdone < 6 and pdone < int(max_pair_rounds):
+                        u_pair_parents += int(max_pair_rounds) - pdone
             if ds_eligible:
                 u_ds += 1
         nonempty_ds += u_ds
         total_fields += u_fields
         eligible_parents += u_parents
+        eligible_pair_parents += u_pair_parents
         by_universe[univ] = {
             "nonempty_datasets": u_ds,
             "verified_fields": u_fields,
             "eligible_exploration_parents": u_parents,
+            "eligible_pair_parents": u_pair_parents,
         }
-    total_eligible = eligible_parents + max(0, int(proven_anchors_remaining))
+    total_eligible = eligible_parents + eligible_pair_parents + max(0, int(proven_anchors_remaining))
     return {
         "cached_datasets_nonempty": nonempty_ds,
         "cached_verified_fields": total_fields,
-        "eligible_exploration_parents": eligible_parents,
+        "eligible_exploration_parents": eligible_parents + eligible_pair_parents,
+        "eligible_single_parents": eligible_parents,
+        "eligible_pair_parents": eligible_pair_parents,
         "proven_anchors_remaining": max(0, int(proven_anchors_remaining)),
+        "parents_per_day_target": float(parents_per_day),
         "estimated_runway_days": round(total_eligible / max(1.0, float(parents_per_day)), 2),
         "by_universe": by_universe,
     }
@@ -633,6 +807,9 @@ def prewarm_field_cache(
     glb_basis: str = "active_theme",
     max_datasets: int | None = None,
     max_explore_rounds: int = 2,
+    max_pairs_per_dataset: int = 0,
+    max_pair_rounds: int = 2,
+    parents_per_day: float = 800.0,
     sleep_fn: Any = time.sleep,
 ) -> dict[str, Any]:
     """Incrementally scan and exact-verify WDS ranked datasets across universes with checkpointing."""
@@ -692,7 +869,10 @@ def prewarm_field_cache(
                     univ_tuple,
                     fields_per_dataset=fields_per_dataset,
                     max_explore_rounds=max_explore_rounds,
+                    max_pairs_per_dataset=max_pairs_per_dataset,
+                    max_pair_rounds=max_pair_rounds,
                     glb_basis=glb_basis,
+                    parents_per_day=parents_per_day,
                 )
                 print(
                     f"[ARC-PREWARM] univ={univ} progress={idx}/{len(dataset_order)} "
@@ -710,7 +890,10 @@ def prewarm_field_cache(
         univ_tuple,
         fields_per_dataset=fields_per_dataset,
         max_explore_rounds=max_explore_rounds,
+        max_pairs_per_dataset=max_pairs_per_dataset,
+        max_pair_rounds=max_pair_rounds,
         glb_basis=glb_basis,
+        parents_per_day=parents_per_day,
     )
     return {
         "cache_path": str(target_cache),
@@ -737,6 +920,8 @@ def refresh_daemon_snapshot(
     max_anchors_per_batch: int = 3,
     fields_per_dataset: int = 12,
     max_explore_rounds: int = 2,
+    max_pairs_per_dataset: int = 0,
+    max_pair_rounds: int = 2,
     max_refinements_per_batch: int = 4,
     day_budget: int = 4600,
     daily_cap: int = 4800,
@@ -870,7 +1055,7 @@ def refresh_daemon_snapshot(
         active_universe = cur_univ
 
         def _collect_universe(cur_tpl_offset: int) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], set[str]]:
-            staged: list[tuple[int, int, int, dict[str, Any], str, dict[str, Any], str, list[str]]] = []
+            staged: list[tuple[int, int, int, int, int, list[dict[str, Any]], str, dict[str, Any], str, list[str]]] = []
             for d_pos, ds in enumerate(dataset_order):
                 cache_key = f"{cur_univ}:{ds}"
                 entries = field_cache.get(cache_key)
@@ -883,7 +1068,8 @@ def refresh_daemon_snapshot(
                     if rec_neut in ("STATISTICAL", "REVERSION_AND_MOMENTUM"):
                         cand_settings["neutralization"] = rec_neut
 
-                for f_idx, ent in enumerate(entries[: max(1, int(fields_per_dataset))]):
+                capped_entries = entries[: max(1, int(fields_per_dataset))]
+                for f_idx, ent in enumerate(capped_entries):
                     regs = sorted(ent.get("coverages") or {})
                     if len(regs) < 2 or (glb_basis not in ("active_theme", "user_request") and "GLB" in regs):
                         continue
@@ -895,52 +1081,102 @@ def refresh_daemon_snapshot(
                     if seed in sealed or rounds_done >= int(max_explore_rounds):
                         continue
 
-                    inner = (
-                        f"ts_backfill(vec_avg({fid}), 60)"
-                        if ent["type"] == "VECTOR"
-                        else f"ts_backfill({fid}, 60)"
-                    )
-                    base_tpl = (d_pos + f_idx * 3 + rounds_done * 5 + cur_tpl_offset) % len(DEFAULT_TEMPLATES)
+                    inner = wrap_field_inner(fid, ent["type"], rounds_done + f_idx)
+                    base_tpl = (d_pos + f_idx * 3 + rounds_done * 7 + cur_tpl_offset) % len(DEFAULT_TEMPLATES)
                     chosen_expr: str | None = None
+                    chosen_used: list[str] = []
+                    allowed_fids = {fid} | set(AUX_PV1_FIELD_META)
                     for step in range(len(DEFAULT_TEMPLATES)):
                         tpl = DEFAULT_TEMPLATES[(base_tpl + step) % len(DEFAULT_TEMPLATES)]
                         expr = tpl.format(x=inner)
                         vrep = validator.validate(expr, cand_settings)
-                        if not (vrep.valid and vrep.fields_used == [fid]):
+                        if not (vrep.valid and fid in vrep.fields_used and set(vrep.fields_used) <= allowed_fids):
                             continue
                         if vrep.payload_fingerprint in tested_fps:
                             continue
                         chosen_expr = expr
+                        chosen_used = list(vrep.fields_used)
                         break
                     if chosen_expr is None:
                         continue
-                    staged.append((rounds_done, f_idx, d_pos, ent, chosen_expr, dict(cand_settings), seed, regs))
+                    reg_tier = _region_priority_tier(regs)
+                    staged.append((rounds_done, reg_tier, 0, f_idx, d_pos, [ent], chosen_expr, dict(cand_settings), seed, chosen_used))
 
-            staged.sort(key=lambda item: (item[0], item[1], item[2]))
+                if int(max_pairs_per_dataset) > 0:
+                    for p_idx, (ea, eb, inter_regs) in enumerate(
+                        _iter_dataset_pairs(
+                            capped_entries,
+                            max_pairs=int(max_pairs_per_dataset),
+                            glb_basis=glb_basis,
+                        )
+                    ):
+                        fid_a = str(ea["id"])
+                        fid_b = str(eb["id"])
+                        if (fid_a in reserved_fid_universes and reserved_fid_universes[fid_a] != cur_univ) or (
+                            fid_b in reserved_fid_universes and reserved_fid_universes[fid_b] != cur_univ
+                        ):
+                            continue
+                        pseed = _pair_seed_name(cur_univ, str(ea["dataset"]), fid_a, fid_b)
+                        prounds = int(seed_rounds.get(pseed, 0))
+                        if pseed in sealed or prounds >= int(max_pair_rounds):
+                            continue
+                        inner_a = wrap_field_inner(fid_a, ea["type"], prounds + p_idx)
+                        inner_b = wrap_field_inner(fid_b, eb["type"], prounds + p_idx + 1)
+                        base_ptpl = (d_pos + p_idx * 3 + prounds * 5 + cur_tpl_offset) % len(PAIR_TEMPLATES)
+                        chosen_pexpr: str | None = None
+                        chosen_pused: list[str] = []
+                        allowed_pfids = {fid_a, fid_b} | set(AUX_PV1_FIELD_META)
+                        for step in range(len(PAIR_TEMPLATES)):
+                            ptpl = PAIR_TEMPLATES[(base_ptpl + step) % len(PAIR_TEMPLATES)]
+                            pexpr = ptpl.format(a=inner_a, b=inner_b)
+                            vrep = validator.validate(pexpr, cand_settings)
+                            if not (
+                                vrep.valid
+                                and fid_a in vrep.fields_used
+                                and fid_b in vrep.fields_used
+                                and set(vrep.fields_used) <= allowed_pfids
+                            ):
+                                continue
+                            if vrep.payload_fingerprint in tested_fps:
+                                continue
+                            chosen_pexpr = pexpr
+                            chosen_pused = list(vrep.fields_used)
+                            break
+                        if chosen_pexpr is None:
+                            continue
+                        preg_tier = _region_priority_tier(inter_regs)
+                        staged.append((prounds, preg_tier, 1, p_idx, d_pos, [ea, eb], chosen_pexpr, dict(cand_settings), pseed, chosen_pused))
+
+            staged.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
             exp_list: list[dict[str, Any]] = []
             f_meta: dict[str, dict[str, Any]] = dict(priority_fields)
             clusters: set[str] = set()
             max_emit = max(48, int(min_exploration_clusters) * 2)
-            for _, _, _, ent, chosen_expr, cand_settings, seed, regs in staged:
-                fid = str(ent["id"])
+            for _, _, _, _, _, ent_list, chosen_expr, cand_settings, seed, chosen_used in staged:
                 if len(exp_list) >= max_emit and len(clusters) >= int(min_exploration_clusters):
                     break
-                if fid not in f_meta:
-                    f_meta[fid] = {
-                        "dataset": ent["dataset"],
-                        "category": ent["category"],
-                        "regions": regs,
-                        "coverages": {k: round(v, 4) for k, v in sorted((ent["coverages"] or {}).items())},
-                        "type": ent["type"],
-                    }
+                for ent in ent_list:
+                    fid = str(ent["id"])
+                    if fid not in f_meta:
+                        f_meta[fid] = {
+                            "dataset": ent["dataset"],
+                            "category": ent["category"],
+                            "regions": sorted(ent.get("coverages") or {}),
+                            "coverages": {k: round(v, 4) for k, v in sorted((ent["coverages"] or {}).items())},
+                            "type": ent["type"],
+                        }
+                for aux_fid in chosen_used:
+                    if aux_fid in AUX_PV1_FIELD_META and aux_fid not in f_meta:
+                        f_meta[aux_fid] = dict(AUX_PV1_FIELD_META[aux_fid])
+                cluster_ds = str(ent_list[0]["dataset"])
                 exp_list.append({
                     "seed": seed,
-                    "cluster": ent["dataset"],
+                    "cluster": cluster_ds,
                     "type": "REGION_AGNOSTIC",
                     "expression": chosen_expr,
                     "settings": cand_settings,
                 })
-                clusters.add(str(ent["dataset"]))
+                clusters.add(cluster_ds)
             return exp_list, f_meta, clusters
 
         exploration, f_meta, exploration_clusters = _collect_universe(tpl_offset)
@@ -1045,6 +1281,9 @@ def run_daemon(
     universes: tuple[str, ...] | list[str] | str | None = None,
     fields_per_dataset: int = 12,
     max_explore_rounds: int = 2,
+    max_pairs_per_dataset: int = 0,
+    max_pair_rounds: int = 2,
+    parents_per_day: float = 800.0,
     max_refinements_per_batch: int = 4,
     max_concurrency: int = 3,
     max_child_slots: int = 6,
@@ -1056,6 +1295,8 @@ def run_daemon(
     glb_basis: str = "active_theme",
     check_systemd: bool = True,
     route7_check_fn: Any = check_route7_inactive,
+    auto_handback_route7: bool = False,
+    route7_handback_fn: Any = handback_to_route7,
     runtime_dir: Path | None = None,
     max_cycles: int | None = None,
     idle_sleep_sec: float = 30.0,
@@ -1163,6 +1404,8 @@ def run_daemon(
                     max_anchors_per_batch=max_anchors_per_batch,
                     fields_per_dataset=fields_per_dataset,
                     max_explore_rounds=max_explore_rounds,
+                    max_pairs_per_dataset=max_pairs_per_dataset,
+                    max_pair_rounds=max_pair_rounds,
                     max_refinements_per_batch=max_refinements_per_batch,
                     day_budget=day_budget,
                     daily_cap=daily_cap,
@@ -1170,6 +1413,46 @@ def run_daemon(
                     glb_basis=glb_basis,
                     sleep_fn=sleep_fn,
                 )
+
+            if auto_handback_route7:
+                snap_obj = json.loads(snap_path.read_text(encoding="utf-8"))
+                with closing(open_ledger(experiment)) as db:
+                    initialize(db)
+                    cur_after_snap = report(db)
+                    tested_in_db = {
+                        str(r[0])
+                        for r in db.execute(
+                            "SELECT p.fingerprint FROM parents p JOIN batches b ON p.batch=b.id WHERE b.state!='REJECTED'"
+                        ).fetchall()
+                    }
+                    sealed_now = set(cur_after_snap.get("sealed_seeds") or [])
+                prior_fps_chk, _ = _load_prior_experiments_state(prior_tuple)
+                all_excl = tested_in_db | prior_fps_chk
+                valid_cands = [c for c in validate_candidates(snap_obj) if c.seed not in sealed_now]
+                can_form_batch = bool(select_batch(valid_cands, 6, all_excl))
+                if not can_form_batch and cur_after_snap["state"] == "READY":
+                    write_control(paused=True, reason="exhausted_handback_to_route7", runtime_dir=live_dir)
+                    ok_hb, hb_units = (
+                        route7_handback_fn(check_systemd=check_systemd)
+                        if route7_handback_fn is handback_to_route7
+                        else route7_handback_fn()
+                    )
+                    metrics = _summarize_metrics(cur_after_snap, live_dir, experiment)
+                    last_hb = {
+                        "experiment": experiment,
+                        "status": "HANDBACK_TO_ROUTE7" if ok_hb else "HANDBACK_FAILED",
+                        "cycle": cycles,
+                        "ledger_state": cur_after_snap["state"],
+                        "handback_ok": bool(ok_hb),
+                        "handback_units": list(hb_units),
+                        **metrics,
+                    }
+                    write_heartbeat(last_hb, live_dir)
+                    print(
+                        f"[ARC-DAEMON] cycle={cycles} exhausted -> handback_to_route7 ok={ok_hb} units={hb_units}",
+                        flush=True,
+                    )
+                    return last_hb
 
             summary = run_pilot(
                 experiment,
@@ -1207,7 +1490,10 @@ def run_daemon(
                 univ_tuple,
                 fields_per_dataset=fields_per_dataset,
                 max_explore_rounds=max_explore_rounds,
+                max_pairs_per_dataset=max_pairs_per_dataset,
+                max_pair_rounds=max_pair_rounds,
                 glb_basis=glb_basis,
+                parents_per_day=parents_per_day,
                 proven_anchors_remaining=anc_rem,
             )
             after_used = summary.get("platform_ny_activity_after")

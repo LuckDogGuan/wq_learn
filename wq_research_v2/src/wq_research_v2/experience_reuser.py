@@ -135,19 +135,22 @@ class ExperiencePacket:
             + "）",
             "- 资料优先级（8:2）：80% 王哥Skill + Top100黄金顾问 + 管理员/课堂53课；20% 仅兜底普通论坛。",
         ]
+        audit_ref = self.hard_invariants.get("current_research_audit_ref")
+        if audit_ref:
+            lines.append(f"- 当前研究经验入口：`{audit_ref}`。优先核对当前广州证据、适用范围及反例，再复用历史归因。")
+        if self.empirical_rules:
+            lines.append("- **[当前复核经验与待验证杠杆]**：")
+            for item in self.empirical_rules:
+                caution = f"（注意：{item.counterexample_or_caution}）" if item.counterexample_or_caution else ""
+                lines.append(f"  - `{item.item_id}`: {item.reusable_rule}{caution}")
         if self.effective_lessons:
-            lines.append("- **[有效经验（优先复用）]**：")
+            lines.append("- **[历史有效经验]**：")
             for item in self.effective_lessons:
                 lines.append(f"  - `{item.item_id}` ({item.scope_label}): {item.reusable_rule}")
         if self.ineffective_warnings:
             lines.append("- **[无效教训与禁区（严禁重演）]**：")
             for item in self.ineffective_warnings:
                 lines.append(f"  - `{item.item_id}` ({item.scope_label}): {item.reusable_rule}")
-        if self.empirical_rules:
-            lines.append("- **[固化提效规则]**：")
-            for item in self.empirical_rules:
-                caution = f"（注意：{item.counterexample_or_caution}）" if item.counterexample_or_caution else ""
-                lines.append(f"  - `{item.item_id}`: {item.reusable_rule}{caution}")
         if self.audited_rules:
             lines.append("- **[跨会话审计规则（含边界与反例）]**：")
             for item in self.audited_rules:
@@ -416,6 +419,8 @@ class ExperienceReuser:
             if isinstance(x, dict) and x.get("source")
         ]
         hard_invariants = dict(self.rules_data.get("hard_invariants_fixed") or {})
+        if self.rules_data.get("current_research_audit_ref"):
+            hard_invariants["current_research_audit_ref"] = self.rules_data["current_research_audit_ref"]
 
         return ExperiencePacket(
             query={

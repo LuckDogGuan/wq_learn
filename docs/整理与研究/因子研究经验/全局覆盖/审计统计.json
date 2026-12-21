@@ -1,0 +1,282 @@
+{
+  "main_status": {
+    "COMPLETED_FULL": 11409,
+    "RESULTS_UNOBSERVED": 13708,
+    "DEDUP_SKIPPED": 903,
+    "QUEUED": 269,
+    "COMPLETED_QUICK": 77018,
+    "SUBMITTED": 240,
+    "SYNTAX_ERROR": 16,
+    "BLACKLIST_SKIPPED": 58820
+  },
+  "main_parsed": 87252,
+  "main_unique_canonical_keys": 87078,
+  "unique_skeletons": 1660,
+  "historical_unique_skeletons": 1733,
+  "top_25_skeletons": 43964,
+  "top_skeletons": [
+    [
+      "min(rank(group_zscore(ts_backfill(F1,NUM),group_or_constant)),rank(group_zscore(ts_backfill(F2,NUM),group_or_constant)))",
+      7960
+    ],
+    [
+      "group_zscore(ts_mean(ts_backfill(F1,NUM),NUM),group_or_constant)",
+      2909
+    ],
+    [
+      "group_rank(ts_zscore(ts_mean(ts_backfill(F1,NUM),NUM),NUM),group_or_constant)",
+      2443
+    ],
+    [
+      "group_zscore(ts_backfill(F1,NUM),group_or_constant)",
+      2425
+    ],
+    [
+      "min(rank(group_zscore(ts_backfill(vec_avg(F1),NUM),group_or_constant)),rank(group_zscore(ts_backfill(F2,NUM),group_or_constant)))",
+      2334
+    ],
+    [
+      "group_rank(ts_decay_linear(ts_backfill(F1,NUM),NUM),group_or_constant)",
+      2257
+    ],
+    [
+      "min(rank(group_zscore(ts_backfill(F1,NUM),group_or_constant)),rank(group_zscore(ts_backfill(vec_avg(F2),NUM),group_or_constant)))",
+      1991
+    ],
+    [
+      "reverse(group_zscore(ts_mean(ts_backfill(F1,NUM),NUM),group_or_constant))",
+      1893
+    ],
+    [
+      "reverse(group_rank(ts_zscore(ts_mean(ts_backfill(F1,NUM),NUM),NUM),group_or_constant))",
+      1827
+    ],
+    [
+      "reverse(group_zscore(ts_backfill(F1,NUM),group_or_constant))",
+      1791
+    ],
+    [
+      "reverse(group_rank(ts_decay_linear(ts_backfill(F1,NUM),NUM),group_or_constant))",
+      1780
+    ],
+    [
+      "group_rank(ts_av_diff(ts_backfill(F1,NUM),NUM),group_or_constant)",
+      1592
+    ],
+    [
+      "group_rank(ts_rank(ts_backfill(F1,NUM),NUM),group_or_constant)",
+      1381
+    ],
+    [
+      "group_rank(min(rank(ts_decay_linear(ts_backfill(F1,NUM),NUM)),rank(ts_decay_linear(ts_backfill(F2,NUM),NUM))),group_or_constant)",
+      1325
+    ],
+    [
+      "reverse(group_rank(min(rank(ts_decay_linear(ts_backfill(F1,NUM),NUM)),rank(ts_decay_linear(ts_backfill(F2,NUM),NUM))),group_or_constant))",
+      1270
+    ]
+  ],
+  "main_failures": [
+    [
+      "LOW_FITNESS",
+      8465
+    ],
+    [
+      "LOW_SHARPE",
+      8051
+    ],
+    [
+      "LOW_2Y_SHARPE",
+      5239
+    ],
+    [
+      "LOW_SUB_UNIVERSE_SHARPE",
+      3575
+    ],
+    [
+      "IS_LADDER_SHARPE",
+      2984
+    ],
+    [
+      "LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO",
+      561
+    ],
+    [
+      "LOW_ASI_JPN_SHARPE",
+      543
+    ],
+    [
+      "LOW_ROBUST_UNIVERSE_RETURNS",
+      527
+    ],
+    [
+      "CONCENTRATED_WEIGHT",
+      343
+    ],
+    [
+      "LOW_GLB_EMEA_SHARPE",
+      143
+    ],
+    [
+      "LOW_GLB_AMER_SHARPE",
+      93
+    ],
+    [
+      "LOW_RETURNS",
+      90
+    ],
+    [
+      "LOW_GLB_APAC_SHARPE",
+      85
+    ],
+    [
+      "HIGH_TURNOVER",
+      83
+    ],
+    [
+      "LOW_TURNOVER",
+      51
+    ],
+    [
+      "LOW_ROBUST_UNIVERSE_SHARPE",
+      29
+    ]
+  ],
+  "distinct_observed_alpha_ids": 99629,
+  "deduped_observed_by_source": {
+    "guangzhou_main": 87252,
+    "guangzhou_asi_isolated": 185,
+    "guangzhou_legacy_archive": 11659,
+    "arc_daemon_v1_parents.csv.gz": 141,
+    "arc_daemon_v2_parents.csv.gz": 358,
+    "pilot_20261216_03_parents.csv.gz": 34
+  },
+  "parse_errors": {
+    "guangzhou_legacy_archive": 2
+  },
+  "duplicate_alpha_ids": {
+    "guangzhou_main": 1175,
+    "pilot_20261216_03_parents.csv.gz": 20
+  },
+  "duplicate_main_different_expression": 1171,
+  "duplicate_main_same_structure": 1175,
+  "duplicate_main_same_metrics": 1175,
+  "main_allowed_operator_observed": 43,
+  "main_allowed_operator_unseen": [
+    "and",
+    "days_from_last_change",
+    "equal",
+    "greater",
+    "greater_equal",
+    "group_count",
+    "group_mean",
+    "group_sum",
+    "inverse",
+    "is_nan",
+    "kth_element",
+    "less",
+    "less_equal",
+    "log",
+    "not",
+    "not_equal",
+    "or",
+    "pasteurize",
+    "power",
+    "sign",
+    "sqrt",
+    "ts_arg_max",
+    "ts_arg_min",
+    "ts_corr",
+    "ts_count_nans",
+    "ts_covariance",
+    "ts_delay",
+    "ts_kurtosis",
+    "ts_max_diff",
+    "ts_product",
+    "ts_returns",
+    "ts_step",
+    "vec_count",
+    "vec_max",
+    "vec_min",
+    "vec_range",
+    "vec_stddev",
+    "vec_sum"
+  ],
+  "main_allowed_operator_attempted_without_observed": [],
+  "raw_expression_parse_errors_by_status": {
+    "SYNTAX_ERROR": 16
+  },
+  "all_sources_allowed_operator_unseen": [
+    "and",
+    "days_from_last_change",
+    "equal",
+    "greater",
+    "greater_equal",
+    "group_count",
+    "group_mean",
+    "group_sum",
+    "inverse",
+    "is_nan",
+    "kth_element",
+    "less",
+    "less_equal",
+    "log",
+    "not",
+    "not_equal",
+    "or",
+    "pasteurize",
+    "power",
+    "sign",
+    "sqrt",
+    "ts_count_nans",
+    "ts_delay",
+    "ts_step",
+    "vec_count",
+    "vec_max",
+    "vec_min",
+    "vec_range",
+    "vec_stddev",
+    "vec_sum"
+  ],
+  "parent_link_pairs": 2274,
+  "same_coordinate_full_pairs": 1596,
+  "possible_layer_swap_pairs": 0,
+  "candidate_improvement_rows": 2504,
+  "live_datasets": 5383,
+  "live_fields": 1813,
+  "pyramid_category_evidence": [
+    {
+      "categories": 1,
+      "effective": "1",
+      "full_rows": 6528
+    },
+    {
+      "categories": 2,
+      "effective": "2",
+      "full_rows": 2866
+    },
+    {
+      "categories": 3,
+      "effective": "0",
+      "full_rows": 1489
+    },
+    {
+      "categories": 4,
+      "effective": "0",
+      "full_rows": 435
+    },
+    {
+      "categories": 5,
+      "effective": "0",
+      "full_rows": 16
+    }
+  ],
+  "scope_notes": [
+    "main counts are unique observed Alpha IDs with parseable D1 AST, not raw task rows",
+    "Guangzhou historical union dedup by Alpha ID; source priority main, isolated, remote archive, ARC",
+    "Local data is used solely for historical category/field mapping, not Alpha coverage counts",
+    "skeleton replaces numeric/string constants and group identifiers; preserves operator tree and repeated economic field identity",
+    "operator performance bins are associations, not causal effects",
+    "category mapping partial when identifiers lack metadata"
+  ]
+}

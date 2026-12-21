@@ -1,38 +1,43 @@
 {
   "schema_version": "reusable_d1_ra_experience_v1",
-  "updated_at": "2026-11-26T14:40:00+08:00",
+  "updated_at": "2026-12-18",
+  "current_research_audit_ref": "docs/整理与研究/因子研究经验/README.md",
   "baseline_v1_frozen_ref": "docs/整理与研究/workflow/d1_ra_baseline_v1_frozen.json",
   "classroom_and_huazige_seed_screening_rules": {
     "source": "docs/顾问课堂视频总结/worldquant-classroom-reference (53课) + 华子哥 WebDataScope 4差距 + brain-datafield-exploration-general",
-    "rule_1_new_and_blue_ocean_datasets": "优先选新上架数据集、Alphas=0 免额集（2026-12-06 前）或 aCnt<=10 低拥挤集，以及 WDS 社区 Sharpe > 区域均值且 OS 产率 osis/info < 10% 的蓝海甜区集（100<=info<=3000）。",
+    "rule_1_new_and_blue_ocean_datasets": "优先选新上架或 aCnt<=10 的低拥挤数据集，以及 WDS 社区 Sharpe、覆盖和历史 OS 产率有依据的候选。历史 Alphas=0 免额政策截止 2026-12-06，按当前平台实际额度执行。现有高价值字段的机制对照单独登记，不等同新字段初筛。",
     "rule_2_economic_meaning_and_pyramid": "先写明字段经济假设与预期正负方向（第01/12/36课），优先瞄准 Value Factor > $1.5 的空白/高倍率金字塔与机构高质量类别（StarMine / Capital IQ / 基本面比率 / 多周期盈利预测修正）。",
     "rule_3_coverage_and_type_gate": "coverage >= 0.75（优选 >= 0.80）、MATRIX dateCoverage >= 0.60（有效年份 >= 8年）、剔除 *_det_excflag/*_anntime 等非数值陷阱与 JX79797/JX14975 黑名单；高并发优先纯 MATRIX，单值伪 VECTOR 强制只测 vec_avg。",
     "rule_4_datafield_6_probes": "陌生或异常字段用 field_screener.build_datafield_inspection_probes() 在 Neutralization=NONE, Decay=0, testPeriod=P0Y0M 下查：基础覆盖、非零覆盖(x!=0)、真实更新频率(ts_std_dev 5/22/66 != 0)、值域、中枢与分位分布。",
     "rule_5_stage12_clean_defaults_and_fast_mode": "阶段 1-2 严格锁定 decay=0（只跑 decay=0）、neutralization=SUBINDUSTRY、testPeriod=P0Y0M；maxTrade 固定流程为一阶段初筛可 OFF、二至四阶段默认全部开启 maxTrade=ON；一二阶段支持开启 FAST/QUICK 模式（simulationMode='QUICK', visualization=false）快速初筛，阶段 3-4 严禁使用 FAST/QUICK，强制锁定 FULL。",
-    "rule_6_stage3_controlled_variables_and_nesting": "阶段 3-4 固定开启 maxTrade=ON 并配合 tvr 运算符降换手（首选 ts_target_tvr_decay(alpha, lambda_min=0, lambda_max=1, target_tvr=0.02)，严禁 lambda_max>1、严禁 trade_when、TO<8% 时跳过降换手）；全局 decay 取值严格限定为 {0, 5, 10, 20}：一二阶段只跑 decay=0，三阶段及以后按需选用 {5, 10, 20}，对应衰减算子（如 ts_decay_linear）窗口亦默认取 {5, 10, 20}；阶段 3 每轮只改 1-2 个参数（控制变量法）；推荐算子数 <=6、嵌套 <=4 层，若 >=5 层打标 OVER_NESTED_TEMP_PC_FIX 并完整记录每层参数；严禁在 tail(..., newval=0) 外层套 hump。",
-    "rule_7_deferred_2y_test_and_maxtrade": "2Y Test (testPeriod='P2Y0M0D') 当前保持关闭，定于 2026-12-10 开启尝试；maxTrade 已正式固化为分阶段流程：一阶段可 OFF，二至四阶段默认全部 ON。"
+    "rule_6_stage3_controlled_variables_and_nesting": "阶段 3-4 固定开启 maxTrade=ON，以 FULL 对照逐轴改善。仅在换手或 Margin 是实际短板时对照 ts_target_tvr_decay/hump，保留 Sharpe、Fitness、Returns、Margin、2Y/RN 变化，lambda_max<=1；TO<8% 优先研究其他轴。Stage 1-2 decay=0，Stage 3+ 按现行参数范围单独扫频；每轮改 1-2 个参数，复杂层级须有实证理由。严禁 trade_when 和已证实冲突的 tail(..., newval=0) 外层 hump。",
+    "rule_7_deferred_2y_test_and_maxtrade": "2Y Test 与 testPeriod 按当前研究和运行配置决定，历史试验日期不代表授权或完成。Stage 1 可 OFF、Stage 2-4 默认 maxTrade=ON，ASI 等地区按 Investability 实际检查。"
   },
   "hard_invariants_fixed": {
     "delay": 1,
+    "data_categories_max": 2,
     "ra_ppa_separated": true,
     "decision_3_forbidden_ops": ["add", "multiply", "trade_when", "+", "*"],
     "canonical_dual_branch": "min(rank(expr_A), rank(expr_B)) / reverse(min(...))",
     "auto_submit_forbidden": true,
-    "sc_local_safe_lt": 0.68,
+    "jobos_user_listed_submission_plan_exception": "Only JobOS following current AGENTS.md; final checks, drain and one attempt for user-listed IDs.",
+    "sc_local_safe_lt": 0.60,
     "sc_alias_and_useful_lt": 0.60,
+    "candidate_pool_pairwise_lt": 0.68,
     "pc_remote_hard_lt": 0.70,
     "passing_candidate_ranking_priority": ["margin_bp_desc", "sharpe_desc", "fitness_desc"],
     "ra_thresholds_standard": {
       "sharpe_gt": 1.58,
       "fitness_gt": 1.0,
       "two_year_sharpe_gt": 1.58,
-      "is_ladder_2y_non_atom": 2.02,
+      "is_ladder_2y_non_atom": 2.38,
       "turnover_min": 0.01,
       "turnover_max": 0.70,
       "max_weight_lt": 0.10,
       "margin_bp_target_ge": 10.0
     },
-    "ledger_completed_immutable": true
+    "ledger_completed_immutable": true,
+    "threshold_source": "AGENTS.md, wq_research_v2/config/d1_thresholds.json and actual platform checks; IS ladder varies by years and turnover, Margin target is a research preference."
   },
   "knowledge_lookup_priority_80_20": {
     "primary_80_pct": [
@@ -41,9 +46,9 @@
         "source": "worldquant-brain-cyber-game-king (王哥 / ZS59763 #32)",
         "path": "C:/Users/31186/.gemini/config/skills/worldquant-brain-cyber-game-king/SKILL.md",
         "key_rules": [
-          "ATLAS L1->L6 (no premature rank)",
+          "ATLAS L1->L6 usual baseline; test pre-rank/time-series ordering as an independent hypothesis with fixed parameters and settings",
           "Decay sweep [0,5,10,20] anti-cliff check & 9-neutralization sweep (Stage 1-2 locked to 0)",
-          "Local SC safe line 0.68 (2% buffer under 0.70)",
+          "Historical local SC buffer 0.68; use current delivery SC<0.60 and candidate-pool pairwise<0.68",
           "OpCount lean (<6-8), avoid overfitting"
         ]
       },
@@ -115,15 +120,16 @@
     {
       "rule_id": "IMP-01-SUBUNIVERSE-GATING",
       "symptom": "Sh >= 1.70, 2Y >= 1.80, ONLY fail = LOW_SUB_UNIVERSE_SHARPE",
-      "action": "Stay on wide universe (e.g. EUR/TOP2500); apply large-cap liquidity gate if_else(rank(adv20) > cutoff, expr, 0) with cutoff in {0.35..0.55} OR single-dataset ATOM Total Assets gate (mdl25_bsv421_5v).",
+      "action": "EUR/TOP2500: test liquidity or same-dataset assets gating against the unchanged wide-universe FULL baseline, one axis per pair. Check false-branch center, coverage, category count and ATOM vs RA before sweeps.",
       "empirical_evidence": "EUR/model25 legq0aml (Sh=3.16) shrunk to TOP1200 crashed to Sh=1.26; staying on TOP2500 + adv20 gate produced 20+ 0-FAIL POOL_S winners (6XG8AOVP Sh=2.49, pwWXv5Kq Sh=1.95).",
-      "caution": "Do NOT blindly apply adv20 > 0.35 to broad small/mid-cap alpha like USA/price_signal_dl (dropped 1.51 -> 0.77 when combined with window & decay changes)."
+      "caution": "Historical mixed-axis changes do not isolate the gate. adv20 is PV; it can add a category and change ATOM into RA. Match the original universe, settings, field and exact failure threshold."
     },
     {
       "rule_id": "IMP-02-PC-CRUSH-STACK",
-      "symptom": "All hard checks PASS (or near-pass) + Local SC < 0.68 (marked SC_PASS), ONLY Prod Correlation >= 0.70",
-      "action": "Apply verified 4-lever PC reduction stack: (1) group_cartesian_product(country, industry) [-0.153 PC], (2) Decision #3 dual-branch min(rank(A), rank(B)) with orthogonal low-aCnt field [-0.166 PC], (3) CROWDING / STATISTICAL / REVERSION_AND_MOMENTUM neutralization, (4) signed_power(x, 2 or 0.5) or vector_neut(x, rank(ts_mean(returns, 22))).",
-      "empirical_evidence": "EUR/model25 PC crushed from 0.9458 (6XG8AOVP) -> 0.7815 (WjYqLeGo) -> 0.6599 (RR53xm10, CROWDING + accruals) -> 0.6218 (vRYqEALz, STATISTICAL + signed_power 2) -> 0.6146 (9qGvelwo, STATISTICAL + vector_neut returns)!"
+      "symptom": "RA checks passed or near-pass, eligible categories and current local SC < 0.60, but historical or fresh Prod Correlation >= 0.70",
+      "action": "Evaluate independent PC levers: actual group change, low-crowding economic branch with <=2 categories, permitted neutralization, signed_power or vector_neut. Compare one lever per FULL pair and record metric tradeoffs.",
+      "empirical_evidence": "Historical EUR/model25 sequence PC 0.9458 (6XG8AOVP) -> 0.7815 (WjYqLeGo) -> 0.6599 (RR53xm10) -> 0.6218 (vRYqEALz) -> 0.6146 (9qGvelwo). Several changes overlapped; the figures are historical, not fresh correlation results.",
+      "caution": "Do not treat the sequence as causal evidence for each lever. Some settings are forbidden on GLB/TOPDIV3000. Additional returns fields add PV category; verify effective Pyramid and fresh PC separately."
     },
     {
       "rule_id": "IMP-03-SINGLE-AXIS-DISCIPLINE",
@@ -134,20 +140,57 @@
     {
       "rule_id": "IMP-04-DATASET-FIRST-LOW-CROWDING",
       "symptom": "Mature dataset hits PC ceiling despite strong Sharpe, or region shows 0/48 early stop",
-      "action": "Prioritize fresh high-coverage (>=80%) low-alphaCount (aCnt <= 10) datasets. Test independently per region because dataset efficacy is region-specific.",
+      "action": "Prioritize fresh high-coverage low-alphaCount datasets for Stage0 and test independently per region; documented existing fields can be reused for a controlled mechanism or layer comparison.",
       "empirical_evidence": "model238 SmartHoldings hit Sh=1.50 & PC=0.6349 on EUR/TOP2500 Wave 1 (kq87w6vO), while failing 0/48 (max=0.61) on USA/TOP3000."
     },
     {
       "rule_id": "IMP-05-WANGGE-L6-TAIL-PC-CUT",
       "symptom": "0-FAIL SC_PASS winner sits narrowly above PC=0.70 (e.g. PC=0.702-0.720) with strong 2Y/Margin; aggressive nonlinear ops (signed_power 1.5/2) hurt Sharpe",
-      "action": "Apply Wang Ge 80%-skill ATLAS L6 conviction-tail transformation `tail(group_rank(ts_decay_linear(min(rank(A), rank(B)), 20), subindustry), lower=0.25, upper=0.75, newval=0.5)` across Stage 3+ decay={5,10,20} (verify smooth stability against decay=0, no single-point cliff).",
-      "empirical_evidence": "On USA/TOP3000/model31, moving ts_decay_linear(..., 22) post-min + L6 tail(0.25,0.75,0.5) dropped PC -0.010 (0.7031->0.6936), dropped SC -0.005 (0.539->0.535), boosted 2Y Sharpe (2.55->2.63) & Fitness (1.05->1.07) smoothly across d=0/2/4, minting FIRST USA Useful champion e71w5Qrl (18.58bp, official 0-FAIL, now live in OS!)!"
+      "action": "For a rank-space USA/model31-like signal, compare tail(group_rank(base, subindustry),lower=0.25,upper=0.75,newval=0.5) to the identical base at unchanged settings. Separately compare decay placement, dense behavior and settings decay.",
+      "empirical_evidence": "Historical USA/model31 e71w5Qrl sequence reported PC 0.7031->0.6936, SC 0.539->0.535, 2Y 2.55->2.63 and Fitness 1.05->1.07; changes and correlation timestamps must be retrieved before attribution.",
+      "caution": "Tail middle value should match the signal scale. A monotone transformation before rank may vanish. Current OS/PC status is time-sensitive; preserve full controls."
     },
     {
       "rule_id": "IMP-06-FIRST-PRINCIPLES-PC-BREAKOUT",
       "symptom": "Single-dataset nonlinear/time-series tweaks hit a hard PC floor (~0.75-0.87) once a parent champion enters live OS/Prod",
-      "action": "Break PC & OS-self-collision simultaneously via: (1) Cross-dataset nesting (e.g., model31 x model30 star_eps_surprise / model28 credit); (2) STATISTICAL + tail(vector_neut(..., rank(ts_mean(returns, 22))), -0.25, 0.25, 0) geometric orthogonalization; (3) Non-min combinator divide(rank(A), subtract(2, rank(B))) or quantile(cauchy); (4) NEVER use ts_quantile(252)/quantile(cauchy)/ts_target_tvr_hump(if_else) on EUR/TOP2500 (causes 240s compute stalls); strictly use exact 81 live-verified Gold REGULAR operators.",
-      "empirical_evidence": "S3-r10b 6-angle lab (112/112 USA clean) proved after e71w5Qrl entered OS: linear tvr_decay/hump/gaussian stayed at PC=0.864-0.874, divide() cut corr by -0.120 (0.7546), STATISTICAL+tail(vector_neut) crushed corr(e71) to 0.4397-0.4477 with 2 new 0-FAIL winners (1YGbl1EQ, legO522N), and 3-DS model31 x model30 (N1KmLbEg) broke BOTH PC=0.6654 < 0.70 AND corr(e71)=0.6655 < 0.68!"
+      "action": "Explore independently justified cross-dataset branches in at most two actual categories, permitted neutralization, residual projection or divide with bounded denominator. Treat each lever as a distinct controlled hypothesis; check return, Margin, 2Y/RN and actual PC.",
+      "empirical_evidence": "Historical USA S3-r10b discussion reported high PC after repeated same-family tweaks and lower correlation in several residual and ratio branches. Exact scope, changed fields and fresh eligibility require source records, not a generalized guarantee.",
+      "caution": "Historical compute stalls (EUR/TOP2500 and specific ts_quantile/quantile/TVR combinations) are bounded observations, not an operator ban. Verify category <=2, actual field type/availability, current group and settings."
+    },
+    {
+      "rule_id": "IMP-07-PYRAMID-CATEGORY-EVIDENCE",
+      "symptom": "Zero recorded FAIL, low SC/PC or strong Sharpe/Fitness with mixed economic fields",
+      "action": "Inspect all actual categories and MATCHES_PYRAMID effective evidence before optimization or correlation quota. Rewrite expressions exceeding two data categories using meaningful single or paired category controls.",
+      "empirical_evidence": "Guangzhou 2026-12-18 audit: 1,940/11,334 distinct FULL used 3-5 categories with effective=0; EUR/TOP1200 LL82Y1EL (3) and np6XlP13 (4) are concrete examples despite zero recorded FAIL.",
+      "caution": "A dataset label or count of datasets does not determine category count. Use region/universe metadata and platform evidence."
+    },
+    {
+      "rule_id": "IMP-08-USA-TVR-MARGIN-TRADEOFF",
+      "symptom": "USA/TOP3000 model+pv: turnover or Margin is the actual bottleneck, especially near the 12.5% Fitness denominator kink",
+      "action": "Keep the FULL baseline fixed and compare one ts_target_tvr_decay action. Record Sharpe, Fitness, Returns, Margin, TVR and 2Y separately; retain only the tradeoff that meets the current objective.",
+      "empirical_evidence": "E5mWLW0J -> kq82m3gL, target_tvr=.08 and lambda_max=.9: Margin 7.99->10.28bp, TVR 11.52%->8.30%, Sharpe 1.83->1.78, Fitness 1.11->1.04, 2Y unchanged 2.38, categories=2.",
+      "caution": "Historical PC improvement is a separate unrefreshed observation. Reducing TVR below .125 does not improve Fitness through its denominator."
+    },
+    {
+      "rule_id": "IMP-09-LAYER-ORDER-CONTROL",
+      "symptom": "Repeated same-family ts_backfill/group/rank chains or unexplored operator placements in TS/CS/Group",
+      "action": "Test actual layer order with the same field, window, group, operator set and settings; distinguish a pure adjacent swap from replacement or changed parameters. Consult the current operator and skeleton tables.",
+      "empirical_evidence": "Guangzhou main: Group->TS adjacency 87,192 vs TS->Group 200; CS->TS 8,691 vs TS->CS 26. Among 1,596 same-coordinate linked FULL pairs, zero matching strict same-settings/same-field/same-op different-AST swaps were found.",
+      "caution": "Adjacency observations are not paired results; unused structure does not guarantee independent PnL or higher Sharpe."
+    },
+    {
+      "rule_id": "IMP-10-ASI-GATE-ROBUST-TRADEOFF",
+      "symptom": "ASI/MINVOL1M model+pv LOW_ASI_JPN_SHARPE or LOW_ROBUST_UNIVERSE checks",
+      "action": "Compare false branch center and group-relative liquidity gates individually; assess each failure's measured value relative to its actual limit rather than total Sharpe only.",
+      "empirical_evidence": "qM5eEbRK -> QPWmYe85 changed false branch .20->.28, JPN .94->1.04 PASS, Sharpe 2.12->2.33 and F 1.25->1.42; Robust Sharpe/Returns failure gaps enlarged, so JPN improvement is localized.",
+      "caution": "Do not claim global robust improvement or apply the center to zero-centered signals without a matched comparison."
+    },
+    {
+      "rule_id": "IMP-11-CHN-DIRECTION-NO-BLIND-FLIP",
+      "symptom": "CHN/TOP2000U weak or negative Sharpe; historical short borrow and two-sided loss trap",
+      "action": "Check economic sign, the same-setting x/reverse(x) comparison, turnover, returns and borrowing/cost exposures. Preserve weak outputs as negative observations.",
+      "empirical_evidence": "2026-12-18 Guangzhou small-region audit matched 20 same-settings FULL direction pairs; 18 had negative Sharpe on both sides (WjYMxwKo -1.40 vs 2rGM2qPb -.32 is one example).",
+      "caution": "The sample is geographically bounded; direction inversion cannot be automatically inferred from negative Sharpe."
     }
   ],
   "template_registry_explicit": [
@@ -174,23 +217,21 @@
     "region_thread_caps": {"GLB": 3, "other_regions": 4}
   },
   "tagging_state_machine": {
-    "alias_rule": "Any alpha passing ALL RA hard checks (0 FAIL) AND local SC < 0.65 MUST receive alias `name = 'SC 0.xxx PC 0.xxx'`.",
+    "alias_rule": "Apply current AGENTS.md delivery rules only after complete RA, category and numeric SC/PC evidence; alias `SC 0.xxx PC 0.xxx` uses observed values and SC < 0.60.",
     "margin_preference": "When all RA + SC + PC conditions pass, strictly prefer HIGHER margin (bp) first (both in orthogonal subset selection and final Useful ranking).",
-    "SC_PASS": "All platform hard checks PASS (0 FAIL) AND local 92-OS SC < 0.65, ONLY remote PC >= 0.70 -> apply tag `SC_PASS` + alias `SC 0.xxx PC 0.xxx` and queue for dedicated PC-crushing optimization.",
-    "Useful": "All platform hard checks PASS (0 FAIL) AND local 92-OS SC < 0.65 AND intra-pool pairwise SC < 0.68 AND remote PC < 0.70 -> apply tag `Useful` + alias `SC 0.xxx PC 0.xxx` (ranked by Margin DESC; NEVER auto-submit).",
-    "SC_IS_HIGHT": "Local or remote SC >= 0.70 -> terminal high-SC marker.",
-    "PC_IS_HIGHT": "Unrescuable high PC (>= 0.85 after PC-crushing stack) -> terminal high-PC marker."
+    "SC_PASS": "Applicable RA hard checks pass, valid Pyramid categories, current OS SC < 0.60; PC >= 0.70 or runner-up per current AGENTS.md -> SC_PASS with actual evidence for optimization.",
+    "Useful": "Eligible final RA 0 FAIL, categories <=2 with effective evidence, current SC < 0.60, pool pairwise < 0.68, PC < 0.70 -> highest Margin representative Useful if actual final gates clear. Double-2 highlighted; PPA separately. Only authorized JobOS submission plans may submit.",
+    "SC_IS_HIGHT": "Historical high-SC marker; use current project threshold and actual correlation evidence for classification.",
+    "PC_IS_HIGHT": "Historical high-PC marker; review actual independent mechanisms and fresh correlation evidence before deciding whether a candidate can be rescued."
   },
   "fresh_dataset_queue": {
     "EUR": [
-      "model25 (Useful #1 RR5QjWYz 14.10bp, SC 0.259 PC 0.668; apply IMP-05 L6 tail to near-PC SC_PASS np6RxVz3 15.10bp PC=0.720 & MPgRMMJ8 PC=0.713)",
-      "model77 (YPlK5WxA Sh=2.05/21.8bp/corr=0.557 & 88G93gMv Sh=1.95/corr=0.271; TOP1200 disproved <=0.76, keep on TOP2500)",
-      "model238 (orthogonal auxiliary branch, corr=0.205 vs RR5QjWYz)"
+      "Historical seeds: model25 RR5QjWYz, model77 YPlK5WxA / 88G93gMv, model238. Check current factor research region/category pages for updated evidence and preserve distinct coordinates.",
+      "Prior PC/SC and eligibility are time-sensitive; consult docs/整理与研究/因子研究经验/地区研究/EUR/README.md."
     ],
     "USA": [
-      "model31 (FIRST USA Useful e71w5Qrl 18.58bp, Sh=1.71, 2Y=2.63, Fit=1.07, SC 0.536 PC 0.694 official 0-FAIL! Next: test d=6 20bp+ & apply IMP-05 tail(0.20/0.25) to orthogonal STATISTICAL cluster 1YGbjW96 corr=0.52!)",
-      "model30 (StarMine SmartEstimate EPS Surprise: 58G0pARz Sh=1.35, PC=0.6755 <0.70!)",
-      "model28 (StarMine Structural Credit Risk FREE: 58G0pRqz Sh=1.29)"
+      "Historical seeds: model31 e71w5Qrl, model30 58G0pARz, model28 58G0pRqz. Field availability, quota and correlation must be rechecked; historical Alpha0 exemption ended.",
+      "Current examples and exploration gaps: docs/整理与研究/因子研究经验/地区研究/USA/README.md."
     ]
   }
 }

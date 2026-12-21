@@ -254,6 +254,12 @@
     - `ANCHOR:LARGE:USA:model30:a94bba51`：`['GLB','USA']` → `['ASI','EUR','GLB','USA']`
   - `worldquant-arc-route8.service`（`arc_daemon_v2`）已启动为 **`active`**，路线⑦ 4 个 systemd 单元保持 **`inactive`**；自动补扫推进至 `dataset_idx=72`（`21` 非空集 / `100` 字段），**Batch 1 已于 `14:10:42 CST` 进入 `ACCEPTED`**（`size=8, reserved=30, V1_V2_FP_OVERLAP=[]` 零重复），`14:12 CST` 前 2 条锚点（`imbalance5` `76.82s`、`ai_equity_alpha` `86.36s`）已 `COMPLETE` 且 `arc_daemon_v2_batch1_inflight.json` 检查点正常落盘，`_diag.jsonl` 零报错。
 
+## 2026-12-19 14:30 上海时间 · Batch 13 缺区结案与 `arc_daemon_v4` 恢复运行
+
+- 广州 v3 服务从 01:32 CST 起停派。原始回执显示 8 个已受理父本均 `COMPLETE`，共 28 个子本；其中 `vRpeqOnG`（`SMALL:other327/oth327_mktcap`）预期 4 区，实得 ASI、EUR、USA。原始缺区诊断、指纹和回执均保留。
+- `reconcile --fetch` 原实现有原始回执时不会重读平台，且历史模拟 URL 可返回 HTTP 404。修复为优先使用原始终态模拟回执，再只读刷新父子本详情，阻止已结案批次重复对账。28 个子本的专项复核仍缺 GLB，v3 Batch 13 于 14:28:57 CST 记录为 `RESULTS_UNOBSERVED`（`reconciled=1`，预占 29，实际消耗未确认），保留所有 8 条受理指纹，不修改历史批次。见 `arc_daemon_v3_diag.jsonl` 和 v3 账本 reconcile 事件。
+- 恢复前实测路线⑦ 4 个 systemd 单元均 `inactive`，平台纽约日 2026-12-19 消耗为 0；上一纽约日平台总消耗 565。仅在 SMALL 股票池字段缓存中隔离该字段，保留原缓存备份 `daemon_field_cache.json.bak.batch13_20261219`。新实验以 v1、v2、v3 为 prior experiments 去重，沿用既有服务参数。
+- 14:30:47 CST `worldquant-arc-route8.service` 启动 `arc_daemon_v4`，首批 8 个父本（预占 31）进入 `ACCEPTED`，与 272 个历史受理指纹交集为 0。14:32:11 CST 检查点确认已受理 2 个父本、回收 1 个父本，v4 尚无诊断错误。已验证本地 ARC 专项及护栏 104 项、引擎全量 378 项测试通过。
 
 
 
@@ -263,3 +269,13 @@
 
 
 
+
+
+## 2026-12-19 14:47 CST · v4 首批真实缺区复核与自动续派修复
+
+- v4 Batch 1 的 8 个父本于 14:45:46 CST 全部回收，重复出现平台地区集合少于预估：`other327:oth327_sirc_lev`（父本 `2rXJRKYx`）计划 ASI/EUR/GLB/USA，平台终态实际 ASI/EUR/USA。
+- 在批次边界暂停服务，部署 `ledger.py`、`pilot.py`、`daemon.py` 修复。仅对地区集合不一致且其余证据通过的回执启动一次只读复核。若确认终态父本及其完整子本 ID、身份与股票池一致，但地区仍有差异，单独记录 `REGION_MISMATCH_SKIPPED`（实际消耗、预期与实际地区、原始及复核回执），封存此 seed 并排除精修与绩效统计。未知或缺失回执仍按原护栏阻断。
+- 使用新版代码对 Batch 1 唯一一次只读复核于 14:46:37 CST 结算为 `COMPLETED_FULL`（预占 31，实得 30，正常父本 7，缺区封存 1，`reconciled=1`），未重发父本。保留原始 raw 与新 `arc_daemon_v4_batch1_reconciled.json`；生产日志可追溯至 `arc_daemon_v4_diag.jsonl`。
+- 14:46:52 CST 恢复服务，路线⑦未运行，Batch 2 于 14:46:54 CST 进入 `ACCEPTED`（8 父本、预占 31）。与 Batch 1 及 v1/v2/v3 历史指纹交集均为 0，已封存的 seed 未进入 Batch 2。新版自动复核、跳过和连续派发分支通过本地专项回归，实际现场手动调用同一复核函数完成结算。
+- 测试：ARC 离线、实时适配及仓库护栏 110 项通过；环境扫描通过。仍需保留未知受理、超时未终态等硬停止规则，避免重发或把未知配额写成零。
+- 14:48:17 CST 再次实测 Batch 2 已受理 2 个父本、回收第 1 个父本（`COMPLETE`，用时 81.19 秒），服务 `active`，本批诊断错误为 0。

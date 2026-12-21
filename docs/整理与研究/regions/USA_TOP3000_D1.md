@@ -1,5 +1,8 @@
 # 地区独立作战档案：`USA / TOP3000 / D1`（美股市场 · Tier-1 最高 Base 核心池）
 
+> **2026-12-18 合并入口**　当前按 Region × Universe × Category 的实测覆盖、候选和待验证研究见 [新版 USA 地区知识库](../因子研究经验/地区研究/USA/README.md)。下文为历史研究档案和当时实验/策略记录；当前倍率、准入、门槛、槽位和队列以最新配置及实际证据核验。
+
+
 > [!IMPORTANT]
 > - **战略定位**：`USA` 是 WorldQuant BRAIN **Base Weight（资金容量与基础收益权重）最高的单一核心市场**！
 > - **金字塔现状（2026-11-25 实时核验）**：现有 `14` 条 USA OS（其中 `analyst` 占 8 条），而 **`sentiment (1.5×)`、`other (1.4×)`、`model (1.3×)`、`earnings (1.3×)`、`option (1.3×)` 均为 `0` OS 空白塔**！

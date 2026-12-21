@@ -1,0 +1,549 @@
+{
+  "systems_status": [
+    {
+      "system": "Codex",
+      "status": "excluded_current_audit",
+      "count": 4
+    },
+    {
+      "system": "Codex",
+      "status": "read_jsonl",
+      "count": 18
+    },
+    {
+      "system": "Codex",
+      "status": "read_zstd",
+      "count": 360
+    },
+    {
+      "system": "antigravity",
+      "status": "fts_fallback_pb_not_decoded",
+      "count": 11
+    },
+    {
+      "system": "antigravity",
+      "status": "read_db_selected_message_fields",
+      "count": 195
+    },
+    {
+      "system": "antigravity-cli",
+      "status": "read_db_selected_message_fields",
+      "count": 336
+    }
+  ],
+  "records_by_role": [
+    {
+      "system": "Codex",
+      "role": "assistant",
+      "count": 9412
+    },
+    {
+      "system": "Codex",
+      "role": "tool",
+      "count": 830
+    },
+    {
+      "system": "Codex",
+      "role": "user",
+      "count": 3415
+    },
+    {
+      "system": "antigravity",
+      "role": "artifact",
+      "count": 116
+    },
+    {
+      "system": "antigravity",
+      "role": "assistant",
+      "count": 1707
+    },
+    {
+      "system": "antigravity",
+      "role": "inter_agent",
+      "count": 2959
+    },
+    {
+      "system": "antigravity",
+      "role": "tool",
+      "count": 5257
+    },
+    {
+      "system": "antigravity",
+      "role": "user",
+      "count": 462
+    },
+    {
+      "system": "antigravity-cli",
+      "role": "artifact",
+      "count": 5
+    },
+    {
+      "system": "antigravity-cli",
+      "role": "assistant",
+      "count": 321
+    },
+    {
+      "system": "antigravity-cli",
+      "role": "inter_agent",
+      "count": 28
+    },
+    {
+      "system": "antigravity-cli",
+      "role": "tool",
+      "count": 582
+    },
+    {
+      "system": "antigravity-cli",
+      "role": "user",
+      "count": 333
+    }
+  ],
+  "topic_counts_by_role": [
+    {
+      "role": "artifact",
+      "topic": "correlation",
+      "count": 59
+    },
+    {
+      "role": "artifact",
+      "topic": "cross_section",
+      "count": 33
+    },
+    {
+      "role": "artifact",
+      "topic": "data_processing",
+      "count": 25
+    },
+    {
+      "role": "artifact",
+      "topic": "delivery",
+      "count": 75
+    },
+    {
+      "role": "artifact",
+      "topic": "failures",
+      "count": 52
+    },
+    {
+      "role": "artifact",
+      "topic": "fields_datasets",
+      "count": 66
+    },
+    {
+      "role": "artifact",
+      "topic": "fitness_sharpe",
+      "count": 70
+    },
+    {
+      "role": "artifact",
+      "topic": "group",
+      "count": 55
+    },
+    {
+      "role": "artifact",
+      "topic": "layer_swap_ablation",
+      "count": 18
+    },
+    {
+      "role": "artifact",
+      "topic": "logic_combination",
+      "count": 45
+    },
+    {
+      "role": "artifact",
+      "topic": "robustness",
+      "count": 33
+    },
+    {
+      "role": "artifact",
+      "topic": "settings",
+      "count": 53
+    },
+    {
+      "role": "artifact",
+      "topic": "skeleton_idea",
+      "count": 56
+    },
+    {
+      "role": "artifact",
+      "topic": "time_series",
+      "count": 38
+    },
+    {
+      "role": "artifact",
+      "topic": "turnover_decay_margin",
+      "count": 61
+    },
+    {
+      "role": "artifact",
+      "topic": "vector",
+      "count": 13
+    },
+    {
+      "role": "assistant",
+      "topic": "correlation",
+      "count": 3550
+    },
+    {
+      "role": "assistant",
+      "topic": "cross_section",
+      "count": 778
+    },
+    {
+      "role": "assistant",
+      "topic": "data_processing",
+      "count": 1920
+    },
+    {
+      "role": "assistant",
+      "topic": "delivery",
+      "count": 6416
+    },
+    {
+      "role": "assistant",
+      "topic": "failures",
+      "count": 5170
+    },
+    {
+      "role": "assistant",
+      "topic": "fields_datasets",
+      "count": 6965
+    },
+    {
+      "role": "assistant",
+      "topic": "fitness_sharpe",
+      "count": 4077
+    },
+    {
+      "role": "assistant",
+      "topic": "group",
+      "count": 2565
+    },
+    {
+      "role": "assistant",
+      "topic": "layer_swap_ablation",
+      "count": 536
+    },
+    {
+      "role": "assistant",
+      "topic": "logic_combination",
+      "count": 963
+    },
+    {
+      "role": "assistant",
+      "topic": "robustness",
+      "count": 2694
+    },
+    {
+      "role": "assistant",
+      "topic": "settings",
+      "count": 1653
+    },
+    {
+      "role": "assistant",
+      "topic": "skeleton_idea",
+      "count": 2184
+    },
+    {
+      "role": "assistant",
+      "topic": "time_series",
+      "count": 1132
+    },
+    {
+      "role": "assistant",
+      "topic": "turnover_decay_margin",
+      "count": 3589
+    },
+    {
+      "role": "assistant",
+      "topic": "vector",
+      "count": 637
+    },
+    {
+      "role": "inter_agent",
+      "topic": "correlation",
+      "count": 1709
+    },
+    {
+      "role": "inter_agent",
+      "topic": "cross_section",
+      "count": 900
+    },
+    {
+      "role": "inter_agent",
+      "topic": "data_processing",
+      "count": 449
+    },
+    {
+      "role": "inter_agent",
+      "topic": "delivery",
+      "count": 2329
+    },
+    {
+      "role": "inter_agent",
+      "topic": "failures",
+      "count": 902
+    },
+    {
+      "role": "inter_agent",
+      "topic": "fields_datasets",
+      "count": 2164
+    },
+    {
+      "role": "inter_agent",
+      "topic": "fitness_sharpe",
+      "count": 2308
+    },
+    {
+      "role": "inter_agent",
+      "topic": "group",
+      "count": 1636
+    },
+    {
+      "role": "inter_agent",
+      "topic": "layer_swap_ablation",
+      "count": 309
+    },
+    {
+      "role": "inter_agent",
+      "topic": "logic_combination",
+      "count": 1432
+    },
+    {
+      "role": "inter_agent",
+      "topic": "robustness",
+      "count": 1150
+    },
+    {
+      "role": "inter_agent",
+      "topic": "settings",
+      "count": 1441
+    },
+    {
+      "role": "inter_agent",
+      "topic": "skeleton_idea",
+      "count": 1406
+    },
+    {
+      "role": "inter_agent",
+      "topic": "time_series",
+      "count": 903
+    },
+    {
+      "role": "inter_agent",
+      "topic": "turnover_decay_margin",
+      "count": 2335
+    },
+    {
+      "role": "inter_agent",
+      "topic": "vector",
+      "count": 380
+    },
+    {
+      "role": "tool",
+      "topic": "correlation",
+      "count": 3098
+    },
+    {
+      "role": "tool",
+      "topic": "cross_section",
+      "count": 1944
+    },
+    {
+      "role": "tool",
+      "topic": "data_processing",
+      "count": 1939
+    },
+    {
+      "role": "tool",
+      "topic": "delivery",
+      "count": 3682
+    },
+    {
+      "role": "tool",
+      "topic": "failures",
+      "count": 3593
+    },
+    {
+      "role": "tool",
+      "topic": "fields_datasets",
+      "count": 2837
+    },
+    {
+      "role": "tool",
+      "topic": "fitness_sharpe",
+      "count": 3262
+    },
+    {
+      "role": "tool",
+      "topic": "group",
+      "count": 2931
+    },
+    {
+      "role": "tool",
+      "topic": "layer_swap_ablation",
+      "count": 819
+    },
+    {
+      "role": "tool",
+      "topic": "logic_combination",
+      "count": 1768
+    },
+    {
+      "role": "tool",
+      "topic": "robustness",
+      "count": 1867
+    },
+    {
+      "role": "tool",
+      "topic": "settings",
+      "count": 2326
+    },
+    {
+      "role": "tool",
+      "topic": "skeleton_idea",
+      "count": 2104
+    },
+    {
+      "role": "tool",
+      "topic": "time_series",
+      "count": 1884
+    },
+    {
+      "role": "tool",
+      "topic": "turnover_decay_margin",
+      "count": 3340
+    },
+    {
+      "role": "tool",
+      "topic": "vector",
+      "count": 1023
+    },
+    {
+      "role": "user",
+      "topic": "correlation",
+      "count": 2117
+    },
+    {
+      "role": "user",
+      "topic": "cross_section",
+      "count": 494
+    },
+    {
+      "role": "user",
+      "topic": "data_processing",
+      "count": 950
+    },
+    {
+      "role": "user",
+      "topic": "delivery",
+      "count": 2967
+    },
+    {
+      "role": "user",
+      "topic": "failures",
+      "count": 2483
+    },
+    {
+      "role": "user",
+      "topic": "fields_datasets",
+      "count": 2566
+    },
+    {
+      "role": "user",
+      "topic": "fitness_sharpe",
+      "count": 2914
+    },
+    {
+      "role": "user",
+      "topic": "group",
+      "count": 1135
+    },
+    {
+      "role": "user",
+      "topic": "layer_swap_ablation",
+      "count": 93
+    },
+    {
+      "role": "user",
+      "topic": "logic_combination",
+      "count": 1503
+    },
+    {
+      "role": "user",
+      "topic": "robustness",
+      "count": 468
+    },
+    {
+      "role": "user",
+      "topic": "settings",
+      "count": 1983
+    },
+    {
+      "role": "user",
+      "topic": "skeleton_idea",
+      "count": 1746
+    },
+    {
+      "role": "user",
+      "topic": "time_series",
+      "count": 540
+    },
+    {
+      "role": "user",
+      "topic": "turnover_decay_margin",
+      "count": 2297
+    },
+    {
+      "role": "user",
+      "topic": "vector",
+      "count": 654
+    }
+  ],
+  "exact_duplicates_by_role": [
+    {
+      "system": "Codex",
+      "role": "assistant",
+      "count": 127
+    },
+    {
+      "system": "Codex",
+      "role": "tool",
+      "count": 14
+    },
+    {
+      "system": "Codex",
+      "role": "user",
+      "count": 221
+    },
+    {
+      "system": "antigravity",
+      "role": "inter_agent",
+      "count": 17
+    },
+    {
+      "system": "antigravity",
+      "role": "tool",
+      "count": 282
+    },
+    {
+      "system": "antigravity",
+      "role": "user",
+      "count": 9
+    },
+    {
+      "system": "antigravity-cli",
+      "role": "tool",
+      "count": 76
+    },
+    {
+      "system": "antigravity-cli",
+      "role": "user",
+      "count": 6
+    }
+  ],
+  "parse_errors": 0,
+  "candidate_metric_lines": 589,
+  "candidate_line_source_count": 77,
+  "note": "Topic hits are text discovery counts, not independent experiments or causal effects."
+}

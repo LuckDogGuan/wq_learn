@@ -1438,7 +1438,21 @@ def run_pilot(
                     "raw_path": str(raw_path),
                     "precheck_errors": precheck_errors,
                 })
-                break
+                if dispatch_mode == "concurrent" and precheck_errors and all(": regions_mismatch " in error for error in precheck_errors):
+                    try:
+                        reconcile_batch(experiment, batch_id=batch_id, client=client,
+                                        runtime_dir=live_dir, sleep_fn=sleep_fn, allow_terminal_region_skip=True)
+                    except (RuntimeError, requests.RequestException) as exc:
+                        _append_jsonl(diag_path, {
+                            "at_utc": datetime.now(timezone.utc).isoformat(),
+                            "batch": batch_id,
+                            "stage": "reconcile_readonly_failed",
+                            "error": f"{type(exc).__name__}: {exc}",
+                        })
+                        replay(db, {"event": "reconcile", "batch": batch_id, "receipts": []})
+                    status = report(db)
+                if status["state"] != "READY":
+                    break
             print(
                 f"[ARC] batch={batch_id} state={status['state']} actual={(status.get('last') or {}).get('actual')} parents={len(status.get('parents') or [])}",
                 flush=True,
@@ -1471,6 +1485,7 @@ def reconcile_batch(
     client: ArcBrainClient | None = None,
     runtime_dir: Path | None = None,
     sleep_fn: Any = time.sleep,
+    allow_terminal_region_skip: bool = False,
 ) -> dict[str, Any]:
     """Perform the single allowed read-only reconciliation on an UNCERTAIN/INTENT batch (never POSTs)."""
     live_dir = runtime_dir or LIVE_RUNTIME
@@ -1483,26 +1498,37 @@ def reconcile_batch(
         if not last:
             raise ValueError(f"Experiment {experiment} has no batches")
         target_id = int(batch_id if batch_id is not None else last["id"])
+        target = db.execute("SELECT state,reconciled FROM batches WHERE id=?", (target_id,)).fetchone()
+        if not target or target["state"] not in ("INTENT", "UNCERTAIN") or target["reconciled"]:
+            raise ValueError(f"Batch {target_id} is not eligible for reconciliation")
         pending_rows = _load_pending_candidates(db, target_id)
         raw_path = live_dir / f"{experiment}_batch{target_id}_raw.json"
         inflight_path = live_dir / f"{experiment}_batch{target_id}_inflight.json"
 
         collected: list[dict[str, Any]] | None = None
         source = "none"
+        raw_items = []
         if raw_path.is_file():
             raw_obj = json.loads(raw_path.read_text(encoding="utf-8"))
             if isinstance(raw_obj.get("collected"), list):
-                collected = list(raw_obj["collected"])
-                source = str(raw_path)
-        elif inflight_path.is_file() and client is not None:
+                raw_items = list(raw_obj["collected"])
+        # An existing raw receipt may be the reason reconciliation is needed.
+        if inflight_path.is_file() and client is not None:
             inf = json.loads(inflight_path.read_text(encoding="utf-8"))
             locs = inf.get("accepted_locations") or {}
             if len(locs) == len(pending_rows):
                 collected = []
+                terminal_simulations = {
+                    item["simulation_id"]: item["simulation_data"] for item in raw_items
+                    if item["simulation_data"].get("status") in TERMINAL_STATUSES
+                }
                 for idx in range(len(pending_rows)):
                     entry = locs[str(idx)]
                     loc = str(entry["location"])
-                    sim_data = _get_json_with_429(client, loc, sleep_fn=sleep_fn)
+                    # A completed simulation URL can expire while its alpha still exists.
+                    sim_data = terminal_simulations.get(loc.rstrip("/").split("/")[-1])
+                    if sim_data is None:
+                        sim_data = _get_json_with_429(client, loc, sleep_fn=sleep_fn)
                     collected.append(
                         _fetch_single_item_tree(
                             client,
@@ -1513,6 +1539,9 @@ def reconcile_batch(
                         )
                     )
                 source = str(inflight_path)
+        if collected is None and raw_items:
+            collected = raw_items
+            source = str(raw_path)
 
         receipts: list[dict[str, Any]] = []
         precheck_errors: list[str] = []
@@ -1526,7 +1555,28 @@ def reconcile_batch(
         else:
             precheck_errors = ["no_complete_raw_or_inflight_evidence"]
 
-        after = replay(db, {"event": "reconcile", "batch": target_id, "receipts": receipts})
+        if allow_terminal_region_skip and source == str(inflight_path) and collected is not None:
+            expected_by_fp = {row["fingerprint"]: row["regions"] for row in pending_rows}
+            verified_terminal = {
+                item["expected_fingerprint"] for item in collected
+                if item["simulation_data"].get("status") == "COMPLETE"
+                and item["simulation_data"].get("alpha") == (item.get("parent_data") or {}).get("id")
+            }
+            for receipt in receipts:
+                fp = receipt["fingerprint"]
+                if fp not in verified_terminal:
+                    continue
+                observed = sorted(ch["evidence"]["region"] for ch in receipt["children"])
+                expected = expected_by_fp[fp]
+                if observed != expected:
+                    receipt["verified_region_mismatch"] = {"expected_regions": expected, "observed_regions": observed}
+
+        after = replay(db, {"event": "reconcile", "batch": target_id, "receipts": receipts,
+                            "allow_terminal_region_skip": allow_terminal_region_skip})
+        if after["state"] == "READY" and source == str(inflight_path) and raw_path.is_file():
+            (live_dir / f"{experiment}_batch{target_id}_reconciled.json").write_text(
+                json.dumps({"collected": collected}, ensure_ascii=False, indent=2), encoding="utf-8",
+            )
         _append_jsonl(diag_path, {
             "at_utc": datetime.now(timezone.utc).isoformat(),
             "batch": target_id,
@@ -1534,6 +1584,7 @@ def reconcile_batch(
             "source": source,
             "state_after": after["state"],
             "precheck_errors": precheck_errors,
+            "skipped_parents": after.get("skipped", []),
         })
         return {
             "experiment": experiment,

@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+import requests
 
 from legacy_core.pipelines.spc.maintain_spc import (
     BASE,
@@ -16,6 +19,7 @@ from legacy_core.pipelines.spc.maintain_spc import (
     parse_model_catalog,
     save,
 )
+from legacy_core.pipelines.spc.segments import audit_portfolio_scoring
 
 
 def now_bjt() -> str:
@@ -29,7 +33,14 @@ def _safe_json(response) -> Any:
         return {"non_json": True, "text": response.text[:500]}
 
 
-def _fetch_paginated(session, url: str, params: dict[str, Any] | None = None) -> tuple[int, list[dict]]:
+def _fetch_paginated(
+    session,
+    url: str,
+    params: dict[str, Any] | None = None,
+    *,
+    retries: int = 3,
+    retry_delay_sec: float = 10.0,
+) -> tuple[int, list[dict]]:
     rows: list[dict] = []
     offset = 0
     count: int | None = None
@@ -37,9 +48,26 @@ def _fetch_paginated(session, url: str, params: dict[str, Any] | None = None) ->
     base_params.setdefault("limit", 100)
     while True:
         page_params = {**base_params, "offset": offset}
-        resp = session.get(url, params=page_params, timeout=45)
-        if resp.status_code != 200:
-            raise RuntimeError(f"GET {url} failed with HTTP {resp.status_code} at offset={offset}")
+        resp = None
+        last_exc: Exception | None = None
+        for attempt in range(1, max(1, retries) + 1):
+            try:
+                resp = session.get(url, params=page_params, timeout=45)
+                if resp.status_code == 200:
+                    last_exc = None
+                    break
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries:
+                    time.sleep(retry_delay_sec)
+                    continue
+                raise RuntimeError(f"GET {url} failed with HTTP {resp.status_code} at offset={offset}")
+            except requests.RequestException as exc:
+                last_exc = exc
+                if attempt < retries:
+                    time.sleep(retry_delay_sec)
+                    continue
+                raise RuntimeError(f"GET {url} network error at offset={offset}: {type(exc).__name__}") from None
+        if last_exc is not None or resp is None:
+            raise RuntimeError(f"GET {url} failed at offset={offset}")
         body = resp.json()
         if count is None:
             count = int(body.get("count", 0))
@@ -115,6 +143,7 @@ def summarize_submissions(
         )
 
     curr_ids = {d["id"] for d in weighted_details}
+    scoring_audit = audit_portfolio_scoring(submissions)
     return {
         "observed_at_bjt": observed_at_bjt or now_bjt(),
         "total_submissions": len(submissions),
@@ -129,6 +158,8 @@ def summarize_submissions(
         "by_freq_status": {k: dict(v) for k, v in sorted(by_freq_status.items())},
         "failed_weighted": [d for d in weighted_details if d["status"] == "Failed"],
         "unstable_weighted": [d for d in weighted_details if d["status"] == "Unstable Output"],
+        "segment_coverage": scoring_audit["segment_coverage"],
+        "scoring_hygiene": scoring_audit["scoring_hygiene"],
         "weighted_details": weighted_details,
     }
 
@@ -165,15 +196,31 @@ def collect_snapshot(
     save(out_dir / "options.json", opts)
     save(out_dir / "model_catalog.json", catalog)
 
-    # 3. Board OPTIONS & full leaderboard for requested month
+    # 3. Board OPTIONS & full leaderboard for requested month (graceful fallback on 5xx timeout)
     r_bopt = session.options(f"{BASE}/consultant/boards/spc", timeout=45)
     save(out_dir / "board_options.json", _safe_json(r_bopt))
 
-    board_count, board_rows = _fetch_paginated(
-        session, f"{BASE}/consultant/boards/spc", {"board": board, "aggregate": "user"}
-    )
-    save(out_dir / f"board_{board}_full.json", {"observed_at_bjt": ts, "board": board, "count": board_count, "results": board_rows})
-    save(out_dir / f"board_{board}_top20.json", {"observed_at_bjt": ts, "board": board, "count": board_count, "results": board_rows[:20]})
+    board_count: int | None = None
+    board_rows: list[dict] = []
+    board_error: str | None = None
+    try:
+        board_count, board_rows = _fetch_paginated(
+            session, f"{BASE}/consultant/boards/spc", {"board": board, "aggregate": "user"}, retries=2, retry_delay_sec=10.0
+        )
+        save(
+            out_dir / f"board_{board}_full.json",
+            {"observed_at_bjt": ts, "board": board, "count": board_count, "results": board_rows},
+        )
+        save(
+            out_dir / f"board_{board}_top20.json",
+            {"observed_at_bjt": ts, "board": board, "count": board_count, "results": board_rows[:20]},
+        )
+    except RuntimeError as exc:
+        board_error = str(exc)
+        save(
+            out_dir / f"board_{board}_error.json",
+            {"observed_at_bjt": ts, "board": board, "error": board_error},
+        )
     self_board_row = next((r for r in board_rows if user_id and r.get("user") == user_id), None)
 
     # 4. Full submissions paginated listing
@@ -215,6 +262,7 @@ def collect_snapshot(
     summary["board"] = {
         "board": board,
         "count": board_count,
+        "error": board_error,
         "self_user": user_id,
         "self_row": self_board_row,
         "top5": board_rows[:5],
@@ -225,7 +273,16 @@ def collect_snapshot(
         docs_dir = Path(export_docs_dir)
         date_tag = datetime.now(timezone(timedelta(hours=8))).strftime("%Y%m%d")
         save(docs_dir / f"spc_summary_{date_tag}.json", summary)
-        save(docs_dir / f"board_{board}_top20.json", {"observed_at_bjt": ts, "board": board, "count": board_count, "results": board_rows[:20]})
+        if board_rows:
+            save(
+                docs_dir / f"board_{board}_top20.json",
+                {"observed_at_bjt": ts, "board": board, "count": board_count, "results": board_rows[:20]},
+            )
+        elif board_error:
+            save(
+                docs_dir / f"board_{board}_error.json",
+                {"observed_at_bjt": ts, "board": board, "error": board_error},
+            )
         save(docs_dir / "board_options.json", _safe_json(r_bopt))
         save(docs_dir / "model_catalog.json", catalog)
 
@@ -258,6 +315,10 @@ def main() -> None:
         "weighted_statuses": summary["weighted_statuses"],
         "by_freq_status": summary["by_freq_status"],
         "model_catalog_count": summary["model_catalog_count"],
+        "segment_coverage_all": summary["segment_coverage"]["all_weighted_covered_count"],
+        "segment_coverage_active": summary["segment_coverage"]["active_only_covered_count"],
+        "segment_missing_active": summary["segment_coverage"]["active_only_missing"],
+        "stale_identifier_prompts": summary["scoring_hygiene"]["stale_identifier_prompt_count"],
     }
     print(json.dumps(compact, ensure_ascii=False, indent=2))
 

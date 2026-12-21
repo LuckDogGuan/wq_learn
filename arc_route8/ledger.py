@@ -11,6 +11,7 @@ from .handoff import Handoff
 from .planning import POOLS, SIZES, candidates, select_batch
 from .screening import Child, screen
 
+REGION_MISMATCH_SKIPPED = "REGION_MISMATCH_SKIPPED"
 ROOT = Path(__file__).resolve().parent
 RUNTIME = ROOT / "runtime"
 
@@ -60,6 +61,7 @@ def report(db):
     parents = db.execute("SELECT batch,seed,parent,verdict,receipt FROM parents "
                          "WHERE parent IS NOT NULL ORDER BY batch,position")
     cards = []
+    skipped = []
     best = {}
     best_rank: dict[str, tuple[int, int, float]] = {}
     seed_rounds: dict[str, int] = {}
@@ -68,6 +70,9 @@ def report(db):
         receipt = json.loads(card.pop("receipt"))
         details = receipt["children"]
         seed_rounds[card["seed"]] = seed_rounds.get(card["seed"], 0) + 1
+        if card["verdict"] == REGION_MISMATCH_SKIPPED:
+            skipped.append({**card, **receipt["verified_region_mismatch"]})
+            continue
         card["round"] = seed_rounds[card["seed"]]
         card["children"] = {c["evidence"]["region"]: c["evidence"]["id"] for c in details}
         card["route7_warning"] = [c["evidence"]["id"] for c in details
@@ -101,10 +106,10 @@ def report(db):
     usage = db.execute("SELECT day, sum(coalesce(actual,0)), "
                        "sum(CASE WHEN actual IS NULL THEN reserved ELSE 0 END) FROM batches GROUP BY day")
     return {"mode": "offline", "state": state, "size": size, "retained_by_seed": best,
-            "sealed_seeds": sorted(seed for seed, n in seed_rounds.items() if n >= 6),
+            "sealed_seeds": sorted({seed for seed, n in seed_rounds.items() if n >= 6} | {p["seed"] for p in skipped}),
             "usage": {day: {"observed": actual, "reserved": reserved} for day, actual, reserved in usage},
             "last": dict(last) if last else None, "parents": cards,
-            "failed": [dict(p) for p in failures],
+            "failed": [dict(p) for p in failures], "skipped": skipped,
             "pending": [] if state in ("READY", "HALTED") else [dict(p) for p in pending]}
 
 
@@ -123,7 +128,8 @@ def _prepare(db, snapshot, now):
     seen.update(snapshot["excluded"])
     all_candidates = candidates(snapshot)
     exhausted = {row[0] for row in db.execute(
-        "SELECT seed FROM parents WHERE parent IS NOT NULL GROUP BY seed HAVING count(*) >= 6")}
+        "SELECT seed FROM parents WHERE parent IS NOT NULL GROUP BY seed "
+        "HAVING count(*) >= 6 OR sum(verdict=?) > 0", (REGION_MISMATCH_SKIPPED,))}
     eligible = [c for c in all_candidates if c.seed not in exhausted]
     rows = select_batch(eligible, status["size"], seen)
     if not rows:
@@ -144,7 +150,7 @@ def _prepare(db, snapshot, now):
     return batch
 
 
-def _collect(db, batch, receipts):
+def _collect(db, batch, receipts, *, allow_terminal_region_skip=False):
     expected = {p["fingerprint"]: json.loads(p["candidate"]) for p in db.execute(
         "SELECT * FROM parents WHERE batch=?", (batch,))}
     if len(receipts) != len(expected):
@@ -186,9 +192,17 @@ def _collect(db, batch, receipts):
                     raise ValueError("ASI submission requires maxTrade=ON")
             child_ids.add(child.id)
             children.append(child)
-        if sorted(c.region for c in children) != row["regions"] or sorted(parent["children"]) != sorted(c.id for c in children):
-            raise ValueError("missing or unexpected regions or child IDs")
-        verdict = screen(children, parent["final"], parent.get("included"))
+        if sorted(parent["children"]) != sorted(c.id for c in children):
+            raise ValueError("missing or unexpected child IDs")
+        observed_regions = sorted(c.region for c in children)
+        if observed_regions != row["regions"]:
+            verified = item.get("verified_region_mismatch")
+            if not (allow_terminal_region_skip and observed_regions and len(observed_regions) == len(set(observed_regions))
+                    and verified == {"expected_regions": row["regions"], "observed_regions": observed_regions}):
+                raise ValueError("missing or unexpected regions")
+            verdict = REGION_MISMATCH_SKIPPED
+        else:
+            verdict = screen(children, parent["final"], parent.get("included"))
         db.execute("UPDATE parents SET simulation=?,parent=?,verdict=?,receipt=? WHERE batch=? AND fingerprint=?",
                    (item["simulation"], parent["id"], verdict, json.dumps(item), batch, fp))
         used += len(children)
@@ -223,7 +237,8 @@ def replay(db, event, *, now=None):
                     kind == "reconcile" and not current["reconciled"] and state in ("INTENT", "UNCERTAIN")):
                 db.execute("SAVEPOINT observations")
                 try:
-                    actual = _collect(db, batch, event["receipts"])
+                    actual = _collect(db, batch, event["receipts"],
+                                      allow_terminal_region_skip=kind == "reconcile" and event.get("allow_terminal_region_skip") is True)
                 except (KeyError, TypeError, ValueError, sqlite3.IntegrityError) as exc:
                     db.execute("ROLLBACK TO observations")
                     failed = kind == "reconcile"

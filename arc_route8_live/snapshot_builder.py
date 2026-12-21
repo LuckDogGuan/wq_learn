@@ -59,33 +59,95 @@ DEFAULT_DATASETS = (
     "fundamental23",
     "fundamental28",
 )
+AUX_PV1_FIELD_META: dict[str, dict[str, Any]] = {
+    fid: {
+        "dataset": "pv1",
+        "category": "pv",
+        "regions": ["ASI", "EUR", "GLB", "USA"],
+        "type": "MATRIX",
+    }
+    for fid in ("adv20", "returns", "cap", "close", "volume", "vwap", "high", "low", "open")
+}
+
+VECTOR_AGGREGATORS: tuple[str, ...] = (
+    "vec_avg",
+    "vec_stddev",
+    "vec_max",
+    "vec_min",
+)
+
+
+def wrap_field_inner(fid: str, field_type: str, variant_idx: int = 0) -> str:
+    """Wrap a MATRIX or VECTOR field with backfill (rotating 4 high-SNR Gold-81 vector aggregators)."""
+    if str(field_type).upper() == "VECTOR":
+        agg = VECTOR_AGGREGATORS[int(variant_idx) % len(VECTOR_AGGREGATORS)]
+        return f"ts_backfill({agg}({fid}), 60)"
+    return f"ts_backfill({fid}, 60)"
+
+
 DEFAULT_TEMPLATES = (
-    "winsorize(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), std=3)",
-    "group_rank(ts_rank({x}, 66), subindustry)",
-    "signed_power(group_zscore({x}, industry), 1.5)",
-    "group_rank({x}, country)",
-    "group_rank(ts_av_diff({x}, 66), group_cartesian_product(country, sector))",
-    "group_rank(ts_rank(ts_mean({x}, 5), 66), group_cartesian_product(country, industry))",
-    'quantile(ts_zscore({x}, 120), driver="gaussian", sigma=1.0)',
-    "group_zscore(ts_decay_linear({x}, 22), country)",
-    "rank(ts_zscore({x}, 120))",
-    "group_rank(ts_zscore({x}, 90), industry)",
-    "group_neutralize(quantile(ts_mean(winsorize(ts_rank({x}, 66), std=2), 10)), sector)",
-    "quantile(ts_mean(winsorize(-ts_av_diff({x}, 64), std=2), 2))",
-    "rank(ts_decay_linear({x}, 60))",
-    "group_scale(ts_zscore({x}, 66), sector)",
-    "group_zscore(ts_zscore({x}, 66), subindustry)",
-    'quantile(ts_decay_linear(ts_delta({x}, 22), 10), driver="gaussian", sigma=1.0)',
-    "rank(ts_rank({x}, 126))",
-    "group_rank(ts_decay_linear(ts_delta({x}, 66), 22), sector)",
+    # === Family 1: L0 Cleaning & Layer-Swap (pasteurize / group_backfill / normalize / zscore / winsorize L0 vs L4) ===
+    'signed_power(tail(quantile(ts_target_tvr_decay(group_neutralize(rank(group_zscore(ts_decay_linear(pasteurize({x}), 10), group_cartesian_product(country, industry))), subindustry), lambda_min=0, lambda_max=0.9, target_tvr=0.07), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(ts_target_tvr_hump(group_neutralize(normalize(group_backfill({x}, industry, 60), useStd=true, limit=0.0), subindustry), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'winsorize(signed_power(tail(quantile(group_neutralize(group_zscore(ts_decay_linear(pasteurize({x}), 12), sector), country), driver="gaussian"), lower=-0.20, upper=0.20, newval=0), 2.5), std=3.5)',
+    'hump(signed_power(tail(quantile(group_neutralize(zscore(ts_decay_linear(winsorize({x}, std=3), 15)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0), hump=0.01)',
+    # === Family 2: Dynamic Bucket Neutralization & Dual-Axis Control (bucket + densify + group_cartesian_product + nested group_rank) ===
+    'signed_power(tail(quantile(ts_target_tvr_decay(group_neutralize(rank(winsorize(ts_zscore({x}, 126), std=3)), densify(bucket(rank(cap), range="0.2, 1, 0.2"))), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'signed_power(tail(quantile(group_neutralize(group_zscore(ts_decay_linear({x}, 12), group_cartesian_product(sector, densify(bucket(rank(cap), range="0.25, 1, 0.25")))), country), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(group_neutralize(group_rank(ts_decay_linear({x}, 10), densify(bucket(rank(ts_std_dev(returns, 22)), range="0.2, 1, 0.2"))), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'signed_power(tail(quantile(group_rank(group_rank(ts_decay_linear({x}, 12), subindustry), country), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    # === Family 3: Time-Series IR, Linear Trend Slope & Detrending Residual (ts_ir / ts_regression + ts_step) ===
+    'signed_power(tail(quantile(group_neutralize(rank(winsorize(ts_ir({x}, 66), std=3)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(ts_target_tvr_decay(group_neutralize(rank(winsorize(ts_ir({x}, 252), std=3)), group_cartesian_product(country, industry)), lambda_min=0, lambda_max=0.9, target_tvr=0.07), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'signed_power(tail(quantile(group_neutralize(rank(winsorize(ts_regression({x}, ts_step(1), 66, lag=0, rettype=2), std=3)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'signed_power(tail(quantile(group_neutralize(rank(winsorize(ts_regression({x}, ts_step(1), 126, lag=0, rettype=0), std=3)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    # === Family 4: Non-Decay Turnover Control & Phase-Preserving Filters (ts_target_tvr_hump / hump / ts_target_tvr_decay) ===
+    'signed_power(tail(quantile(ts_target_tvr_hump(group_neutralize(rank(group_zscore(ts_rank({x}, 126), group_cartesian_product(country, industry))), subindustry), lambda_min=0, lambda_max=0.9, target_tvr=0.07), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'if_else(rank(adv20) > 0.35, signed_power(tail(quantile(ts_target_tvr_hump(vector_neut(group_neutralize(winsorize(ts_zscore({x}, 252), std=3), subindustry), rank(ts_std_dev(returns, 22))), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5), 0)',
+    'hump(signed_power(tail(quantile(group_neutralize(rank(group_zscore(ts_av_diff({x}, 66), country)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5), hump=0.015)',
+    'signed_power(quantile(ts_target_tvr_decay(group_neutralize(winsorize(group_zscore(ts_rank({x}, 126), group_cartesian_product(country, industry)), std=3), subindustry), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), 2.0)',
+    # === Family 5: Group-First Layer-Swapped Normalization & Event Jump (ts_quantile / group_zscore->ts_decay / last_diff_value) ===
+    'signed_power(tail(group_neutralize(ts_quantile(group_neutralize({x}, industry), 126, driver="gaussian"), subindustry), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'signed_power(tail(quantile(group_neutralize(rank(ts_decay_linear(group_zscore({x}, subindustry), 15)), country), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(group_neutralize(rank(winsorize(group_zscore(subtract({x}, last_diff_value({x}, 252)), industry), std=3)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(group_neutralize(rank(group_zscore(ts_decay_linear(ts_delta({x}, 66), 15), group_cartesian_product(country, industry))), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    # === Family 6: Price/Volume/Cap Orthogonalization & Regression Residual (ts_regression / double vector_neut / cap-ratio / vol-norm) ===
+    'signed_power(tail(quantile(group_neutralize(rank(winsorize(ts_regression(ts_zscore({x}, 126), ts_zscore(returns, 126), 126, lag=0, rettype=0), std=3)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'signed_power(tail(quantile(vector_neut(vector_neut(group_neutralize(rank(winsorize(ts_zscore({x}, 252), std=3)), subindustry), rank(cap)), rank(ts_std_dev(returns, 22))), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(group_neutralize(rank(winsorize(group_zscore(divide(ts_decay_linear({x}, 10), max(cap, 1)), industry), std=3)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(group_neutralize(divide(winsorize(ts_zscore({x}, 66), std=3), max(ts_std_dev(returns, 22), 0.005)), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    # === Family 7: Group Dispersion, Dual-Window Spread & Liquidity/Size Gating ===
+    'signed_power(tail(quantile(group_neutralize(divide(group_neutralize(ts_decay_linear({x}, 10), industry), max(group_std_dev(ts_decay_linear({x}, 10), industry), 0.0001)), country), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    'signed_power(tail(quantile(group_neutralize(subtract(rank(ts_mean({x}, 22)), rank(ts_mean({x}, 126))), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    'if_else(rank(adv20) > 0.40, signed_power(tail(quantile(group_neutralize(rank(group_zscore(ts_decay_linear({x}, 10), group_cartesian_product(country, industry))), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5), 0)',
+    'if_else(rank(cap) > 0.30, signed_power(tail(quantile(ts_target_tvr_decay(vector_neut(group_neutralize(winsorize(ts_zscore({x}, 120), std=3), subindustry), rank(ts_std_dev(returns, 66))), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0), 0)',
+)
+
+PAIR_TEMPLATES = (
+    # 1. Tiger Dual-Field Regression Residual (rettype=0)
+    'signed_power(tail(quantile(group_neutralize(ts_regression(rank({a}), rank({b}), 66, lag=0, rettype=0), group_cartesian_product(country, industry)), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    # 2. Tiger Dual-Field Regression Residual Volatility (rettype=6)
+    'signed_power(tail(quantile(group_neutralize(ts_regression(ts_zscore({a}, 120), ts_zscore({b}, 120), 120, lag=0, rettype=6), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    # 3. Tiger Lag-5 Regression Slope Beta (rettype=2)
+    'signed_power(tail(quantile(group_neutralize(ts_regression(ts_zscore({a}, 120), ts_zscore({b}, 120), 120, lag=5, rettype=2), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.0)',
+    # 4. Cross-Sectional Geometric Orthogonalization (vector_neut)
+    'signed_power(tail(quantile(ts_target_tvr_decay(vector_neut(group_neutralize(group_zscore(ts_decay_linear({a}, 10), industry), subindustry), rank(ts_decay_linear({b}, 10))), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    # 5. Dual-Branch Min Confirmation (Admin WL13229 / no + or *)
+    'signed_power(tail(quantile(group_neutralize(min(rank(group_zscore(ts_decay_linear({a}, 10), country)), rank(group_zscore(ts_decay_linear({b}, 10), country))), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    # 6. Dual-Branch Max Confirmation (Wang Ge)
+    'signed_power(tail(quantile(group_neutralize(max(rank(group_zscore(ts_decay_linear({a}, 10), country)), rank(group_zscore(ts_decay_linear({b}, 10), country))), subindustry), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    # 7. Dual-Field Cross-Sectional Spread (subtract + ts_target_tvr_hump)
+    'signed_power(tail(quantile(ts_target_tvr_hump(group_neutralize(subtract(group_zscore(ts_decay_linear({a}, 12), industry), group_zscore(ts_decay_linear({b}, 12), industry)), subindustry), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
+    # 8. Dual-Field Dynamic Bucket Neutralization (neutralize A inside quantile buckets of B)
+    'signed_power(tail(quantile(ts_target_tvr_decay(group_neutralize(group_zscore(ts_decay_linear({a}, 10), subindustry), densify(bucket(rank({b}), range="0.2, 1, 0.2"))), lambda_min=0, lambda_max=0.9, target_tvr=0.08), driver="gaussian"), lower=-0.25, upper=0.25, newval=0), 2.5)',
 )
 DEFAULT_SETTINGS = {
     "region": "ALL",
     "universe": "SMALL",
     "delay": 1,
-    "decay": 10,
+    "decay": 12,
     "neutralization": "STATISTICAL",
-    "truncation": 0.08,
+    "truncation": 0.10,
     "maxTrade": "OFF",
     "maxPosition": "OFF",
     "simulationMode": "FULL",
@@ -402,56 +464,62 @@ def fetch_dataset_verified_fields(
         return out
 
     by_field: dict[str, dict[str, Any]] = {}
+    pages_per_region = 2 if int(max_verified_per_dataset) > 15 else 1
     for region, reg_universe in pool.items():
-        results = _get_data_fields(
-            client,
-            {
-                "dataset.id": ds,
-                "delay": 1,
-                "instrumentType": "EQUITY",
-                "region": region,
-                "universe": reg_universe,
-                "order": "-alphaCount",
-                "limit": 50,
-                "offset": 0,
-            },
-            sleep_fn=sleep_fn,
-        )
-        for item in results:
-            if not _is_usable_field(
-                item,
-                min_coverage=0.60,
-                trap_patterns=trap_patterns,
-                field_priors=field_priors,
-            ):
-                continue
-            fid = str(item["id"])
-            cat = str((item.get("category") or {}).get("id") or "").strip()
-            real_ds = str((item.get("dataset") or {}).get("id") or ds).strip()
-            if not cat or real_ds in excluded_ds:
-                continue
-            ent = by_field.setdefault(
-                fid,
+        for page_idx in range(pages_per_region):
+            results = _get_data_fields(
+                client,
                 {
-                    "id": fid,
-                    "dataset": real_ds,
-                    "category": cat,
-                    "type": item["type"],
-                    "coverages": {},
-                    "alpha_counts": {},
+                    "dataset.id": ds,
+                    "delay": 1,
+                    "instrumentType": "EQUITY",
+                    "region": region,
+                    "universe": reg_universe,
+                    "order": "-alphaCount",
+                    "limit": 50,
+                    "offset": page_idx * 50,
                 },
+                sleep_fn=sleep_fn,
             )
-            ent["coverages"][region] = float(item.get("coverage") or 0.0)
-            ent["alpha_counts"][region] = int(item.get("alphaCount") or 0)
+            for item in results:
+                if not _is_usable_field(
+                    item,
+                    min_coverage=0.50,
+                    trap_patterns=trap_patterns,
+                    field_priors=field_priors,
+                ):
+                    continue
+                fid = str(item["id"])
+                cat = str((item.get("category") or {}).get("id") or "").strip()
+                real_ds = str((item.get("dataset") or {}).get("id") or ds).strip()
+                if not cat or real_ds in excluded_ds:
+                    continue
+                ent = by_field.setdefault(
+                    fid,
+                    {
+                        "id": fid,
+                        "dataset": real_ds,
+                        "category": cat,
+                        "type": item["type"],
+                        "coverages": {},
+                        "alpha_counts": {},
+                    },
+                )
+                ent["coverages"][region] = float(item.get("coverage") or 0.0)
+                ent["alpha_counts"][region] = int(item.get("alphaCount") or 0)
+            if len(results) < 50:
+                break
 
     def _rank_key(ent: dict[str, Any]) -> tuple[Any, ...]:
         fp = (field_priors or {}).get(ent["id"]) or {}
         tier_score = {"T1": 3, "T2": 2}.get(str(fp.get("best_tier") or ""), 1)
         wds_sh = float(fp.get("avg_sharpe") or 0.0)
         max_alpha_count = max(ent["alpha_counts"].values()) if ent["alpha_counts"] else 0
+        has_usa = 1 if "USA" in ent["coverages"] else 0
         return (
             tier_score,
             len(ent["coverages"]),
+            has_usa,
             round(wds_sh, 4),
             min(max_alpha_count, 200),
             min(ent["coverages"].values()),
@@ -588,14 +656,11 @@ def build_snapshot(
             if max_candidates is not None and len(candidates_list) >= int(max_candidates):
                 break
             tpl = DEFAULT_TEMPLATES[(len(candidates_list) + int(template_offset)) % len(DEFAULT_TEMPLATES)]
-            inner = (
-                f"ts_backfill(vec_avg({ent['id']}), 60)"
-                if ent["type"] == "VECTOR"
-                else f"ts_backfill({ent['id']}, 60)"
-            )
+            inner = wrap_field_inner(ent["id"], ent["type"], len(candidates_list) + int(template_offset))
             expr = tpl.format(x=inner)
             rep = validator.validate(expr, cand_settings)
-            if not (rep.valid and rep.fields_used == [ent["id"]]):
+            allowed_fids = {ent["id"]} | set(AUX_PV1_FIELD_META)
+            if not (rep.valid and ent["id"] in rep.fields_used and set(rep.fields_used) <= allowed_fids):
                 continue
 
             fid = ent["id"]
@@ -606,6 +671,9 @@ def build_snapshot(
                 "coverages": {k: round(v, 4) for k, v in sorted(ent["coverages"].items())},
                 "type": ent["type"],
             }
+            for aux_fid in rep.fields_used:
+                if aux_fid in AUX_PV1_FIELD_META and aux_fid not in fields_meta:
+                    fields_meta[aux_fid] = dict(AUX_PV1_FIELD_META[aux_fid])
             seed_name = f"{ent['dataset']}:{fid}" if seed_by_field else ent["dataset"]
             candidates_list.append({
                 "seed": seed_name,

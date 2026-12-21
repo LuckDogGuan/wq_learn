@@ -1,5 +1,8 @@
 # 地区独立作战档案：`AMR / TOP600 / D1`（美洲除美市场 · `1.7×` 轻探针）
 
+> **2026-12-18 合并入口**　当前按 Region × Universe × Category 的实测覆盖、候选和待验证研究见 [新版 AMR 地区知识库](../因子研究经验/地区研究/AMR/README.md)。下文为历史研究档案和当时实验/策略记录；当前倍率、准入、门槛、槽位和队列以最新配置及实际证据核验。
+
+
 - **宇宙范围**：合法 D1 仅 **`TOP600`**（唯一主池，涵盖加拿大/拉美等非美美洲主要上市股）。
 - **市场与规则（⚠️ 重要技术约束）**：
   - **仅支持 7 种中性化**：`NONE`, `STATISTICAL`, `MARKET`, `SECTOR`, `INDUSTRY`, `SUBINDUSTRY`, `COUNTRY` —— **严禁传入 `REVERSION_AND_MOMENTUM` / `CROWDING` / `FAST` / `SLOW` / `SLOW_AND_FAST`**！

@@ -1,5 +1,8 @@
 # 地区独立作战档案：`ASI / MINVOL1M / D1`（亚太市场 · 独立 PPA 主题支线）
 
+> **2026-12-18 合并入口**　当前按 Region × Universe × Category 的实测覆盖、候选和待验证研究见 [新版 ASI 地区知识库](../因子研究经验/地区研究/ASI/README.md)。下文为历史研究档案和当时实验/策略记录；当前倍率、准入、门槛、槽位和队列以最新配置及实际证据核验。
+
+
 ## 1. 亚太市场特征与 BRAIN 平台规则
 - **市场微观结构**：多国混合市场（日本、香港、台湾、韩国、新加坡等），**必须重视 `COUNTRY` 中性化或 `group_cartesian_product(country, sector)`**，以通过日本子市场检查（`LOW_ASI_JPN_SHARPE ≥ 1.0`）。
 - **平台硬规则**：必须开启 **`maxTrade = ON`**、满足 **`Robust Universe ≥ 90%`**；活跃 D1 Power Pool Theme（`7MZJV8A`, `11/23–12/20`），10 个官方推荐集均已验真有权限。

@@ -1,0 +1,42 @@
+{
+  "actions": {
+    "GET": {
+      "board": {
+        "type": "choice",
+        "required": true,
+        "readOnly": false,
+        "label": "Board Name",
+        "choices": [
+          {
+            "value": "202612",
+            "label": "December 2026"
+          },
+          {
+            "value": "202611",
+            "label": "November 2026"
+          }
+        ]
+      },
+      "aggregate": {
+        "type": "choice",
+        "required": true,
+        "readOnly": false,
+        "label": "Aggregate",
+        "choices": [
+          {
+            "value": "user",
+            "label": "User",
+            "properties": [
+              [
+                "board"
+              ]
+            ],
+            "filters": [
+              "board"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

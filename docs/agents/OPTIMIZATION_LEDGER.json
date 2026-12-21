@@ -1,6 +1,6 @@
 {
   "schema_version": "wq_d1_optimization_attribution_ledger_v1",
-  "updated_at": "2026-12-15T17:51:00+08:00",
+  "updated_at": "2026-12-18T19:16:00+08:00",
   "protocol_description": "主 Agent + 子 Agent 控制变量归因闭环账本：子 Agent 每完成一轮单轴/双参（1-2变量）定向优化，下次启动必先对照基线验真，将结果归类写入 effective_cases（什么情况有效）或 ineffective_cases（什么情况无效），主 Agent 据此决定下一轮优化方向。",
   "effective_cases": [
     {
@@ -659,6 +659,210 @@
       "verdict": "[有效] 59 种子一次剪掉 44 个 (74.6%)，新打标 SC 41 个，杜绝同簇重复做工与 PC 浪费；聚焦仅存 13 个真·正交幸存者后，4 小时内连落 2 个全新正交 Useful 冠军（EUR A1r1lzrd 10.08bp、GLB 0mNOmQw2 10.43bp）。",
       "metric_delta": "59 种子 -> 淘汰 44 (16 OS SC/已OS + 14 Useful池重复 + 14 队内聚类重复) -> 13 个 SC<=0.60 幸存者；R21 npepvXMx (U_max=0.711 vs RRlRjrez) 亦在 PC 前被拦截零浪费。",
       "reusable_rule": "所有新优化批次启动前必须跑三层日频(.diff())剪枝，严禁直接对累计 PnL 算相关；每次本地算完 SC 必须即时 PATCH BRAIN name/tag；新优化严守 SC<=0.60，历史 0.60<SC<0.70 合格项统一归入 SC60_BACKUP。"
+    },
+    {
+      "case_id": "EFF-82",
+      "region_dataset": "USA/TOP2000 & TOP3000 option9 + other545 (Wave 8 & Wave 10)",
+      "controlled_change": "在 USA/TOP2000 与 TOP3000 上舍弃 adv20 腾出第2类别位，将期权偏度(iv_call_60 - iv_put_60, OPTION 1.3x)与 0-OS 联动动量 other545(SW-02: ts_zscore(group_rank(vec_avg(oth545_score), industry), 66), OTHER 1.4x) 做 min(rank, rank) 融合，外包 quantile(..., driver=\"cauchy\") + RAM/STATISTICAL d=10 mt=ON",
+      "verdict": "EFFECTIVE（里程碑突破 · 将 USA 期权 770 条 Prod 撞车直接归零至 ge70=0，诞生两条互不互斥 Useful 冠军 78vOeL8L & 1YlvrNqW！）",
+      "metric_delta": "78vOeL8L (TOP2000 RAM): S=1.78 F=1.75 M=19.3bp, cat=2(e=2), 120-OS SC=0.1739, PC=0.6504 (ge70=0); 1YlvrNqW (TOP3000 STAT): S=1.91 F=1.71 M=16.0bp, cat=2(e=2), 120-OS SC=0.2546, PC=0.6910 (ge70=0); 两者直接相关仅 0.5752 <= 0.60 可并交！",
+      "reusable_rule": "对单集高拥挤但信号强的 USA 因子，用 TOP2000 或 0-OS 第2类字段(如 other545)做严格2类融合 + quantile(cauchy) + RAM/STATISTICAL，是把 ge70 从 770 压至 0 且保住 SC<0.26 的最有效路径。"
+    },
+    {
+      "case_id": "EFF-83",
+      "region_dataset": "GLB/MINVOL1M other335/vwap (Wave 6B & Wave 9)",
+      "controlled_change": "将旧版 mt=OFF 的 vR2Mr5Yw (PC=0.7415, ge70=4) 升级为 mt=ON + divide(...) (xA2M2Gzb: PC=0.7178, ge70=2)，再单步把外层 rank 替换为 quantile(..., driver=\"gaussian\") + decay=10",
+      "verdict": "EFFECTIVE（单步精准打穿 PC<0.70 · 诞生 GLB/MINVOL1M Useful 冠军 Wjokv9bQ！）",
+      "metric_delta": "Wjokv9bQ: S=2.61 F=1.25 M=6.5bp, cat=2(e=2), 120-OS SC=0.4975, PC=0.6891 (ge60=9, ge70=0, ge80=0)，与 6XZ50alp 相关仅 -0.1064！",
+      "reusable_rule": "当 0-FAIL 稀疏近邻因子 PC 停在 0.710-0.735（ge70=1..4）时，单步将外层 rank 换为 quantile(..., driver=\"gaussian\") + 温和放长 decay(5->10) 往往直接打穿 <0.70。"
+    },
+    {
+      "case_id": "EFF-84",
+      "region_dataset": "USA/TOP3000 option9 动态波动率分桶 & ASI/MINVOL1M imb5 SW-02 换层 (Wave 4 & Wave 9)",
+      "controlled_change": "1) USA 期权偏度改用动态波动率分桶 densify(bucket(rank(ts_std_dev(returns,22)), range=\"0,1,0.2\")) + STATISTICAL + signed_power(2)；2) ASI imb5 改用 SW-02 换层 ts_zscore(group_rank(imb5_score, country*industry), 66) + RAM d=10/15",
+      "verdict": "EFFECTIVE_FOR_PC_DECONGESTION（极强降 PC 拥挤度，将大簇撞车压至仅 2-3 条）",
+      "metric_delta": "USA blrpwrbp: S=1.71 F=1.58 M=17.1bp, ge70 从 770 骤降至 2 (PC=0.7271, ge80=0), 120-OS SC=0.250; ASI 9qdoxw0r/LLmeQov1/9qdon5nV: S=2.12-2.25 F=1.11-1.21, ge70 压至 3 (PC=0.7335, ge80=0), 120-OS SC=0.4379。",
+      "reusable_rule": "动态波动率分桶 densify(bucket) 与 SW-02(OUTER_TS(INNER_GROUP)) 是打碎静态行业中性拥挤度的利器，配合 quantile(gaussian) 或第2类融合即可临门一脚破 <0.70。"
+    },
+    {
+      "case_id": "EFF-85",
+      "region_dataset": "EUR/TOP2500 risk60 + imb5/vmom 非对称 scale(longscale=1.5, shortscale=0.5) (Wave 2, 6B, 8)",
+      "controlled_change": "在 EUR/TOP2500 上对借券费 vec_avg(rsk60_offer) 使用非对称 scale(longscale=1.5, shortscale=0.5) + STATISTICAL，再与 imb5_score 或 value_momentum_region_percentile 做严格2类融合",
+      "verdict": "EFFECTIVE（显著拉升借券费信号强度 +0.60~0.83 Sharpe，逼近 0-FAIL）",
+      "metric_delta": "单集 rsk60 非对称 scale 从 0.85 升至 1.51 (npe0dVV8)；2类融合 wp26dE7Y (rsk60+imb5) 达 S=2.07 F=1.11 M=12.8bp (仅 IS_LADDER 警告)；O0MeLxL1/1Ylvr0z6 (rsk60+vmom) 达 S=1.79-2.04 M=14-29bp (仅 LOW_SUB_UNIVERSE)。",
+      "reusable_rule": "高借券/右偏风险字段(如 risk60)必须留在 TOP2500 并使用非对称 scale(long>short) 才能释放 Alpha，切到 TOP1200 会损失 0.5+ Sharpe。"
+    },
+    {
+      "case_id": "EFF-86",
+      "region_dataset": "ASI/MINVOL1M other436 SW-07 group_backfill (Wave 6)",
+      "controlled_change": "在 0-OS 的 ASI/other436 (oth436_divyld) 上采用 SW-07 换层 group_backfill(vec_avg(oth436_divyld), industry, 21) + country 中性化",
+      "verdict": "EFFECTIVE_FOR_JPN_ROBUST（0-OS 蓝海集首次单步通过 LOW_ASI_JPN_SHARPE 与 LOW_ROBUST_UNIVERSE）",
+      "metric_delta": "blrpJqjR: S=1.33 F=0.67 TVR=5.8% M=10.8bp, FAIL=[], 一次性通过日本子市场与稳健池检验（仅差 Sharpe/Fitness）。",
+      "reusable_rule": "group_backfill 按同行业横截面填补缺失可有效保护 ASI 日本子市场覆盖与稳健池表现。"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "A1rqK72Q"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-87",
+      "region_dataset": "GLB OTHER+MODEL",
+      "controlled_change": "SW-02 (ts_zscore(group_rank(..., country), 66)) on 20day_ohlcv_img leg + quantile(gaussian) on GLB/TOPDIV3000 2x-3x theme",
+      "observed_delta": "ZYdZO3GY (SC=0.558, PC=0.7104 ge70=1) -> A1rqK72Q (S=1.89 F=1.03, 121-OS SC=0.4267/4Y=0.4610, PC=0.6725 ge70=0, locked Useful)"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "wp2X6dKx"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-88",
+      "region_dataset": "ASI IMBALANCE+MODEL",
+      "controlled_change": "SW-07 group_backfill(price_volume_60d_regress_return_pred, industry, 21) fused with SW-02 imb5_score + quantile(gaussian) under COUNTRY d=10",
+      "observed_delta": "Fixed LOW_ROBUST_UNIVERSE FAIL from xA2XamAJ -> wp2X6dKx PASS0 S=2.86 F=1.83 M=8.9bp, 121-OS SC=0.2557, PC=0.5654 (ge70=0), locked Useful"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "pwMQJWPv"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-89",
+      "region_dataset": "ASI MODEL+OTHER",
+      "controlled_change": "Switch ASI pv60r + oth436_divyld (both SW-07 group_backfill) from COUNTRY (PC=0.8195 ge70=146) to STATISTICAL + quantile(gaussian)",
+      "observed_delta": "PC crashed 0.8195 (ge70=146) -> 0.5569 (ge70=0); S jumped 1.65 -> 2.63 F=1.52, 121-OS SC=0.2062, pairwise 0.342 vs wp2X6dKx, locked Useful"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "d53eZgNJ",
+        "O0MKo82R",
+        "58ANMg2n",
+        "N1JkAVGo",
+        "E58oGbZP",
+        "ZYdkbezZ"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-90",
+      "region_dataset": "USA OTHER/EARNINGS/SHORTINTEREST/SOCIALMEDIA/MODEL",
+      "controlled_change": "Cross-fuse proven 0-FAIL non-option USA 0-OS legs (oth566, close_return_quantile_1_1day, market_relevance_score_16, us_short_sale, mfrp) with STATISTICAL/RAM + quantile(gaussian)",
+      "observed_delta": "Yielded 4 mutually non-exclusive PASS0 (pairwise <=0.552, 121-OS SC=0.36-0.53, maxLk<=0.21): d53eZgNJ, O0MKo82R (S=2.62), 58ANMg2n, N1JkAVGo (SC_PASS PENDING_PC)"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "3qkgpn6z",
+        "d53ebpWK",
+        "wp2XaZ06",
+        "gJg73deM",
+        "58ANvejz"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-91",
+      "region_dataset": "EUR+GLB PV+MODEL / OTHER+FUNDAMENTAL",
+      "controlled_change": "EUR: pair e=1 MODEL (mdl39_sector + avg_pct_change_estimate_year_ebitda_60d) with adv20>0.35 (strictly e=2 PV+MODEL) to clear LOW_SUB_UNIVERSE_SHARPE; GLB: fuse techindi17_1 + fnd44 under STATISTICAL",
+      "observed_delta": "EUR PASS0: 3qkgpn6z (S=1.98 M=11.9bp SC=0.402 PC=0.741 ge70=1) & d53ebpWK (S=1.70 M=22.8bp SC=0.589); GLB PASS0: gJg73deM (S=2.75 SC=0.238) & 58ANvejz (S=2.69 SC=0.158, pairwise 0.424) & wp2XaZ06 (TOPDIV3000 S=2.29 SC=0.431)"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "gJgK6q9O",
+        "QPNjMrVW",
+        "1YlLY8LX",
+        "2rXRrgRP",
+        "0mNdmOrr",
+        "mL0JGbJx"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-92",
+      "region_dataset": "EUR PV+MODEL (mdl39 + model26 + adv20)",
+      "controlled_change": "Outer signed_power(quantile(..., driver=\"gaussian\"), p=2.0..4.0) + d=10..15 + t=0.10 on both STATISTICAL and REVERSION_AND_MOMENTUM",
+      "observed_delta": "Linear PC crush (~-0.05 per +0.5 power) + SC drop + Margin lift: STATISTICAL 3qkgpn6z (PC=0.741, 11.9bp) -> 1YlLY8LX (sp3.5, PC=0.545, 16.0bp, SC=0.218); RAM d53ebpWK (PC=0.834, 22.8bp) -> gJgK6q9O (sp4.0, PC=0.6323, 33.4bp, SC=0.395, 0-FAIL)"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "gJgK6q9O",
+        "9qdKqZEK",
+        "0mNdmVd2"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-93",
+      "region_dataset": "EUR PV+MODEL (dual-seat orthogonal split)",
+      "controlled_change": "Split same EUR pair across RAM+sp4.0 (gJgK6q9O) vs STATISTICAL+SW-02 ts_zscore(group_rank(eb60, subindustry), 66)+sp2.0 (9qdKqZEK)",
+      "observed_delta": "Pairwise .diff() corr dropped to 0.5356 (<=0.60); unlocked 2 independent EUR Useful seats: gJgK6q9O (33.4bp, PC=0.6323) + 9qdKqZEK (S=2.00, 12.0bp, PC=0.6545)"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "akQMmzx2",
+        "npeYGqPM",
+        "N1JqZAwp",
+        "O0Mk0bxJ"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-94",
+      "region_dataset": "GLB/TOPDIV3000 OTHER+FUNDAMENTAL (60day_ohlcv_img x fnd44)",
+      "controlled_change": "Switch 20day_ohlcv_img (label1) to 60day_ohlcv_img (label0 reversed) x low-ac fnd44_fscore (ac=79) / fnd44_working_capital_accruals (ac=51) + tail + signed_power",
+      "observed_delta": "akQMmzx2 locked 3rd GLB/TOPDIV3000 2x-3x Theme Useful seat (S=1.75, F=1.34, M=13.0bp, SC=0.471, PC=0.6987, corr vs wp2XaZ06=0.3293); wcacc variants hit 18.6-21.8bp (ge70=1..3)"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "88Erm8OX"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-95",
+      "region_dataset": "ASI/MINVOL1M MODEL+OTHER (pv60r x oth436_divyld)",
+      "controlled_change": "Switch STATISTICAL to FAST neutralization + signed_power(1.6) + d=12 + t=0.10",
+      "observed_delta": "PASS 0-FAIL, Margin lifted +37% (7.3bp -> 10.0bp), PC=0.6464 (ge70=0), SC=0.264, corr vs wp2X6dKx dropped 0.3420 -> 0.2257"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "2rXQgLRP",
+        "XgvP0NN8",
+        "rKNEMQQ8",
+        "mL0JvKK1"
+      ],
+      "verdict": "[有效]",
+      "case_id": "EFF-96",
+      "region_dataset": "EUR/TOP2500 PV+MODEL (bounded ts_target_tvr_hump + CROWDING/FAST)",
+      "controlled_change": "Apply ts_target_tvr_hump(lambda_max=1, target_tvr=0.04..0.05) strictly outside bounded signals (gaussian/tail) with CROWDING/FAST neut",
+      "observed_delta": "Slashed TVR to 3.6%-4.8% and exploded EUR Margin to 30.8-39.4bp (mL0JvKK1 FAST S=2.49 F=1.91 M=30.8bp; XgvP0NN8 M=39.4bp); high-return mechanism validated (combine with signed_power/STATISTICAL/RAM to clear PC)"
+    },
+    {
+      "case_id": "EFF-97",
+      "region_dataset": "ALL/LARGE (ARC REGION_AGNOSTIC) eb60 (model26) x pv47_ss + adv20 (Wave 3: mL0Amp8X & qMYdWVnK)",
+      "controlled_change": "在 REGION_AGNOSTIC/ALL LARGE 池下，以 group_backfill(avg_pct_change_estimate_year_ebitda_60d, industry, 21) 对接 pv47_for_statssimple_only_spret，外层加 if_else(rank(adv20) > 0.25..0.35, signed_power(quantile(..., gaussian), 2.5), 0) + STATISTICAL (d=12..15, t=0.08..0.10, maxTrade=OFF, 严格 2 类 PV+MODEL)",
+      "verdict": "EFFECTIVE（重大破壁 · ARC 首次实现 EUR+GLB 双区 0-FAIL 且双区 PC 同步实测全过！）",
+      "metric_delta": "mL0Amp8X (adv20>0.25, d=12, t=0.08): EUR JjWmNqXO S=2.67/F=1.52/T=19.3%/M=6.5bp/SC=0.247/max13=0.151/PC=0.5236 PASS(ge70=0), GLB ZYdxb6WZ S=2.03/F=1.01/T=17.7%/M=4.9bp/SC=0.407/max13=0.131/PC=0.6629 PASS(ge70=0); 同族备选 qMYdWVnK (adv20>0.35, d=15, t=0.10): EUR XgvLWMPX S=2.36/F=1.34/M=6.5bp/PC=0.5551 PASS, GLB d53mOvgK S=1.96/F=1.02/M=5.4bp/PC=0.6159 PASS。",
+      "reusable_rule": "在 ARC 跨区双腿框架下，高覆盖低拥挤预期修正字段 (eb60) 搭配 pv47_ss + adv20>0.25..0.35 门控与 STATISTICAL 中性化，既能一次治愈 EUR Sub-Universe，又能同时将 EUR/GLB 两区 PC 压至 0.52-0.66 且 121-OS SC<=0.41、与 13 席锁定因子完全正交。"
+    },
+    {
+      "case_id": "EFF-98",
+      "region_dataset": "ALL/LARGE (ARC REGION_AGNOSTIC) 跨家族正交双父本组合 (mL0Amp8X vs N1J6jL2p) + 15:00 CST 轮询式独占 PC 协议",
+      "controlled_change": "组合独立家族 2 (mL0Amp8X, PV+MODEL) 与家族 1 (N1J6jL2p, FUNDAMENTAL+PV: fnd17_rhsfcfmtt x pv47_spret, d=10, GLB rKNLz90j PC=0.6863 PASS)，并避开 13:00-15:00 CST 平台 PC 跳过窗口，于 15:00 CST 后以 max_slots=1 round-robin + Retry-After 独占查全量 RA_CHILD PC",
+      "verdict": "EFFECTIVE（52 秒 11/11 全量解析，零卡死，交付 2 个完全正交可提交 ARC 父本）",
+      "metric_delta": "mL0Amp8X 与 N1J6jL2p 跨族日频 .diff() 相关仅 EUR=0.27-0.31、GLB=0.38-0.44；15:00 CST 后独占 round-robin 仅用 52s 即完成全部 11 个子本 PC 实测（对比 13:33 CST 跳过窗口连续 30 次空 200）。",
+      "reusable_rule": "ARC PC 只能查 RA_CHILD（父本返回 HTTP 400），且必须避开 13:00-15:00 CST 跳过窗口并在 0 模拟排空后用 max_slots=1 round-robin 轮询。"
+    },
+    {
+      "case_id": "EFF-99",
+      "region_dataset": "ALL/LARGE (ARC Wave 6-7: 58A6g3Wk / xA2zQW5N / rKNz9wod / 78vXL1lx, model39 + fundamental23 ROE + pv47_ss)",
+      "controlled_change": "在 4R 高 Margin 字段 model39 (region_value_momentum_rank) 与 fundamental23 ROE (divide(net_income_current, max(abs(equity_total_reported), 1)), avgAC=13) 上，统一套用深层多算子链：group_cartesian_product(country, industry) + group_neutralize(..., subindustry) + ts_target_tvr_decay(target_tvr=0.07, lambda_max=0.9) / ts_decay_linear(8..15) + tail(-0.25..-0.30, +0.25..+0.30, 0) + signed_power(2.5) + if_else(rank(adv20)>0.40..0.45, ..., 0) + FAST (d=10..18)",
+      "verdict": "EFFECTIVE（重大突破 · 刷新 ARC 最高 Margin 至 13.4bp 且独占 PC 全部通过，跨族相关低至 0.03-0.12！）",
+      "metric_delta": "1) 58A6g3Wk (纯 MODEL ATOM + ts_target_tvr_decay 0.07 + tail25): EUR gJgPZq2K S=1.95/F=1.40/M=12.2bp/SC=0.535/PC=0.6293 PASS, GLB O0Mm8wlY S=1.99/F=1.63/M=13.4bp 0-FAIL; 2) rKNz9wod (fnd23 ROE x model39): EUR e7V2NPqd S=1.67/F=1.16/M=11.4bp/PC=0.6196 PASS, GLB 78vX3rKv S=1.84/F=1.37/M=11.4bp 0-FAIL; 3) 78vXL1lx (model39 x pv47_ss d=18 tail30): EUR QPNlvVKp S=2.14/F=1.38/M=8.3bp/PC=0.5885 PASS, GLB le5zAlM2 S=2.09/F=1.31/M=7.9bp 0-FAIL（且 rKNz9wod vs 78vXL1lx 跨区相关仅 EUR=0.520/GLB=0.678 < 0.68!）。",
+      "reusable_rule": "对高 Margin 动量/估值类 4R 字段，将 ts_decay_linear 置入 group_zscore 内（规避 dense=false 陷阱），外层叠加 subindustry 中性化 + ts_target_tvr_decay(0.07) + tail(-0.25,0.25,0) + signed_power(2.5) + adv20>0.45 + FAST，可将单区 12bp 信号直接转化为双区 0-FAIL + PC<0.63 的高 Margin ARC 冠军。"
+    },
+    {
+      "case_id": "EFF-100",
+      "region_dataset": "ALL/LARGE (ARC Wave 6-7: 6Xoqo3KJ & d537o02X, 家族 1/2 多算子 Margin+Fitness+PC 全维升级)",
+      "controlled_change": "在已验证的家族 2 (eb60 x pv47_ss) 与家族 1 (fnd17 x pv47_ss) 上，统一叠加 vector_neut(..., rank(ts_std_dev(returns, 22))) + tail(-0.20..-0.30, +0.20..+0.30, 0) + signed_power(2.5) + decay=16 (t=0.10, STATISTICAL)",
+      "verdict": "EFFECTIVE（全维升级 · 两大家族同步实现 Margin 大涨 + Fitness 提升 + PC 更低！）",
+      "metric_delta": "1) 家族 2 新王 6Xoqo3KJ: EUR j2PwPWr9 S=2.46/F=1.44/M=6.8bp/PC=0.5422 PASS, GLB LLmXmqdv S=1.97/F=1.04/M=5.6bp/PC=0.6321 PASS（双区 PC 全过，全面超越 mL0Amp8X 的 6.5/4.9bp 与 GLB PC=0.6629）; 2) 家族 1 新王 d537o02X: EUR d537oxo2 S=1.99/F=1.12/M=6.3bp, GLB Xgvlepex S=2.19/F=1.31/M=7.2bp/PC=0.6713 PASS（较初代 N1J6jL2p Margin +1.7/+2.4bp、GLB Fit +0.19、PC -0.015）。",
+      "reusable_rule": "在 STATISTICAL 双腿 ARC 骨架中，将 vector_neut(returns, 22)（而非 66d 过慢窗口）与 tail(-0.20..-0.30, 0) + signed_power(2.5) + d=16 组合，是同时抬升 Margin（+0.7~+2.4bp）与压降 PC（-0.015~-0.031）的最稳定多算子公式。"
     }
   ],
   "ineffective_cases": [
@@ -1360,6 +1564,223 @@
       "verdict": "[无效(止损)] 8/8 FULL 全部失败于 LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO 与 LOW_ROBUST_UNIVERSE_RETURNS；最优 Vkm91Xq8 (FAST) 达 S=1.99/F=1.70/M=20.97bp/2Y=2.64/JPN=1.27，但 Robust 比例仍仅 84.4% (1.68/1.79) 与 85.0% (0.0778/0.0824)；signed_power(0.5) (0mNlOA9r S=1.37) 与 group_rank (N1JwxnqL S=1.09, blrkGNVm S=1.20) 同步摧毁信号与 JPN 且仍卡 Robust。纯 ASI risk60 单集止损。",
       "metric_delta": "1YOPmrpK QUICK (-1.72/-1.50/50.5bp) -> FULL: npeJxnkl SUB (1.72/1.50, Rob 1.38/1.55 FAIL), Vkm91Xq8 FAST (1.99/1.70/20.97bp, Rob 1.68/1.79 FAIL), 0mNlOA9r sp0.5 (1.37/1.00, JPN 0.82 & Rob 1.06/1.23 FAIL), N1JwxnqL grank (1.09/0.64 FAIL), npeJxnYl rsk60_last (1.68/1.56, Rob 1.33/1.51 FAIL)。",
       "reusable_rule": "ASI/MINVOL1M 纯单集 risk60 借券费（rsk60_offer/last/lending_fee_bid_rate）收益高度依赖小盘非稳健池，ci 分组与 FAST 中性化最多将 Robust 比例推至 ~85%（距 90% 红线差 5pct），尾部压缩（sp0.5/group_rank）同时杀伤 Sharpe 与 JPN；严禁再单腿重复优化 ASI risk60 ATOM。"
+    },
+    {
+      "case_id": "INEFF-87",
+      "region_dataset": "ALL 4 REGIONS — 3~4 类别混用旧组合 (LL82Y1EL / gJr5xGRe / pwWpnYKo / np6XlP13)",
+      "controlled_change": "核验历史 EUR-C01 低 PC 因子 MATCHES_PYRAMID 类别数",
+      "verdict": "INEFFECTIVE / REJECTED（违反 categories <= 2 硬红线且 effective=0，已彻底放弃并清除 Useful 标）",
+      "metric_delta": "LL82Y1EL 为 3 类 (IMBALANCE+INSIDERS+EARNINGS, eff=0)；gJr5xGRe/pwWpnYKo/np6XlP13 为 4 类 (eff=0)，全部被红线#8与用户口径排除。",
+      "reusable_rule": "所有新老候选构建前必须静态锁死 categories <= 2 且验证 MATCHES_PYRAMID.effective >= 1，严禁3类及以上混拼。"
+    },
+    {
+      "case_id": "INEFF-88",
+      "region_dataset": "GLB/TOPDIV3000 & GLB/MINVOL1M 多数据集混装 Multi-Sim (Wave 1 & Wave 6)",
+      "controlled_change": "在单条 GLB 6-child Multi-Sim 中混装多宇宙(MINVOL1M+TOPDIV3000)或同时加载 4-6 个不同 VECTOR 大数据集",
+      "verdict": "INEFFECTIVE（100% 触发平台容器 OOM：Your simulation probably took too much resources）",
+      "metric_delta": "Wave 1 GLB_B2 (6/6 ERROR) 与 Wave 6 GLB_THEME_BLUE1/2 (12/12 ERROR) 全部 OOM；拆为单宇宙 <=4 条且最多加载 1-2 个数据集后 Wave 6B/9/10 100% COMPLETE。",
+      "reusable_rule": "GLB Multi-Sim 铁律：每批严格 <=4 条、单一 Universe、最多加载 1-2 个数据集（尤其避免多 VECTOR 集混装）。"
+    },
+    {
+      "case_id": "INEFF-89",
+      "region_dataset": "USA/EUR/ASI 盲扫 ac=0~10 纯冷门文本/维基/治理/新入库数据集 (Wave 5, 6, 7)",
+      "controlled_change": "无先验盲跑 news_sentiment_dl/nlp, other571(Wiki), board_network, forward_beta_risk, cre_exposure, other623, event_relation, order_flow_imb, model354, institutions6, sentiment26, fund_holdings_panel 等",
+      "verdict": "INEFFECTIVE（冷启动直出命中率 <3%，绝大多数 |Sharpe| 仅 0.03-0.45）",
+      "metric_delta": "Wave 5/6/7 盲扫 ~80 条中仅 4 个有弱中信号：USA us_short_sale (S=1.17), ASI other436 (S=1.33), EUR shortinterest6 (S=1.02), USA other545 (S=0.78, 与 IV 融合后成功破 0-FAIL & PC<0.70)。",
+      "reusable_rule": "不要盲扫 ac=0 纯噪声冷门集；应从 dataset_scoreboard GOOD_DATASET、官方主题推荐集、或已验 S>=0.8 种子出发，做 0-OS 类别的严格 2 类正交融合。"
+    },
+    {
+      "case_id": "INEFF-90",
+      "region_dataset": "单集/单场高拥挤直接调参 & 语法/API陷阱 (Wave 1-9)",
+      "controlled_change": "1) GLB/MINVOL1M 单集 mdl110_score 换 decay(0/5/10); 2) USA IV Skew 单集换 SUBINDUSTRY/CROWDING; 3) group_mean(x, group) 2参数写法; 4) ASI SW-02 加 hump(0.01)",
+      "verdict": "INEFFECTIVE（高拥挤单集仅靠调 decay 无法降 PC；2参 group_mean 整批中止；hump(0.01) 毁掉 ASI SW-02）",
+      "metric_delta": "GLB mdl110 PC=0.9875 (ge70=1790); USA IV SUBINDUSTRY PC=0.8764 (ge70=770); group_mean 报 Invalid number of inputs: 2, should be 3; ASI SW-02+hump Sharpe 从 2.25 暴跌至 -0.84。",
+      "reusable_rule": "1) PC 直方图 ge70 > 50 的单集直接止损或必须融合第2正交集；2) group_mean 必须写 3 参数 group_mean(x, 1, group)；3) ts_decay_linear 内禁套未配 dense=true 的 rank/group_rank (WL13229)；4) hump(0.01) 对低幅值/换层信号破坏性极大，慎用。"
+    },
+    {
+      "case_id": "INEFF-91",
+      "region_dataset": "历史 2,406 条 <=2 类库高 SC 老化簇与未过滤 QUICK 种子直推 (Account Scan & Wave 6B)",
+      "controlled_change": "重算 2,406 条历史 <=2 类候选对最新 120-OS 的 SC，以及将 ASI QUICK 种子直接切 STAT/RAM 推 FULL",
+      "verdict": "INEFFECTIVE（历史低 SC 老簇大多已被新 OS 吞噬；ASI 未按 country 分组导致批量死在 JPN/Robust）",
+      "metric_delta": "EUR 1YGb19Gm/ZYX3k2O0/kq8rEEAl 实测 120-OS SC=0.978-0.9997 (撞 RR5QjWYz); ASI 2r9Ngg65/GrXX65n5 SC=0.876-0.931 (撞 YP8gVVEA); USA LL9nKZzn/mLgqa615 SC=0.822-0.825 (撞 O0rqZ3aY); EUR 0mGn32A6/1YG578aX SC=0.978-0.998 (撞 6XGgvmpY)。",
+      "reusable_rule": "旧库存不可信旧命名 SC，必须对齐最新全量 OS (120+) 重算；ASI/MINVOL1M 若出现 LOW_ASI_JPN_SHARPE / LOW_ROBUST_UNIVERSE，必须检验 country 保护与长窗口平滑。"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "9qdgoamx",
+        "N1JkMg8w",
+        "2rXPb0RP"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-92",
+      "region_dataset": "ALL OPERATOR",
+      "controlled_change": "Place scale(longscale, shortscale) or monotone signed_power INSIDE quantile(..., driver='gaussian')",
+      "observed_delta": "Zero effect (identical S/F/T) because quantile() is rank-invariant to monotone inner transforms; any asymmetric scaling must sit OUTSIDE quantile or without quantile"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "vRpa3qn3",
+        "pwMQAXJ3",
+        "xA2X069w",
+        "6Xogv83J"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-93",
+      "region_dataset": "ASI IMBALANCE",
+      "controlled_change": "Single-field imb5_score SW-02 + quantile(gaussian) / decay / COUNTRY tuning without a 2nd orthogonal category",
+      "observed_delta": "Stuck at Prod correlation floor PC=0.7325-0.7906 (ge70=3+); requires 2-category orthogonal fusion (as proven by wp2X6dKx PC=0.5654)"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "RRl0Y2jg",
+        "GrKE6MaO",
+        "zq2XJXQd",
+        "xA2XmXzg",
+        "78vgKgX5"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-94",
+      "region_dataset": "ASI RISK",
+      "controlled_change": "Using rsk60_offer in ASI/MINVOL1M across STATISTICAL/COUNTRY/RAM/CROWDING/winsorize(std=2)",
+      "observed_delta": "High headline Sharpe (2.0-2.74) but persistently fails LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO (<0.90 ratio); stop rsk60_offer in ASI"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "XgvXqpEx",
+        "88EgkE6l",
+        "npewkezE",
+        "0mNnQOd2"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-95",
+      "region_dataset": "GLB MODEL+OTHER/NEWS",
+      "controlled_change": "Cold GLB/TOPDIV3000 blind combos (model239+other327, model170+news36, gsm60+other436)",
+      "observed_delta": "Weak signal (S=-0.19..1.53) failing regional AMER/EMEA/APAC checks; pivot to proven 0-FAIL engines (techindi17, 20day_ohlcv_img, fnd44, other335)"
+    },
+    {
+      "date": "2026-12-17",
+      "alpha_ids": [
+        "E58oadxG",
+        "2rXPZY2Z",
+        "VkmKlWR5"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-96",
+      "region_dataset": "USA MODEL+SHORTINTEREST",
+      "controlled_change": "Heavy decay (d=15..20) or inner ts_decay_linear(10) on US_SHORT SW-02",
+      "observed_delta": "Sharpe collapsed from 2.13 (d=3) to 1.14-1.37; SW-02 on short-sale ratio is fast-decaying and cannot absorb d>=10 smoothing"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "gJgwV82v",
+        "xA29pNJw",
+        "78v0Rjk8",
+        "e7VgZVKN"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-97",
+      "region_dataset": "USA/ASI/EUR quantile(cauchy) + outer ts_target_tvr_decay/hump",
+      "controlled_change": "Wrap ts_target_tvr_decay or ts_target_tvr_hump outside quantile(..., driver=\"cauchy\")",
+      "observed_delta": "Infinite-variance Cauchy outliers dominate daily TVR calculation and slam dynamic decay to 1.0, collapsing Sharpe from 2.62 to 0.16-0.54; never wrap ts_target_tvr_* outside cauchy"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "P0Prn02J",
+        "j2VNLJNW",
+        "e71Kn6Wg"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-98",
+      "region_dataset": "ASI/MINVOL1M PPA-shaped vault high-margin singles",
+      "controlled_change": "Exclusive PC test on raw 2-4 op high-margin (16.6-34.1bp) ASI vault alphas",
+      "observed_delta": "All severely crowded in prod (PC=0.7593-0.8823, ge70=22..258); raw single-field slow factors cannot clear PC"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "blrVm5MZ",
+        "1Yl18QLz",
+        "LLmqvAXn",
+        "JjWmMRxj"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-99",
+      "region_dataset": "ASI/MINVOL1M aggressive target_tvr=0.04 or sp>=2.2",
+      "controlled_change": "Apply ts_target_tvr_hump(0.04) or signed_power(>=2.2) on ASI MINVOL1M",
+      "observed_delta": "Over-freezes liquid Japan stocks and triggers LOW_ASI_JPN_SHARPE / LOW_ROBUST_UNIVERSE FAIL; keep ASI sp<=1.6 and avoid tight target_tvr"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "LLmqYObM",
+        "VkmqbKwb",
+        "gJgwNRNM",
+        "QPNq8WOM"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-100",
+      "region_dataset": "EUR/TOP1200 anl10/mdl77 & EUR SLOW/SLOW_AND_FAST neut",
+      "controlled_change": "Test EUR/TOP1200 anl10(ac=6)+eb60/mdl77(ac=2) and SLOW / SLOW_AND_FAST neutralizations",
+      "observed_delta": "Sharpe collapsed to 0.00-1.08; SLOW/SLOW_AND_FAST consistently underperform STATISTICAL/RAM/FAST on EUR"
+    },
+    {
+      "date": "2026-12-18",
+      "alpha_ids": [
+        "P0Y6QkYJ",
+        "XgvLmdvX",
+        "78vQ7ev1"
+      ],
+      "verdict": "[无效]",
+      "case_id": "INEFF-101",
+      "region_dataset": "USA/TOP2000 O0MKo82R with sp>=2.0",
+      "controlled_change": "Move O0MKo82R from TOP3000 to TOP2000 with signed_power(2.0..2.5) to avoid sub-universe fail",
+      "observed_delta": "Sharpe dropped 2.62 -> 1.65-1.84 with Fitness 0.79-0.91 and IS_LADDER_SHARPE FAIL; O0MKo82R alpha is concentrated in TOP3000 small-mid cap leg"
+    },
+    {
+      "case_id": "INEFF-102",
+      "region_dataset": "ALL/LARGE (ARC Wave 4: 0mNd20Wr / E58bj3pP, model243 x pv47_ss)",
+      "controlled_change": "引入 4R 低 alphaCount(136) VECTOR 数据集 model243 (vec_avg(mdl243_region_rank) - vec_stddev(mdl243_region_rank)) 搭配 pv47_ss，并在 E58bj3pP 外层加 if_else(rank(adv20)>0.30, ..., 0) + t=0.06",
+      "verdict": "INEFFECTIVE_FOR_PC_AND_CONCENTRATION（低 alphaCount 不等于低 PC；外置 adv20 门控反加剧 USA 权重集中）",
+      "metric_delta": "0mNd20Wr 虽打出四区 S>2.0 且 GLB Double-2 (S=3.07/F=2.07/M=9.1bp 0-FAIL)，但 15:00 实测 GLB PC=0.7976 FAIL（StarMine Combined Alpha Model 合成度高导致高生产拥挤）；外置 if_else(rank(adv20)>0.30) 将 USA 夏普从 2.07 拖至 1.66 且仍触发 CONCENTRATED_WEIGHT。",
+      "reusable_rule": "筛选 ARC 蓝海字段不能仅看 alphaCount，须警惕本质为综合打分模型的字段（如 model243）的高 PC 风险；遇 CONCENTRATED_WEIGHT 时应降 signed_power 幂次与 truncation，切忌在外层粗暴缩池。"
+    },
+    {
+      "case_id": "INEFF-103",
+      "region_dataset": "ALL/LARGE (ARC Wave 3: QPNjKLXr / LLm6ZY0m, fnd17 x pv47_ss d=15 vs Wave 1 N1J6jL2p d=10)",
+      "controlled_change": "在 fnd17 x pv47 2R 家族上将 decay 从 10 提至 15、truncation 从 0.08 提至 0.10（及叠加 tail20）以拉升 Margin (4.8bp -> 6.8bp)",
+      "verdict": "INEFFECTIVE_FOR_PC（Margin/Fitness 提升但将临界 PC 从 0.6863 推穿至 0.7006-0.7020）",
+      "metric_delta": "GLB PC: N1J6jL2p (d=10, t=0.08) 0.6863 PASS -> LLm6ZY0m (d=15, t=0.10, tail20) 0.7006 FAIL -> QPNjKLXr (d=15, t=0.10) 0.7020 FAIL。",
+      "reusable_rule": "当基础家族 PC 处于 0.68 临界区时，拉长 decay(10->15) 会向慢速基本面拥挤区漂移约 +0.015 PC，优先保留 d=10 原型或改换非拥挤腿。"
+    },
+    {
+      "case_id": "INEFF-104",
+      "region_dataset": "ALL/LARGE (ARC Wave 2/4: 88ErpgK7 mdl110 x pv47 FAST; W4_02 bucket+RAM; W4_05 layer-swap+scale; W4_06 divide_vol)",
+      "controlled_change": "1) 实测 2R 0-FAIL 家族 3 (88ErpgK7, mdl110 x pv47, FAST) 独占 PC；2) Wave 4 对照 bucket(adv20)+RAM (le52GMMN)、eb60 换层 ts_zscore(group_rank)+scale (VkmE5Z1b)、divide 波动率平价 (gJgK57wl) 与 oth335 x eb60 MEDIUM (0mNd5kx1)",
+      "verdict": "INEFFECTIVE（高拥挤字段难破 PC；强换层/分桶/缩池显著削弱多区夏普）",
+      "metric_delta": "88ErpgK7 虽 2R 0-FAIL 且跨族正交 (corr<0.10)，但 mdl110 高拥挤导致 EUR PC=0.8844 / GLB PC=0.8426 FAIL；W4_02 bucket+RAM 0R (S=1.27-1.38)、W4_05 换层使 eb60xPV47 EUR 夏普由 2.67 跌至 1.56、W4_06 divide_vol 降 EUR 至 1.56、W4_12 MEDIUM 跌至 S=0.41-0.62。",
+      "reusable_rule": "ARC 严忌使用高拥挤单腿 (mdl110 avgAC>80k)；eb60 预期修正更适合截面 group_zscore(group_backfill) 水平信号而非时序 ts_zscore(group_rank) 差分换层。"
+    },
+    {
+      "case_id": "INEFF-105",
+      "region_dataset": "ALL/LARGE (ARC Wave 5-6: SLOW_AND_FAST 58A6aPX5; institutions6 gJgPOj9m/e7V2oXLN/gJgPzOoK; predictive_starmine 9qd6JLXd/gJgPM7QJ)",
+      "controlled_change": "测试 ARC 下 SLOW_AND_FAST 中性化（eb60 x pv47）、4R institutions6 净买入率、以及 predictive_starmine 极低 avgAC(6-11) 下调计数",
+      "verdict": "INEFFECTIVE（SLOW_AND_FAST 严重抽干信号；institutions6 与下调计数跨区信号过弱）",
+      "metric_delta": "SLOW_AND_FAST 使 eb60 x pv47 EUR/GLB 夏普由 2.46/1.97 崩跌至 0.56/0.28；institutions6 跨区全线 S<1.15；predictive_starmine 下调计数配 fnd17 甚至反号 (S=-0.48)。",
+      "reusable_rule": "ARC 中避免对双腿截面信号使用 SLOW_AND_FAST；筛选蓝海字段仍须以独立夏普强度为第一门槛，不能仅凭低 avgAC。"
+    },
+    {
+      "case_id": "INEFF-106",
+      "region_dataset": "ALL/LARGE (ARC Wave 7b: omJzZRnE / VkmlR3V5, fnd23 ROE x pv47_ss + adv20>0.25..0.35)",
+      "controlled_change": "为仅差 EUR Sub-Universe 的 fnd23 ROE x pv47_ss (vRpzAJAd, EUR S=2.40/F=1.34, GLB S=2.55 OK) 外层加 adv20>0.25..0.35 门控",
+      "verdict": "INEFFECTIVE_FOR_SHARPE（治愈 EUR Sub-Universe 但大幅稀释 EUR 夏普至 1.32-1.66，跌破 Fitness>=1.0）",
+      "metric_delta": "EUR Sharpe 2.40 -> 1.66 (adv20>0.25, Fit=0.79) -> 1.32 (adv20>0.35, Fit=0.60)，而 GLB 保持 2.21-2.26 (M=6.5-7.7bp OK)。",
+      "reusable_rule": "基本面 ROE 信号在 EUR 中小盘弹性显著，强加 adv20 门控虽解 Sub-Universe 但会损毁 EUR Fitness；应改配大盘强动量腿（如 model39 -> rKNz9wod 11.4bp 2R 0-FAIL）。"
     }
   ]
 }

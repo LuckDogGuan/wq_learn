@@ -31,6 +31,8 @@ def test_experience_reuser_matches_usa_high_pc_and_warnings() -> None:
 
     card = pkt.render_compact_markdown(max_bytes=3200)
     assert "历史经验复用卡" in card
+    assert "因子研究经验/README.md" in card
+    assert card.index("当前复核经验") < card.index("历史有效经验")
     assert len(card.encode("utf-8")) <= 3400  # small room for truncation footer if triggered
 
 

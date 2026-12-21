@@ -432,15 +432,26 @@ def test_normalize_receipts_merges_sim_and_parent_settings():
 
 def test_default_settings_and_templates_pass_expr_validator():
     assert DEFAULT_SETTINGS["neutralization"] == "STATISTICAL"
-    assert DEFAULT_SETTINGS["decay"] == 10
+    assert DEFAULT_SETTINGS["decay"] == 12
+    assert DEFAULT_SETTINGS["truncation"] == 0.10
     assert DEFAULT_SETTINGS["maxTrade"] == "OFF"
     assert DEFAULT_SETTINGS["maxPosition"] == "OFF"
+    from arc_route8_live.snapshot_builder import AUX_PV1_FIELD_META
     v = ExprValidator()
+    allowed = {"test_sig"} | set(AUX_PV1_FIELD_META)
     for tpl in DEFAULT_TEMPLATES:
         expr = tpl.format(x="ts_backfill(test_sig, 60)")
         rep = v.validate(expr, DEFAULT_SETTINGS)
         assert rep.valid, f"{tpl}: {rep.errors}"
-        assert rep.fields_used == ["test_sig"], f"Unexpected fields in {tpl}: {rep.fields_used}"
+        assert "test_sig" in rep.fields_used and set(rep.fields_used) <= allowed, f"Unexpected fields in {tpl}: {rep.fields_used}"
+
+
+def test_region_priority_tier_prefers_4r_and_usa_inclusive_3r():
+    from arc_route8_live.daemon import _region_priority_tier
+    assert _region_priority_tier(["ASI", "EUR", "GLB", "USA"]) < _region_priority_tier(["EUR", "GLB", "USA"])
+    assert _region_priority_tier(["EUR", "GLB", "USA"]) < _region_priority_tier(["ASI", "EUR", "GLB"])
+    assert _region_priority_tier(["ASI", "EUR", "GLB"]) < _region_priority_tier(["EUR", "USA"])
+    assert _region_priority_tier(["EUR", "USA"]) < _region_priority_tier(["EUR", "GLB"])
 
 
 def test_snapshot_filters_noise_retries_429_and_verifies_exact_regions():
@@ -528,13 +539,17 @@ def test_snapshot_filters_noise_retries_429_and_verifies_exact_regions():
     assert snap["fields"]["fnd94_clean_score"]["regions"] == ["ASI", "EUR", "USA"]
 
 
-def test_pilot_concurrent_batch_rolling_refill_and_429_throttle(monkeypatch, tmp_path):
+@pytest.mark.parametrize("persistent_mismatch", [False, True])
+def test_pilot_concurrent_batch_rolling_refill_and_429_throttle(monkeypatch, tmp_path, persistent_mismatch):
     _patch_runtime(monkeypatch, tmp_path)
     snap = _sample_snapshot(8)
     snap_path = tmp_path / "snap.json"
     snap_path.write_text(json.dumps(snap), encoding="utf-8")
 
     bundles = [_make_alpha_bundle(i, snap["candidates"][i]["expression"]) for i in range(8)]
+    if persistent_mismatch:
+        bundles[0]["parent_data"]["children"].pop(2)
+        bundles[0]["child_datas"].pop(2)
     by_sim = {b["simulation_id"]: b for b in bundles}
     by_alpha: dict[str, dict[str, Any]] = {}
     for b in bundles:
@@ -595,8 +610,19 @@ def test_pilot_concurrent_batch_rolling_refill_and_429_throttle(monkeypatch, tmp
     )
     rep = summary["ledger"]
     assert rep["state"] == "READY"
-    assert rep["last"]["actual"] == 32
-    assert len(rep["parents"]) == 8
+    assert rep["last"]["actual"] == (31 if persistent_mismatch else 32)
+    assert len(rep["parents"]) == (7 if persistent_mismatch else 8)
+    assert post_idx["n"] == 8
+    assert rep["last"]["reconciled"] == int(persistent_mismatch)
+    if persistent_mismatch:
+        assert rep["last"]["state"] == "COMPLETED_FULL"
+        assert rep["skipped"] == [{
+            "batch": 1, "seed": "ds0", "parent": "P0000",
+            "verdict": "REGION_MISMATCH_SKIPPED",
+            "expected_regions": ["ASI", "EUR", "GLB", "USA"],
+            "observed_regions": ["ASI", "EUR", "USA"],
+        }]
+        assert "ds0" in rep["sealed_seeds"]
     diag_lines = (tmp_path / "live_rt" / "test_concurrent_diag.jsonl").read_text(encoding="utf-8").splitlines()
     assert any('"stage": "post_429_throttle"' in ln for ln in diag_lines)
 
@@ -761,7 +787,7 @@ def test_propose_refinements_single_axis_and_six_round_cap(monkeypatch, tmp_path
         )
         assert len(refs) == 1
         assert refs[0]["seed"] == "ds0:f_0"
-        assert refs[0]["settings"]["decay"] == 17  # bumped from 10 due to high turnover 0.26
+        assert refs[0]["settings"]["decay"] == 14  # bumped from 10 due to high turnover 0.26
         assert "f_0" in ref_fields
         assert len(tested_fps) == 9  # 8 tested + 1 newly proposed
     finally:
@@ -1647,6 +1673,60 @@ def test_reconcile_batch_readonly_and_prior_experiment_dedup(monkeypatch, tmp_pa
         db2.close()
 
 
+def test_reconcile_fetch_refreshes_existing_incomplete_raw(monkeypatch, tmp_path):
+    _patch_runtime(monkeypatch, tmp_path)
+    live_rt = tmp_path / "live_rt"
+    live_rt.mkdir()
+    db = arc_ledger.open_ledger("exp_refresh")
+    try:
+        arc_ledger.initialize(db)
+        batch = arc_ledger.replay(db, {"event": "prepare", "snapshot": _sample_snapshot()})["last"]["id"]
+        arc_ledger.replay(db, {"event": "accepted", "batch": batch, "location": "https://api.worldquantbrain.com/simulations/S0"})
+        arc_ledger.replay(db, {"event": "uncertain", "batch": batch})
+        rows = db.execute("SELECT fingerprint,candidate FROM parents WHERE batch=? ORDER BY position", (batch,)).fetchall()
+    finally:
+        db.close()
+
+    locations = {}
+    stale_items = []
+    handlers = [FakeResponse(201)]
+    for idx, (fp, candidate) in enumerate(rows):
+        bundle = _make_alpha_bundle(idx, json.loads(candidate)["expression"])
+        locations[str(idx)] = {
+            "fingerprint": fp,
+            "location": f"https://api.worldquantbrain.com/simulations/{bundle['simulation_id']}",
+        }
+        handlers.extend([
+            FakeResponse(200, bundle["parent_data"]),
+            *(FakeResponse(200, child) for child in bundle["child_datas"]),
+        ])
+        stale_items.append({**bundle, "expected_fingerprint": fp})
+    stale = json.loads(json.dumps(stale_items))
+    stale[0]["parent_data"]["children"].pop(2)
+    stale[0]["child_datas"].pop(2)
+    raw_path = live_rt / f"exp_refresh_batch{batch}_raw.json"
+    original_raw = json.dumps({"collected": stale})
+    raw_path.write_text(original_raw, encoding="utf-8")
+    (live_rt / f"exp_refresh_batch{batch}_inflight.json").write_text(
+        json.dumps({"accepted_locations": locations}), encoding="utf-8"
+    )
+
+    session = ScriptedSession(handlers)
+    client = ArcBrainClient(session=session, credentials=("u", "p"))
+    result = reconcile_batch("exp_refresh", client=client, runtime_dir=live_rt)
+    assert result["state_after"] == "READY"
+    assert result["last_batch"]["state"] == "COMPLETED_FULL"
+    assert result["last_batch"]["reconciled"] == 1
+    assert result["last_batch"]["actual"] == 32
+    assert raw_path.read_text(encoding="utf-8") == original_raw
+    assert not session.handlers
+    assert all(method == "GET" or url.endswith("/authentication") for method, url, _ in session.calls)
+    call_count = len(session.calls)
+    with pytest.raises(ValueError, match="not eligible"):
+        reconcile_batch("exp_refresh", client=client, runtime_dir=live_rt)
+    assert len(session.calls) == call_count
+
+
 def test_propose_refinements_strict_universe_no_cross_universe_fallback(monkeypatch, tmp_path):
     _patch_runtime(monkeypatch, tmp_path)
     live_rt = tmp_path / "live_rt"
@@ -1772,3 +1852,147 @@ def test_normalize_receipts_rejects_non_terminal_running_item():
     }
     with pytest.raises(ValueError, match="non-terminal"):
         normalize_batch_receipts([row], [item])
+
+
+def test_run_daemon_auto_handback_route7_when_exhausted(monkeypatch, tmp_path):
+    _patch_runtime(monkeypatch, tmp_path)
+    live_rt = tmp_path / "live_rt"
+    live_rt.mkdir(parents=True, exist_ok=True)
+    handoff = _sample_snapshot(1)["handoff"]
+
+    priors_path = tmp_path / "priors.json"
+    priors_path.write_text(json.dumps({
+        "ranked_datasets": ["ds0", "ds1"],
+        "dataset_meta": {"ds0": {"recommended_all_neut": "STATISTICAL"}, "ds1": {"recommended_all_neut": "STATISTICAL"}},
+        "field_priors": {},
+        "trap_field_patterns": [],
+        "excluded_datasets": [],
+    }), encoding="utf-8")
+    # Only 2 datasets cached (< 6 needed for minimum ARC batch) -> genuinely exhausted!
+    (live_rt / "daemon_field_cache.json").write_text(json.dumps({
+        "LARGE:ds0": [{"id": "f0", "dataset": "ds0", "category": "model", "type": "MATRIX", "coverages": {"EUR": 0.9, "GLB": 0.9, "USA": 0.9}}],
+        "LARGE:ds1": [{"id": "f1", "dataset": "ds1", "category": "model", "type": "MATRIX", "coverages": {"EUR": 0.9, "GLB": 0.9, "USA": 0.9}}],
+    }), encoding="utf-8")
+
+    handback_calls: list[bool] = []
+
+    def fake_handback():
+        handback_calls.append(True)
+        return True, ["worldquant-route1-eur.service", "worldquant-q4-ready-review.timer"]
+
+    c = ArcBrainClient(
+        session=ScriptedSession([
+            FakeResponse(201),
+            FakeResponse(200, {"type": "DAILY", "records": {"records": [[_today_ny(), 10]]}}),
+            FakeResponse(200, {"type": "DAILY", "records": {"records": [[_today_ny(), 10]]}}),
+        ]),
+        credentials=("u", "p"),
+    )
+    hb = run_daemon(
+        "d_exhausted",
+        handoff,
+        c,
+        wds_priors_path=priors_path,
+        universes=("LARGE",),
+        route7_check_fn=lambda: (True, []),
+        auto_handback_route7=True,
+        route7_handback_fn=fake_handback,
+        runtime_dir=live_rt,
+        max_cycles=3,
+        sleep_fn=lambda _: None,
+    )
+    from arc_route8_live.daemon import read_control
+    assert handback_calls == [True]
+    assert hb["status"] == "HANDBACK_TO_ROUTE7"
+    assert hb["handback_ok"] is True
+    assert read_control(live_rt)["paused"] is True
+    assert read_control(live_rt)["reason"] == "exhausted_handback_to_route7"
+
+
+def test_expanded_templates_pairs_and_vector_aggregators_pass_validator():
+    from arc_route8_live.snapshot_builder import PAIR_TEMPLATES, VECTOR_AGGREGATORS, wrap_field_inner
+    from wq_research_v2.expr_validator import ExprValidator
+
+    v = ExprValidator()
+    assert len(DEFAULT_TEMPLATES) >= 28
+    assert len(PAIR_TEMPLATES) >= 8
+    assert len(VECTOR_AGGREGATORS) == 4
+    distinct_ops: set[str] = set()
+    banned_noisy = {"ts_kurtosis", "ts_arg_max", "ts_arg_min", "ts_max_diff", "ts_covariance", "group_scale", "ts_scale", "group_sum", "vec_range", "vec_sum"}
+    for idx, tpl in enumerate(DEFAULT_TEMPLATES):
+        expr = tpl.format(x=wrap_field_inner("sig_vec", "VECTOR", idx))
+        rep = v.validate(expr, DEFAULT_SETTINGS)
+        assert rep.valid, f"Single template {idx} failed: {rep.errors}"
+        assert not (set(rep.operators_used) & banned_noisy), f"Noisy op in {idx}: {rep.operators_used}"
+        distinct_ops |= set(rep.operators_used)
+    for idx, ptpl in enumerate(PAIR_TEMPLATES):
+        expr = ptpl.format(
+            a=wrap_field_inner("sig_a", "MATRIX", idx),
+            b=wrap_field_inner("sig_b", "VECTOR", idx + 1),
+        )
+        rep = v.validate(expr, DEFAULT_SETTINGS)
+        assert rep.valid, f"Pair template {idx} failed: {rep.errors}"
+        assert not (set(rep.operators_used) & banned_noisy), f"Noisy op in pair {idx}: {rep.operators_used}"
+        distinct_ops |= set(rep.operators_used)
+    assert len(distinct_ops) >= 35
+
+
+def test_pairwise_exploration_and_800_per_day_runway(monkeypatch, tmp_path):
+    _patch_runtime(monkeypatch, tmp_path)
+    live_rt = tmp_path / "live_rt"
+    live_rt.mkdir(parents=True, exist_ok=True)
+    handoff = _sample_snapshot(1)["handoff"]
+
+    cache = {
+        f"LARGE:ds{i}": [
+            {"id": f"f{i}_0", "dataset": f"ds{i}", "category": "fundamental", "type": "MATRIX", "coverages": {"ASI": 0.9, "EUR": 0.9, "GLB": 0.9, "USA": 0.9}},
+            {"id": f"f{i}_1", "dataset": f"ds{i}", "category": "fundamental", "type": "VECTOR", "coverages": {"EUR": 0.9, "GLB": 0.9, "USA": 0.9}},
+            {"id": f"f{i}_2", "dataset": f"ds{i}", "category": "fundamental", "type": "MATRIX", "coverages": {"EUR": 0.9, "GLB": 0.9}},
+        ]
+        for i in range(8)
+    }
+    stats = compute_runway_stats(
+        cache,
+        {},
+        ("LARGE",),
+        fields_per_dataset=10,
+        max_explore_rounds=5,
+        max_pairs_per_dataset=3,
+        max_pair_rounds=2,
+        parents_per_day=800.0,
+    )
+    assert stats["eligible_single_parents"] == 8 * 3 * 5
+    assert stats["eligible_pair_parents"] == 8 * 3 * 2
+    assert stats["eligible_exploration_parents"] == 8 * 3 * 5 + 8 * 3 * 2
+    assert stats["parents_per_day_target"] == 800.0
+
+    (live_rt / "daemon_field_cache.json").write_text(json.dumps(cache), encoding="utf-8")
+    priors = {
+        "ranked_datasets": [f"ds{i}" for i in range(8)],
+        "dataset_meta": {f"ds{i}": {"recommended_all_neut": "STATISTICAL"} for i in range(8)},
+        "field_priors": {},
+        "trap_field_patterns": [],
+        "excluded_datasets": [],
+    }
+    c = ArcBrainClient(
+        session=ScriptedSession([
+            FakeResponse(201),
+            FakeResponse(200, {"type": "DAILY", "records": {"records": [[_today_ny(), 0]]}}),
+        ]),
+        credentials=("u", "p"),
+    )
+    from contextlib import closing
+    from arc_route8.ledger import initialize, open_ledger
+    with closing(open_ledger("d_pair_test")) as db:
+        initialize(db)
+        snap_path = refresh_daemon_snapshot(
+            c, db, "d_pair_test", handoff,
+            wds_priors=priors, live_dir=live_rt,
+            universes=("LARGE",), fields_per_dataset=10,
+            max_explore_rounds=5, max_pairs_per_dataset=3, max_pair_rounds=2,
+            sleep_fn=lambda _: None,
+        )
+    snap = json.loads(snap_path.read_text(encoding="utf-8"))
+    pair_cands = [cand for cand in snap["candidates"] if ":PAIR:" in cand["seed"]]
+    assert len(pair_cands) >= 8
+    assert all(cand["type"] == "REGION_AGNOSTIC" for cand in pair_cands)
