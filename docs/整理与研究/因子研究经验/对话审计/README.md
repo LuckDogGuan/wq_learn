@@ -4,6 +4,8 @@
 
 对话提供研究假设、原始操作定位、失败原因和验证线索。最终因子数据以本次广州数据库只读导出中的 Alpha ID、任务 ID、表达式、设置及原始结果为准。过去的 `Useful`、0-FAIL、PC/SC 描述属于当时的观察，须结合当前门禁判断。
 
+- [对话总结账本](对话总结账本.jsonl) 与 [文档总结账本](文档总结账本.jsonl) 逐条标记项目下全部 Codex/Antigravity 对话（1,415 条）与全仓 Markdown 文档（1,015 份）的总结状态与指纹；处于 `summarized` / `covered_by_local_doc` / `duplicate_absorbed` / `screened_project_only` / `screened_no_signal` / `external_deferred` 且指纹未变者永久跳过，**仅在新旧通用规则冲突时通过 `conflict_reopen` 定向回查**。
+- [总结进度总览](总结进度总览.md) 与 [按来源拆分明细清单](清单/清单_Codex.md)（含 AGY Desktop / AGY CLI 本地关联 / 本地文档去重分卷）提供人类可读看板。
 - [对话覆盖统计](对话覆盖统计.json) 记录各来源的覆盖、角色、研究主题和重复记录。
 - [对话来源索引](对话来源索引.jsonl) 按会话 UUID 记录原文件路径、读取状态、角色统计、解析异常和 artifact 文件名。
 - [研究消息索引](研究消息索引.jsonl) 提供会话 UUID、JSONL 行号、AGY step 号或 FTS 分块、消息角色、主题、地区及股票池关键词、指纹与广州 Alpha ID 匹配线索。
