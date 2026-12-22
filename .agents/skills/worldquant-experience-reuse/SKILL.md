@@ -14,12 +14,12 @@ Do not turn evidence counts into mechanical thresholds. A definition, a strong c
 ## Select a mode
 
 - Use `consult` by default. Read the existing references only; do not scan history or modify the Skill.
-- Use `refresh` only when the user explicitly asks to整理、刷新、更新 or ingest new WorldQuant experience. Restrict writes to this Skill directory.
+- Use `refresh` only when the user explicitly asks to 整理、刷新、更新、二次启动 or ingest new WorldQuant experience. Restrict writes to this Skill directory, the persistent summary ledgers/dashboards (`docs/整理与研究/因子研究经验/对话审计/`), optional `wq-alpha-campaign` general SOP sync, and (only when explicitly requested) non-CHN `docs/整理与研究/因子研究经验/地区研究/` append-only updates. Never modify `reference/`, `legacy_core/`, `CHN/`, or historical LOG files.
 
 ## Consult workflow
 
 1. Parse the current research coordinates: Region, Universe, Delay, Alpha/goal program, dataset, field/type, expression family, neutralization, decay, truncation, gate profile, platform stage, and observation date. Leave unknown coordinates explicit.
-2. Search `references/rules.jsonl` by topic and coordinates. Read only matching lines first. Use `references/decision-guide.md` when transferability or conflicting evidence is material.
+2. Prefer topic-scoped reading before scanning all rules: browse `references/topics/README.md` and load ONLY the matching topic module (`operators-and-layers.md`, `neutralization-and-risk.md`, `correlation-pc-sc.md`, `fitness-margin-tvr.md`, `robustness-and-universe.md`, `data-vector-missing.md`, `methodology-and-platform.md`), then query exact lines in `references/rules.jsonl` by `id`/topic/coordinates. Use `references/decision-guide.md` when transferability or conflicting evidence is material.
 3. Read `references/platform-workflow.md` for rate limits, timeouts, missing IDs, correlation evidence, quality gates, or submission questions.
 4. Follow source pointers into `references/source-index.jsonl` only when the recommendation needs provenance or the rule is disputed.
 5. Compare the current case with supporting and contradicting evidence. Group near-duplicate parameter sweeps and mirrored records as one evidence family.
@@ -27,17 +27,23 @@ Do not turn evidence counts into mechanical thresholds. A definition, a strong c
 
 Prefer wording such as “在已观察的 GBR/TOP700/model26 范围内” or “这是算子语义，不是 Sharpe 保证.” Never promote an empirical tendency to a mathematical certainty.
 
-## Refresh workflow
+## Refresh workflow (6-step incremental closed loop)
 
-1. Define the exact time window from internal event timestamps. Treat file modification time as a discovery hint only.
-2. Reuse the repository's existing audit entry points before scanning raw history yourself: read the indexes under `docs/整理与研究/因子研究经验/对话审计/` (`对话来源索引.jsonl`, `研究消息索引.jsonl`, `归因台账对话关联索引.jsonl`, `广州对照案例证据.jsonl`, `对话覆盖统计.json`) first. When new raw evidence is truly needed, use the read-only repository entry point `scripts/analysis/factor_history_audit.py` (and the companion `scripts/analysis/factor_*.py` helpers) with an explicit window instead of re-scanning all history conversations ad hoc. Enumerate declared Codex, Antigravity, and WorldQuant project sources read-only only for gaps those indexes do not cover. Record coverage and parse failures; do not claim all-history coverage.
-3. Exclude the experience-generation conversation itself, injected system/Skill/AGENTS text, credentials, browser profiles, private uploads, and unrelated terminal logs.
-4. Normalize each candidate into an atomic claim. Split operator semantics, expected performance effect, and parameter preference into separate rules.
-5. Distinguish the evidence container from the fact origin. A platform tool result embedded in a conversation may be primary; an assistant summary remains secondary.
-6. Deduplicate by Alpha/multisim ID, normalized expression and settings, time window, and payload fingerprint. Mark project mirrors, Antigravity `brain` artifacts, and repeated summaries as copies of the same root evidence.
-7. Preserve `RESULTS_UNOBSERVED`, partial observations, syntax errors, and platform states separately from positive and negative strategy outcomes.
-8. Merge new evidence without silently deleting counterexamples or prior versions. Change a rule's scope/status only with a short reason. Prefer repo-relative locators (`docs/...`, `scripts/...`) or existing dialogue-audit index keys for new evidence, and keep historical external paths clearly marked instead of rewriting them into unverified assumptions.
-9. From the repository root, run the V0 and V1 checks before reporting completion: `python .agents/skills/worldquant-experience-reuse/scripts/validate_rules.py`, the official Skill `quick_validate.py`, and `python scripts/analysis/check_evidence_links.py` (add `--strict` to treat warnings as failures). The V1 script checks JSONL syntax, repository-local path existence, and `cnhkmcp` path existence, while classifying external read-only history paths as `external_ref` rather than missing.
+Follow `references/incremental-refresh-sop.md` for copy-paste one-line triggers, Git vs `.scratch/` persistence boundaries, and exact commands. Every `refresh` run executes this closed loop:
+
+1. **Step 1 · 增量发现与硬跳过 (`build_summary_ledgers.py`)**: Run `python scripts/analysis/build_summary_ledgers.py` to scan Codex / Antigravity Desktop / Antigravity CLI conversations and local `.md` docs using internal timestamps & content fingerprints. Hard-skip every entry whose `summary_status` is in `{summarized, covered_by_local_doc, duplicate_absorbed, screened_project_only, screened_no_signal, external_deferred}` with unchanged `content_sha256` and empty `conflict_rule_ids`. Map AGY CLI autopilot runs already saved locally directly via `covered_by_local_doc` instead of re-parsing trajectories. **Only re-inspect an already-summarized item when a rule conflict flips it to `conflict_reopen` or content growth marks it `delta_pending`.** If `pending + delta_pending + conflict_reopen == 0`, stop immediately with zero worker cost.
+2. **Step 2 · 脱敏切小包 (`prepare_dsh_summary_batches.py`)**: Run `uv run --with zstandard python scripts/analysis/prepare_dsh_summary_batches.py --conv-batch-size 12 --doc-batch-size 10 --tiers A,B,C` to package ONLY queued entries with credentials/account/self-meta/injected-prompt redaction, `existing_rules_compact.json`, and isolated absolute-path worker directories `.scratch/dsh_cwd/<batch_id>/`. Record coverage and parse failures honestly; never claim all-history coverage.
+3. **Step 3 · 并行抽提与可选地区补强 (`dsh-flash`, `effort=high`)**: Verify `dsh_worker_probe` (`hub_reachable: true`), then dispatch small parallel `dsh-flash` (`tier="flash"`, `effort="high"`) workers with absolute `cwd` writing proposals to `.scratch/dsh_extract_out/<batch_id>.json`. Strip all project-specific server/JobOS/route/inventory ops details and extract ONLY transferable general WorldQuant optimization logic. If non-CHN region backtest reinforcement is also requested, run `python scripts/analysis/aggregate_region_backtest_evidence.py` (auto-excluding `CHN`) and dispatch 1 worker = 1 non-CHN region for append-only updates.
+4. **Step 4 · 防泄漏过滤与冲突重开 (`merge_summary_proposals.py`)**: Run `python scripts/analysis/merge_summary_proposals.py` to filter project-specific leaks via firewall and detect conflicts against `rules.jsonl`. Trigger `conflict_reopen` ONLY when a new candidate marks `relation_to_existing: "conflicts"`, then re-read the original locator to arbitrate and record both scopes without erasing counterexamples.
+5. **Step 5 · 原子合入、重建专题与回写账本**: Normalize accepted candidates into atomic claims (split operator semantics, performance effect, and parameter preference; distinguish primary platform results from secondary assistant summaries; deduplicate by Alpha/multisim ID, normalized expression/settings, window, and fingerprint; preserve `RESULTS_UNOBSERVED`, partial observations, syntax errors, and platform states separately; prefer repo-relative locators and mark external paths as `external_ref`). Merge into `references/rules.jsonl` and `references/source-index.jsonl`, rebuild the 7 topic modules via `python scripts/analysis/render_experience_topics.py`, and commit ledger updates & close resolved conflicts via `python scripts/analysis/merge_summary_proposals.py --apply-ledger`.
+6. **Step 6 · 全套验证与持久化收口**: From the repository root, run the full verification suite:
+   - `python -m pytest tests/test_summary_ledgers.py tests/test_region_evidence_aggregator.py tests/test_experience_evidence_links.py tests/test_cnhkmcp_version.py tests/test_experience_incremental_scan.py tests/unit/test_check_md_links.py -v`
+   - `python .agents/skills/worldquant-experience-reuse/scripts/validate_rules.py`
+   - `python scripts/analysis/check_evidence_links.py --skill-md .agents/skills/worldquant-experience-reuse/SKILL.md --strict`
+   - `python scripts/analysis/check_cnhkmcp_version.py`
+   - `python scripts/analysis/check_md_links.py`
+   - `python scripts/analysis/build_summary_ledgers.py --verify-only`
+   - If a single refresh adds `>= 15` new rules, run a blind regression check against `docs/整理与研究/因子研究经验/基准案例/Q-cases/`. Persist ledgers, dashboards, rules, topics, SOPs, scripts, and tests in Git; keep `.scratch/*` temporary and untracked.
 
 Use `references/rule-schema.md` for the intentionally small schema. Extend it only when the new field changes downstream judgment; avoid schema work that does not improve reuse.
 

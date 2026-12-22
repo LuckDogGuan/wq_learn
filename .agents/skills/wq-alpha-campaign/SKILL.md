@@ -31,7 +31,7 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 | 盲区审计与骨架设计前 | consult | 拟试算子、换层、中性化、分布塑形、融合骨架是否已有失败或冲突证据 | 避免重踩；把未验证项标为「待复验」而非「已否决」 |
 | 波次结果分流前 | consult | 具体失败项（PC、SC、子区、稳健、阶梯、Fitness、Margin）的既往处置与代价 | 选单轴动作；决定止损或救援 |
 | 打标与收尾前 | consult | 本轮新观察是否与既有规则冲突、适用范围与证据等级 | 写 EFF/INEFF；决定是否提案 |
-| 用户明确说刷新/整理经验 | refresh | 增量摄取本轮会话与项目记录 | 只更新 `worldquant-experience-reuse` 自身目录；不直接覆盖冲突规则 |
+| 用户明确说刷新/整理/二次启动经验 | refresh | 按 `.agents/skills/worldquant-experience-reuse/references/incremental-refresh-sop.md` 执行 6 步增量闭环 | 增量更新通用规则、7 大分类专题与双账本（冲突才定向重开回查），不直接覆盖冲突规则 |
 
 `consult` 只读、不扫历史、不写文件。坐标未知时保留显式未知，不替用户补假设。
 
@@ -60,7 +60,9 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 | `0-FAIL` 提质 | 0-FAIL 且 0-BLOCK_WARN（阻塞 Warning 视同 FAIL） | 向 Double-2/高 Margin/未点亮金字塔/更低相关提质，仍走先减后加 | 提质导致 0-FAIL 丢失则回退母本 |
 
 - 优先级：**高收益近线**（高 Margin、仅差一项）与**未点亮金字塔**（按平台当前金字塔分布实时读取，不写死名单）优先分配精修轮次与预算。
-- FULL 0-FAIL 是终检口径；QUICK 只作预热，不得当交付依据。
+- **硬门槛门禁纪律**：硬门槛（Sharpe/Fitness/TVR/Sub-universe/2Y/SC/PC）只作分档门禁而非加权评分项；新字段/新结构探针必须内置 1 条阳性对照（阳性对照正常时零通过才判假设弱）；小样本停跑仅作临时降级，停用须绑定精确作用域（Region/Universe/Delay/Field/Method）。
+- **ASI 三项独立稳健检查**：Robust Sharpe、Robust Returns 与 Japan Sub-market Sharpe 须按具体失败项分流，不得笼统归为 Robust 失败。
+- FULL 0-FAIL 是终检口径；QUICK 在严格同参时可作无偏预筛，不得当交付依据；近线门槛一律用平台原始浮点精度判定。
 
 ### 1-FIX 单轴精准抢救菜单（仅差 1 项检查）
 
@@ -177,6 +179,6 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
    - `hypothesis` → `active`：至少 1 次受控单轴对照，或在至少 2 个独立证据族重复出现。
    - `scope_specific` → `cross_region_observed`：在至少 2 个市场结构明显不同的地区出现。
    - 出现可比反例：改为 `conflicted` 并保留双方证据。
-4. 不直接覆盖冲突规则：只追加或提案；写入 `worldquant-experience-reuse` 必须走用户批准的 `refresh` 或提案审批。
+4. 不直接覆盖冲突规则：只追加或提案；写入 `worldquant-experience-reuse` 必须走用户批准的 `refresh` 6 步增量闭环（详见 `.agents/skills/worldquant-experience-reuse/references/incremental-refresh-sop.md`）或提案审批。
 5. 更新 `references/empirical-boundaries.md` 时，只写有坐标、样本数和 Alpha ID 的条目，保留 `平台语义（普适）` 与 `经验倾向（需复验）` 标签；单区观察不得升级为跨区规律。
 6. 核对收尾：后台任务归零、服务状态恢复、作业落盘、未决问题列入清单。
