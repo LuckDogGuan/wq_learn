@@ -37,3 +37,11 @@
 完整组合见[类别组合表](../../全局覆盖/类别组合.csv)。三类及以上只供复盘或降维重写。
 
 该区真实个案、正反方向和门槛变化的进一步证据见[小区与低覆盖类别复盘](../../对话审计/小区与低覆盖类别复盘.md)。
+
+## 历史回测与优化实证补充
+
+- **去重后历史实测规模**：快照口径为 `data/synced_guangzhou/screen_*.csv` 去重 Alpha，合并 `全局覆盖/*.csv`、`OPTIMIZATION_LEDGER.json`、`data/alphaforge_v4_runs/*.jsonl`；本区共 **69** 条唯一实测（QUICK 0 / FULL 69，Universe 均为 TOP800），`Sh ≥ 0.80` 1 条、`Sh ≥ 1.25` 0 条、Double-2 0 条，alphaforge 额外运行 0 条。上表「TOP800 已完成 FULL 73」为主库任务数口径，与 69 条去重表达式口径不同；以上均为历史快照指标，不作为现行终检结论。
+- **高频 FULL 失败项（真实计数，分母 69）**：`LOW_2Y_SHARPE` 69、`LOW_FITNESS` 69、`LOW_SHARPE` 69、`CONCENTRATED_WEIGHT` 62、`LOW_SUB_UNIVERSE_SHARPE` 30。
+- **台账 EFF/INEFF 杠杆**：本区 EFF 0 条、INEFF 0 条；暂无受控台账归因，待单轴实测补充（单轴配对样本 0 组）。
+- **配置分布观察（经验倾向，需复验）**：全量 69 条均 `decay=0`、`truncation=0.04`、`maxTrade=ON`、`nanHandling=ON`、`pasteurization=ON`，`maxPosition`/`testPeriod` 未记录（UNKNOWN）；中性化全部为 `SUBINDUSTRY` 69。单配置集中明显，非最优配置证据，需单轴复验。
+- **类别分布**：仅 `other` 69 条，其余类别历史实测 0 条。

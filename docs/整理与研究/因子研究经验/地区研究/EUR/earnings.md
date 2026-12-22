@@ -68,3 +68,30 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+> 口径：聚合 `.scratch/region_evidence/EUR.json`（全局覆盖 CSV、`OPTIMIZATION_LEDGER.json`、`synced_guangzhou/screen_*.csv`、`alphaforge_v4_runs/*.jsonl`）；快照边界：台账截至 2026-12-14、落盘 2026-12-22。历史指标非现行终检。
+
+### 1. 去重后的历史实测规模
+- 证据包 earnings 桶：3,183 条记录（QUICK 1,726 / FULL 1,457）；Sh≥0.80 1,679、Sh≥1.25 1,034、Double-2 0；Universe 均为 TOP1200。
+- 全局口径：`synced_guangzhou` 去重 Alpha 27,411（Sh≥1.25 3,506、Double-2 55）；台账 EFF 37 / INEFF 40；单轴父子 1,251 对（+108 / −1,069）。
+
+### 2. 高频 FULL 失败项分布（真实计数降序）
+| 失败项 | 次数 |
+|---|---:|
+| IS_LADDER_SHARPE | 1,156 |
+| LOW_FITNESS | 1,122 |
+| LOW_SHARPE | 952 |
+| LOW_SUB_UNIVERSE_SHARPE | 137 |
+| LOW_2Y_SHARPE | 23 |
+| CONCENTRATED_WEIGHT | 6 |
+
+### 3. 已验证有效/无效杠杆（台账机制，已剥离运维噪声）
+- 有效：跨集三支融合 imbalance5×earnings_sent_matrix×news59 打穿 Ladder 1.56/1.58，诞生 LL8zo9o1（Sh 2.28、SC 0.2708、PC 0.4637，EFF-54）；COUNTRY 对 earnings_sent_matrix 提效，同式切 RAM 可再降 PC ~0.25（EFF-53、EFF-54）；同数据集双支保持 SINGLE_DATA_SET ATOM 豁免（EFF-52）；同参配对+按换手分流 `maxTrade`/`ts_target_tvr_decay`（EFF-52）。
+- 无效：earnings_sent_matrix×model39 基线 WjYxmdWd（1.65/1.08/Ladder 2.24）依赖 `nanHandling=ON`+`maxTrade=OFF`，改 `nanHandling=OFF` 或 `maxTrade=ON` 后退化至 1.24–1.61、Ladder 0.99–1.55（INEFF-74、INEFF-77）；CROWDING 融合 000_S3-15 最高仅 0.38（INEFF-53）；批量 `maxTrade=ON` 0/392 过 1.58（INEFF-54）；`hump(0.01)`/`tvr=0.02` 过阻尼均值 0.37–1.08（INEFF-55）；非 ATOM 双支 decay=5 仍卡 Ladder 1.45–1.53（INEFF-52）；32 条 EUR FULL 0/32 过线（INEFF-57）。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 全局设置（证据包未给类别切片）：中性化 SUBINDUSTRY 12,308、COUNTRY 4,282、RAM 4,052、CROWDING 2,000、FAST 1,469、STATISTICAL 1,054；Decay 0 占 25,064（已记录 28,262）；Truncation 0.04/0.06/0.08 为 17,227/7,081/3,804；Universe 以 TOP1200/TOP2500 为主。
+- 类别经验倾向：earnings_sent_matrix 在 TOP1200 优先 COUNTRY 与 ATOM 同集双支；IS_LADDER 为第一瓶颈，先补高 2Y 分支再谈降换手；`nanHandling` 与 `maxTrade` 必须同参对照。
+
+> 返回：[EUR README](README.md) · 关联：[imbalance](imbalance.md)、[news](news.md)

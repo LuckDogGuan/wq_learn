@@ -64,3 +64,43 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 快照与口径：证据包 [ASI.json](../../../../../.scratch/region_evidence/ASI.json)（写入 2026-12-22 13:24，案例正文可考至 2026-12-14）。上文原表与原数字保留；本节取去重快照口径，FULL 失败项按「Alpha×检查项」可重复计数。
+
+**1) 去重后实测规模**
+
+| 指标 | 数值 | 口径 |
+|---|---:|---|
+| 全局覆盖 | 12,774 | QUICK 8,324 / FULL 696 / 未观测 421 / 跳过 3,324 |
+| risk 类别 | 335 | QUICK 306、FULL 29、Sh≥0.80 31、Sh≥1.25 26、Double-2 0 |
+| 台账 EFF / INEFF | 25 / 33 | 本类别直接相关 EFF-76；INEFF-62、INEFF-64、INEFF-84、INEFF-86、INEFF-94 |
+| 单轴父子对照 | 107 对 | 改善 ≥ +0.05 15 对、恶化 ≤ −0.05 77 对、带内 15 对 |
+| `synced_guangzhou` 去重 Alpha | 4,923 | Sh≥1.25 613、Double-2 0；`alphaforge_v4_runs` 0 条 |
+
+**2) 高频 FULL 失败项（真实计数降序）**
+
+| 失败项 | 次数 |
+|---|---:|
+| `LOW_ROBUST_UNIVERSE_RETURNS` | 28 |
+| `LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO` | 28 |
+| `LOW_ASI_JPN_SHARPE` | 13 |
+
+**3) 已验证有效 / 无效杠杆**
+
+| 判定 | 机制与反例 | 案例 |
+|---|---|---|
+| 有效 | `rsk60_crowding` × `imb5` 改用 De Morgan 对偶 `reverse(min(rank(reverse(rsk60_ci)), rank(reverse(imb5_126_ci))))` + RAM d=5：78vkRoZO Sh=2.29/Fit=1.03/M=4.02bp/JPN PASS；正向 min（LLmPY57n 1.83/0.66）JPN FAIL | EFF-76 |
+| QUICK 线索 | `risk60` 单条 A1e7XjYW Sh=1.92/Fit=1.78/Margin 59.59bp/TO=3.6%，高 Margin 但尚未经 FULL 复验 | top_candidates 快照 |
+| 无效 | `rsk60_offer`/`rsk60_last` 借券费翻转后单集 FULL 仍败于 Robust：npeJxnkl 1.72/1.50（Rob 1.38/1.55 FAIL）、Vkm91Xq8 1.99/1.70（Rob 1.68/1.79 FAIL）、0mNlOA9r sp0.5 1.37/1.00（JPN 0.82、Rob 1.06/1.23 FAIL） | INEFF-86 |
+| 无效 | `rsk60_offer` 跨 STATISTICAL/COUNTRY/RAM/CROWDING 与 winsorize(std=2) 无救 | INEFF-94 |
+| 无效 | B-30 扫描 rsk60 衰减 d3/5/10、中性化、t=0.06/0.08、tail25/sp1.25：RRlR13jb 2.46/1.10（Ladder 1.58 FAIL）、6XoXrLrY 2.61/1.18（Ladder 1.50 FAIL）；A-20 N1LRZppo PC 0.814→pwMwpPNo PC 0.7412 仍超线 | INEFF-84 |
+| 无效 | risk60 市值/流动性门控 12 FULL RA_PASS=0/12 | INEFF-64 |
+| 无效 | risk 单集 ATOM 截断 0.06→0.04、decay 0→3：pwxKO2ao RobSh 1.40/1.58、mLdV2ML5 1.40/1.57、1YOzVQYK 1.39/1.59（RobRet 0.0819/0.0877、0.0819/0.0881） | INEFF-62 |
+
+**4) 配置分布观察（经验倾向，需复验）**
+
+- 9,020 条样本中 `decay=0` 占 8,578（95.1%），其余 4=157、2=90、5=67、6=42、8=20、10=17、3=25；中性化 `SUBINDUSTRY` 5,646（62.6%）、`COUNTRY` 2,075（23.0%）、`REVERSION_AND_MOMENTUM` 790（8.8%）、`CROWDING` 489（5.4%）。
+- `truncation` 0.06/0.04/0.08 = 4,339/4,228/453；`nanHandling` OFF 4,792 / ON 4,228；`testPeriod=P0Y0M` 4,364；`maxTrade=ON`、`pasteurization=ON`、`maxPosition=UNKNOWN` 均 100%。
+- 经验倾向，需复验：`top_axes` 66 对中含 decay 组合 41 对、多为大幅负向（d5YlQbmv→E5NrexOJ 4.52→−0.61）；高频集中在 decay=0、SUBINDUSTRY/COUNTRY、0.04/0.06 截断，只说明历史投入偏好而非最优。

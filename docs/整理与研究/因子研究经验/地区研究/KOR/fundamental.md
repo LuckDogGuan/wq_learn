@@ -49,3 +49,10 @@
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
 - [该地区及低覆盖类别的 Guangzhou Alpha 实证与探索缺口](../../对话审计/小区与低覆盖类别复盘.md)
+
+## 历史回测与优化实证补充
+
+- **去重后历史实测规模**：`data/synced_guangzhou/screen_*.csv` 去重口径（合并 `全局覆盖/*.csv`、`OPTIMIZATION_LEDGER.json`、`data/alphaforge_v4_runs/*.jsonl` 快照）；本类别 **72** 条，全部为 QUICK（FULL 0），Universe 均为 TOP600；`Sh ≥ 0.80` 0 条、`Sh ≥ 1.25` 0 条、Double-2 0 条，alphaforge 额外运行 0 条。均为历史快照指标，不作为现行终检结论。
+- **高频 FULL 失败项（真实计数，分母 0）**：FULL 0 条，无失败项记录；72 条 QUICK 尚未进入 FULL 检验。
+- **台账 EFF/INEFF 杠杆**：暂无受控台账归因，待单轴实测补充（本类别 EFF 0 / INEFF 0；地区级 `INEFF-34` 指向 `model138`/`KOR_M138_QUALITY_FREE` 的 QUICK 早停，不归属 fundamental；单轴配对样本 0 组）。
+- **配置分布观察（经验倾向，需复验）**：地区级快照（930 条）均 `decay=0`、`truncation=0.04`、`maxTrade=ON`、`nanHandling=ON`、`pasteurization=ON`，`maxPosition`/`testPeriod` 未记录（UNKNOWN）；中性化 `SUBINDUSTRY` 470、`INDUSTRY` 260、`REVERSION_AND_MOMENTUM` 200。属历史集中倾向，非最优配置证据，需单轴复验。

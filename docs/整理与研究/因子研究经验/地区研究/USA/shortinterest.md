@@ -72,3 +72,25 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 独立快照补充，不改写上文。快照边界：证据包无统一 `generated_at`，以包内最新时间戳 `2026-12-15T08:40:04Z` 为参考上界；口径为 `category_stats`/优化台账聚合，失败项多标签计数，台账含跨区或跨组合条目。
+
+### 1. 去重后的历史实测规模
+- **全局覆盖与台账**：主表 TOP3000 32,273 任务（QUICK 27,055/FULL 4,120）；16 类解析 30,573；EFF 21/INEFF 28；单轴父子 263 对（14 改善/219 恶化）；`synced_guangzhou` 去重 19,118 Alpha（Sh≥1.25 582、Double-2 3）；`alphaforge_v4_runs` 0。
+- **shortinterest 本类**：解析 1,475（QUICK 1,433 / FULL 42；Sh≥0.80 112、Sh≥1.25 57；Double-2 3）。
+
+### 2. 高频 FULL 失败项分布（真实计数排序）
+- `HIGH_TURNOVER` 6 → `LOW_FITNESS` 5 → `CONCENTRATED_WEIGHT` 2 → `LOW_2Y_SHARPE` 2 → `LOW_SHARPE` 1。
+
+### 3. 已验证有效/无效杠杆
+- **EFF 字段与衰减**：`shortinterest29` 用 `shrt29_truemonth_data1` 优于 `monthly_data1`（Fitness +0.05–0.11），与 `close_return_quantile_1_1day` 经 `ts_decay_linear(...,44)` 组合、配 `INDUSTRY` d=8/10、`maxTrade=ON`；`2rX1vR1x` S=1.44/F=1.03/TO=8.08%/Margin=15.76bp（仅小 Sharpe 短板），`O0M1nk0v` d=10 S=1.43/F=1.02/Margin=16.78bp（EFF-73）。
+- **旁证（待复验）**：`EFF-90` 将 `us_short_sale` 列为可跨类融合的 0-FAIL 非期权腿，但该条指标与结论字段为空，只能作候选方向。
+- **INEFF 多轴扫参**：在 `2rX1vR1x` 上叠加 `signed_power(1.5)`/d66/`ts_zscore(66)`/行业或 `SECTOR`/`STATISTICAL`/tail25，得到 `0mNb7ol2` 1.38/0.95、`O0M1pevY` 1.47/0.80、`88EmzA1m`（SECTOR）1.33/0.98/17.67bp，未稳定超越 EFF-73（INEFF-80）。
+- **INEFF 低产与重衰减**：`shortinterest6` 0/64（INEFF-24）；`us_short_sale` 单集仅 Sh 1.17，适合做辅支而非主信号（INEFF-89）；对 US_SHORT SW-02 做 d=15–20 重衰减或内层 `ts_decay(10)` 未形成有效收益（INEFF-96）。
+- **通用反例**：`tail(newval=0)` 后外包 `hump`（INEFF-01）、多轴同改（INEFF-02）、外层 TVR/hump（INEFF-97）与同参 FULL 数值不变（INEFF-33/35）均需规避。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 案例可见：有效样本配 `INDUSTRY` d=8/10、`maxTrade=ON`、后置 `ts_decay(44)`；本类最高频 FULL 失败为 `HIGH_TURNOVER` 6，但 d=15–20 重衰减又无效，显示换手控制需落在适中单轴。
+- **经验倾向，需复验**：全局队列以 `decay=0`（29,718）、`SUBINDUSTRY`（22,838）、`maxTrade=ON`（19,309）、`truncation=0.06`（19,580）、`nanHandling=OFF`（19,669）为主，属历史搜索偏好，不代表本类最优。

@@ -68,3 +68,22 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 口径：本页 `fundamental` 类含 `fundamental44` 等；证据包 `GLB.json`（文件快照 2026-12-22，台账最新 2026-12-15），历史观测含旧库/ARC，非平台全量；FULL 失败项为条次计数。RAM=`REVERSION_AND_MOMENTUM`；配置分布为经验倾向，需复验。
+
+### 去重后的历史实测规模
+- 本类：已解析 974 条（QUICK 868 / FULL 106）；Sh≥0.80 242、Sh≥1.25 116、Double-2 12；覆盖 TOP3000/TOPDIV3000。
+- 全局口径详见 [README 历史实证补充](README.md#历史回测与优化实证补充)：GLB 全局 12,257 条（QUICK 11,538 / FULL 719）；台账 EFF 23 / INEFF 21；单轴父子对照 643 对（改善 78 / 恶化 328）；`synced_guangzhou` 去重 3,730 条（Sh≥1.25 129、Double-2 1）。
+
+### 高频 FULL 失败项分布（真实计数，降序；证据包列示前 6）
+- `LOW_GLB_EMEA_SHARPE` 24 · `LOW_FITNESS` 18 · `LOW_GLB_AMER_SHARPE` 18 · `LOW_SHARPE` 18 · `LOW_GLB_APAC_SHARPE` 17 · `LOW_2Y_SHARPE` 16。
+
+### 已验证有效/无效杠杆（台账 EFF/INEFF，已剥离运维噪声）
+- 有效：`fundamental44 × dl_riskfree_returns` 双塔在 COUNTRY 下 PC 0.7400 单轴切 RAM 降至 0.6655，Sh 2.04→2.29、Fit 1.63→1.70（EFF-68）；RAM 下保留内层 `group_zscore/group_neutralize(country)` 保 EMEA 1.01–1.18（EFF-69）。先剥离冗余内层 `group_zscore(subindustry/country)`，Fit +0.49、Margin +193%、EMEA 0.78→1.01（EFF-65）。
+- 增强与降拥挤：`signed_power(...,2.0)` + COUNTRY d=12 t=0.08 达 S 2.32/F 1.85/EMEA 1.06（EFF-71）；`tail(-0.25,0.25,0)` + RAM d=10 可作跨类降 PC 参考（EFF-78）；De Morgan/正交与低 SC 衰减见跨类 EFF-72/80（需本类复验）。
+- 反例：`reverse(min(rank(reverse(...))))` + RAM + 双腿 country 分组 EMEA 0.90–0.94（WARN/FAIL），低于 `min` 簇 1.12–1.18（INEFF-76）；剥除 country 分组的 RAM 变体 EMEA 0.61–0.69（INEFF-73）；`group_zscore(country*sector)` 过细使 EMEA -0.32/-0.41（INEFF-60）；COUNTRY 抬 Fitness/Margin 但 PC 0.7203–0.7321 高于 RAM 0.6860（INEFF-82，跨类）；`ts_mean(5)`/RAM d≥22 伤 EMEA（INEFF-83，跨类）。
+
+### 配置分布观察（经验倾向，需复验）
+- 本类无单独设置分布；GLB 全局 95.9% decay=0、95.8% SUBINDUSTRY、96.7% truncation=0.06。台账有效案例多落在正 decay 8–18、COUNTRY/RAM；属稀疏探索经验倾向，需按 Universe 复验。

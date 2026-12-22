@@ -79,3 +79,24 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 独立快照补充，不改写上文。快照边界：证据包无统一 `generated_at`，以包内最新时间戳 `2026-12-15T08:40:04Z` 为参考上界；口径为 `category_stats`/优化台账聚合，失败项多标签计数，台账含跨区或跨组合条目。
+
+### 1. 去重后的历史实测规模
+- **全局覆盖与台账**：主表 TOP3000 32,273 任务（QUICK 27,055/FULL 4,120）；16 类解析 30,573；EFF 21/INEFF 28；单轴父子 263 对（14 改善/219 恶化）；`synced_guangzhou` 去重 19,118 Alpha（Sh≥1.25 582、Double-2 3）；`alphaforge_v4_runs` 0。
+- **model 本类**：解析 9,072（QUICK 5,492 / FULL 3,580；Sh≥0.80 1,412、Sh≥1.25 363；Double-2 0）。
+
+### 2. 高频 FULL 失败项分布（真实计数排序）
+- `LOW_FITNESS` 3,244 → `LOW_SHARPE` 3,229 → `LOW_2Y_SHARPE` 2,876 → `LOW_SUB_UNIVERSE_SHARPE` 1,555 → `IS_LADDER_SHARPE` 202 → `CONCENTRATED_WEIGHT` 98。
+
+### 3. 已验证有效/无效杠杆
+- **EFF 结构/衰减**：双支融合后置 `ts_decay_linear(...,22)` 提升 Sh 1.72→1.75、2Y 2.36→2.56、Margin 17.58→20.19bp、PC 0.7055→0.7020（EFF-01）；临界 PC 区加 L6 `tail(0.25,0.75,0.5)` 使 PC 0.7031→0.6936 且 d=0/2/4 稳定 0-FAIL（EFF-02）；低拥挤跨集（model30/28）+ `STATISTICAL` + `vector_neut(returns,22)` 将 OS SC 0.536→0.3443、Sh 至 1.83（EFF-04）；`vector_neut` 22→66d 或后置 decay 22→33/44 提 Margin/2Y 但稀释全期 Sh（EFF-05/06）；单轴 `ts_target_tvr_decay(0.08)` 将 Margin 7.99→10.28bp 并降低换手（EFF-06；证据包原字段在 8 后截断）。
+- **EFF 模板/中性化**：`analyst_revision_horizons` 上 `ts_rank(252)`（Sh 1.41/2Y 2.23）与 `ts_av_diff(66)`（1.36/2.15）优于默认模板 1.28（EFF-07）；`ai_equity_alpha` 上 `RAM` 较 `SUBINDUSTRY` 把 PC≥0.70 从 439 压至 2、SC 0.6340→0.4754（EFF-26/27），但 2Y 与换手方向因字段而异：`buzz_trend` 2Y 0.77→0.55（EFF-29）；三组中性化对照中部分字段 2Y -0.36→0.17、TO 14.19→11.23%、Margin 6.04→7.46bp，但九条均未过 RA（EFF-35/INEFF-42）；`SUBINDUSTRY→INDUSTRY` 可提 Sh/Fit/Margin 但 2Y 1.47→1.28（EFF-36/INEFF-44）。
+- **INEFF 反例**：`tail(newval=0)` 后外包 `hump` 使 Sh 1.83→0.83、Fit 1.11→0.31（INEFF-01）；同时改时序窗/门控/decay 使 `price_signal_dl` Sh 1.51→0.77（INEFF-02）；双支 `anlrev` maxSh 1.22 低于单支 1.41，`vector_neut` 窗口拉到 44d 反降 Sh（INEFF-07）；30d `chart_cnn_alpha` 重衰减虽提 2Y 但全期 Sh 1.45→1.20，高换手图表模型不宜单打（INEFF-10）；单维信用模型适合正交辅支而非独立主信号（INEFF-05）。
+- **INEFF 饱和/拥挤/无效改动**：`model31` 饱和簇与高 Margin 单集仍可 PC 0.85–0.99 拥挤（INEFF-26/58）；分支融合降 Sh（INEFF-30）；同参 QUICK→FULL 数值不变、2Y 仍不足（INEFF-33/35/39）；反向翻转无持续性（INEFF-41）；`CROWDING` 弱于 `RAM`（INEFF-42）；`SLOW_AND_FAST` 无有效观测（INEFF-07）；重衰减 SW-02（INEFF-96）、外层 TVR/hump（INEFF-97）、`TOP2000+signed_power` 救 sub-universe（INEFF-101）均未形成稳定收益；4 条 USA 优先 FULL 0/4 过线（INEFF-59）。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 案例可见：`model31` 常用 `SUBINDUSTRY` + 后置 decay/22d + L6 tail；`ai_equity_alpha` 对照集中于 `SUBINDUSTRY`/`RAM`/`CROWDING`/`STATISTICAL`、d=0/4/6、truncation 0.04/0.06；`vector_neut` 参考窗 22–33d、`ts_target_tvr_decay` 0.08。
+- **经验倾向，需复验**：全局队列以 `decay=0`（29,718）、`SUBINDUSTRY`（22,838）、`maxTrade=ON`（19,309）、`truncation=0.06`（19,580）为主，属历史搜索偏好；本类单轴对照 219/263 恶化，提示默认堆叠与重衰减需逐项复验。

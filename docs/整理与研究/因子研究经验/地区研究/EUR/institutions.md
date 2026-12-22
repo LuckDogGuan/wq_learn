@@ -68,3 +68,29 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+> 口径：聚合 `.scratch/region_evidence/EUR.json`（全局覆盖 CSV、`OPTIMIZATION_LEDGER.json`、`synced_guangzhou/screen_*.csv`、`alphaforge_v4_runs/*.jsonl`）；快照边界：台账截至 2026-12-14、落盘 2026-12-22。历史指标非现行终检。
+
+### 1. 去重后的历史实测规模
+- 证据包 institutions 桶：754 条记录（QUICK 575 / FULL 179）；Sh≥0.80 280、Sh≥1.25 117、Double-2 0；覆盖 TOP1200/TOP2500。
+- 全局口径：`synced_guangzhou` 去重 Alpha 27,411（Sh≥1.25 3,506、Double-2 55）；台账 EFF 37 / INEFF 40；单轴父子 1,251 对（+108 / −1,069）。
+
+### 2. 高频 FULL 失败项分布（真实计数降序）
+| 失败项 | 次数 |
+|---|---:|
+| LOW_FITNESS | 114 |
+| LOW_SHARPE | 103 |
+| IS_LADDER_SHARPE | 85 |
+| LOW_SUB_UNIVERSE_SHARPE | 32 |
+| LOW_2Y_SHARPE | 30 |
+
+### 3. 已验证有效/无效杠杆（台账机制，已剥离运维噪声）
+- 无效：EUR/institutions6 80 条 QUICK 仅 1 条≥0.80（max 0.80）并早停（INEFF-26）；无先验冷门盲扫中 institutions6、fund_holdings_panel 未产出≥1.25 命中（INEFF-89）；mix_institutions 与 imbalance5 混跑 248 条 FULL 均值 Sharpe 最高约 1.08，过阻尼组合降至 0.37（INEFF-55）。
+- 有效：本类别在证据包中无独立 EFF 案例；跨类别可迁移的同参配对（EFF-16、EFF-28）、留池软门控（EFF-03）与高 2Y 辅支（EFF-54）只能算待本类复验线索，不能视为已证结论。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 全局设置（证据包未给类别切片）：中性化 SUBINDUSTRY 12,308、COUNTRY 4,282、RAM 4,052、CROWDING 2,000、FAST 1,469、STATISTICAL 1,054；Decay 0 占 25,064（已记录 28,262）；Truncation 0.04/0.06/0.08 为 17,227/7,081/3,804；Universe 以 TOP1200/TOP2500 为主。
+- 类别经验倾向：institutions6/fund_holdings_panel 单集直出命中偏弱，优先级应低于跨集辅支；若重启，保持 decay/truncation 单轴对照并先过 100 样本线。
+
+> 返回：[EUR README](README.md) · 关联：[model](model.md)、[other](other.md)

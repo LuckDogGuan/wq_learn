@@ -75,3 +75,30 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+> 口径：聚合 `.scratch/region_evidence/EUR.json`（全局覆盖 CSV、`OPTIMIZATION_LEDGER.json`、`synced_guangzhou/screen_*.csv`、`alphaforge_v4_runs/*.jsonl`）；快照边界：台账截至 2026-12-14、落盘 2026-12-22。历史指标非现行终检。
+
+### 1. 去重后的历史实测规模
+- 证据包 other 桶：1,666 条记录（QUICK 1,402 / FULL 264）；Sh≥0.80 331、Sh≥1.25 250、Double-2 0；覆盖 TOP1200/TOP2500。
+- 全局口径：`synced_guangzhou` 去重 Alpha 27,411（Sh≥1.25 3,506、Double-2 55）；台账 EFF 37 / INEFF 40；单轴父子 1,251 对（+108 / −1,069）。
+
+### 2. 高频 FULL 失败项分布（真实计数降序）
+| 失败项 | 次数 |
+|---|---:|
+| LOW_FITNESS | 165 |
+| LOW_SUB_UNIVERSE_SHARPE | 151 |
+| IS_LADDER_SHARPE | 105 |
+| LOW_SHARPE | 92 |
+| LOW_2Y_SHARPE | 73 |
+| HIGH_TURNOVER | 1 |
+
+### 3. 已验证有效/无效杠杆（台账机制，已剥离运维噪声）
+- 有效：techindi_model 极简 4 层模板 `group_rank(ts_zscore(ts_decay_linear(ts_backfill(x,21),10),126), country*subindustry)` 126 条中 21 条≥0.80、12 条≥1.25（EFF-47）；后置行业中性门控 `if_else(rank(adv20)>0.45, group_neutralize(min(rank(A),rank(B)), industry), 0)` + COUNTRY d=2 tr=0.06 + `tail(0.20,0.80,0.5)` 得 zqAgqzRd（Sh 2.31、Sub 1.31/1.20、SC 0.1974、PC 0.6864，EFF-48、EFF-49）；轻门控 `adv20>0.15` 修 Sub-Uni（EFF-46）；1 日分位字段短衰减 d=2..3 配 126d ts_rank（EFF-45）。
+- 无效：波动率缩放 `divide(ts_mean(x,10), ts_std_dev(returns,22))` 最高 Sh 0.77（INEFF-49）；wpNNaEN1 第 3 轮降 PC 反升至 0.718–0.730（INEFF-49）；值域 [-1,0] 的 reverse+adv20 门控用 0.5 中性值错位 0/70（INEFF-50）；PPA-First `fails=[]` 但 IS_LADDER WARNING 的假通过需拦截（INEFF-50）；ai_news_scores 0/64 最高 0.48（INEFF-32）；other596 0/64 最高 0.37（INEFF-43）；other553 最高 0.62（INEFF-51）；冷门集盲扫仅弱信号（INEFF-89）。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 全局设置（证据包未给类别切片）：中性化 SUBINDUSTRY 12,308、COUNTRY 4,282、RAM 4,052、CROWDING 2,000、FAST 1,469、STATISTICAL 1,054；Decay 0 占 25,064（已记录 28,262）；Truncation 0.04/0.06/0.08 为 17,227/7,081/3,804；Universe 以 TOP2500 为主、TOP1200 次之。
+- 类别经验倾向：techindi_model 的 tm_* 在 TOP2500 优先 COUNTRY d=2、tr=0.06、短 decay 2–3；门控中性值必须与信号值域一致（0 与 0.5 不可混用）；高换手模板再评估 tvr decay。
+
+> 返回：[EUR README](README.md) · 关联：[model](model.md)、[news](news.md)

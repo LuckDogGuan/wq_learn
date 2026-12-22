@@ -71,3 +71,23 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 口径：本页 `other` 类含 `dl_riskfree_returns` 等；证据包 `GLB.json`（文件快照 2026-12-22，台账最新 2026-12-15），历史观测含旧库/ARC，非平台全量；FULL 失败项为条次计数。RAM=`REVERSION_AND_MOMENTUM`；配置分布为经验倾向，需复验。
+
+### 去重后的历史实测规模
+- 本类：已解析 881 条（QUICK 641 / FULL 240）；Sh≥0.80 418、Sh≥1.25 390、Double-2 16；`dl_riskfree_returns` 主库观测 1,059 条。
+- 全局口径详见 [README 历史实证补充](README.md#历史回测与优化实证补充)：GLB 全局 12,257 条（QUICK 11,538 / FULL 719）；台账 EFF 23 / INEFF 21；单轴父子对照 643 对（改善 78 / 恶化 328）；`synced_guangzhou` 去重 3,730 条（Sh≥1.25 129、Double-2 1）。
+
+### 高频 FULL 失败项分布（真实计数，降序；证据包列示 4 项）
+- `LOW_GLB_EMEA_SHARPE` 17 · `IS_LADDER_SHARPE` 14 · `LOW_SUB_UNIVERSE_SHARPE` 7 · `LOW_SHARPE` 2。
+
+### 已验证有效/无效杠杆（台账 EFF/INEFF，已剥离运维噪声）
+- 字段与结构：`dl_riskfree_returns` 概率标签类 `probability_label0_*` 原生负夏普，需显式 `reverse(...)`；物理模板优先低滞后 `ts_decay_linear(5/10)/ts_mean(5/10)` + `winsorize(3)` + sector/country，优于长窗 `ts_zscore(66/126)`（EFF-57）。极简 2–3 算子模板优于 4 层嵌套（EFF-67）；旧低产模板 SPC-IMP-03 0/67、SPC-NEW-GLB-01 0/66（INEFF-58）。
+- 中性化与 EMEA：`SUBINDUSTRY`→`COUNTRY` 使 EMEA 0.26→0.67（+0.41）、Sh 2.12→2.29、APAC 1.18→1.96（EFF-59），并进一步至 EMEA 1.18（EFF-62）；内层 `group_zscore(..., country)` 优于 `group_neutralize(..., country)`（+0.10 EMEA）与细分组（EFF-60）。双塔 `min(rank,rank)` 配 COUNTRY 可达 PC 0.693（EFF-63）。
+- 降 PC 与 SC：COUNTRY→RAM 使 PC 0.7400→0.6655（EFF-68）且须保留内层 country 分组（EFF-69）；`TIGER-04 ts_regression(...,66,rettype=0)` + `group_rank(country)` 将父相关 0.774 压至 0.1868，EMEA 1.22–1.25，decay 5→10→15 调 Fit/Margin（EFF-66）；De Morgan + RAM d=12 把 SC 0.757 压至 0.6288（EFF-72）；`tail(-0.25,0.25,0)` + RAM d=10 将 PC 0.714→0.6860（EFF-78）；`signed_power(...,2.0)` + COUNTRY d=12 t=0.08 达 F 2.02/PC 0.7187（EFF-77）；`quantile(gaussian)` + decay 10 将 PC 0.7178→0.6891（EFF-83）；低 SC 骨架 RAM d=10–18 压 PC 至 0.61–0.63，d=18 抬 Margin 至 10.43bp（EFF-80）。
+- 反例：`ts_regression` `rettype=6` 仅 Sh -0.14、EMEA 0.04、6-FAIL（INEFF-69）；`group_zscore(country*sector)` 使 EMEA -0.32/-0.41（INEFF-60）；`reverse(min(...))` + RAM EMEA 0.90–0.94 低于 min 簇 1.12–1.18（INEFF-76）；高换手 C-1 双 2 仍撞 OS SC=0.7568，decay 10–15 的 SC 0.7138–0.8433（INEFF-78）；COUNTRY 抬 Fitness/Margin 但 PC 0.7203–0.7321 高于 RAM 0.6860（INEFF-82）；`ts_mean(5)` 或 RAM d≥22 使 EMEA 跌至 0.14–0.50/0.32–0.35（INEFF-83）；B-11 在 COUNTRY/RAM 下 EMEA FAIL（INEFF-80，跨类）。EFF-87/91/94 台账缺指标，仅作待复验线索。
+
+### 配置分布观察（经验倾向，需复验）
+- 本类无单独设置分布；GLB 全局 95.9% decay=0、95.8% SUBINDUSTRY、96.7% truncation=0.06。有效案例多落在正 decay 5–18、COUNTRY/RAM 与 truncation 0.06/0.08；属稀疏探索经验倾向，需按 Universe 复验。

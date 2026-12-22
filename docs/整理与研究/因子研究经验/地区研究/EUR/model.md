@@ -76,3 +76,31 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+> 口径：聚合 `.scratch/region_evidence/EUR.json`（全局覆盖 CSV、`OPTIMIZATION_LEDGER.json`、`synced_guangzhou/screen_*.csv`、`alphaforge_v4_runs/*.jsonl`）；快照边界：台账截至 2026-12-14、落盘 2026-12-22。历史指标非现行终检，SC/PC、`/check` 与 OS 需重测。
+
+### 1. 去重后的历史实测规模
+- 证据包 model 桶：9,724 条记录（QUICK 7,934 / FULL 1,790）；Sh≥0.80 2,226、Sh≥1.25 1,134、Double-2 49；覆盖 TOP1200/TOP2500/TOP800。
+- 全局口径：`synced_guangzhou` 去重 Alpha 27,411（Sh≥1.25 3,506、Double-2 55）；台账 EFF 37 / INEFF 40；单轴父子 1,251 对（+108 / −1,069）。
+
+### 2. 高频 FULL 失败项分布（真实计数降序）
+| 失败项 | 次数 |
+|---|---:|
+| LOW_FITNESS | 1,459 |
+| LOW_SHARPE | 1,401 |
+| LOW_SUB_UNIVERSE_SHARPE | 939 |
+| LOW_2Y_SHARPE | 843 |
+| IS_LADDER_SHARPE | 456 |
+| CONCENTRATED_WEIGHT | 10 |
+
+### 3. 已验证有效/无效杠杆（台账机制，已剥离运维噪声）
+- 有效：TOP2500 留池+`adv20` 门控+`country*industry`+CROWDING 救 Sub-Uni 并压 PC 0.946→0.668（EFF-03）；model77×model110 正负对齐双/三支融合 RAM 下 SC 0.26、PC 0.54–0.59（EFF-10、EFF-11）；RAM 冠军+`adv20>0.12`+`decay=3..5` 将 Margin 7.44→10.25bp 且 0-FAIL（EFF-16、EFF-18）；model238 RAM→COUNTRY 使 Sharpe 0.91→1.32、Margin 5.50→13.68bp（EFF-43）。
+- 无效：TOP2500→TOP1200 缩池使 model25 Sharpe 3.16→1.26、model77 2.05→0.76（INEFF-03）；model77 硬切 `adv20>0.35` 使 1.89–1.97→1.20–1.47（INEFF-07）；model238 硬切 adv20 使 1.67→0.78–1.06（INEFF-48）；高 Margin 家族 SC/PC 0.9901–0.9972（INEFF-16）；单字段 model110 16 个 PC 碰撞（INEFF-06）；decay 2→4 仅增 Margin 0.39bp 而 Sharpe 1.73→1.66（INEFF-47）。
+- 反例边界：放宽 adv20 门槛可提 Sharpe（1.58→2.22）却使子池 PASS→FAIL（EFF-42）；COUNTRY PC 0.8758 高于 RAM 0.7489（INEFF-48）；QUICK→FULL 同改 nanHandling 掩盖 PC 0.9971（INEFF-22）。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 全局设置（证据包未给类别切片）：中性化 SUBINDUSTRY 12,308、COUNTRY 4,282、RAM 4,052、CROWDING 2,000、FAST 1,469、STATISTICAL 1,054；Decay 0 占 25,064（已记录 28,262）；Truncation 0.04/0.06/0.08 为 17,227/7,081/3,804；Universe 以 TOP2500 为主、TOP1200 次之、TOP800 仅 8 条。
+- 类别经验倾向：model25/model77/model110/model238 在 TOP2500 优先 COUNTRY/RAM/CROWDING 对照；跨集融合锁 RAM；QUICK 晋级首轮保持 decay=0、truncation=0.04、nanHandling=ON 1:1 对照。
+
+> 返回：[EUR README](README.md)

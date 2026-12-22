@@ -64,3 +64,43 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 快照与口径：证据包 [ASI.json](../../../../../.scratch/region_evidence/ASI.json)（写入 2026-12-22 13:24，案例正文可考至 2026-12-14）。上文原表与失败计数（FULL 37、30/14 等）保留；本节取去重快照口径，FULL 失败项按「Alpha×检查项」可重复计数。
+
+**1) 去重后实测规模**
+
+| 指标 | 数值 | 口径 |
+|---|---:|---|
+| 全局覆盖 | 12,774 | QUICK 8,324 / FULL 696 / 未观测 421 / 跳过 3,324 |
+| fundamental 类别 | 682 | QUICK 635、FULL 47、Sh≥0.80 64、Sh≥1.25 50、Double-2 6 |
+| 台账 EFF / INEFF | 25 / 33 | 本类别直接相关 EFF-61、EFF-62；INEFF-63（INEFF-62 含 fnd44+imb5 单轴复核） |
+| 单轴父子对照 | 107 对 | 改善 ≥ +0.05 15 对、恶化 ≤ −0.05 77 对、带内 15 对 |
+| `synced_guangzhou` 去重 Alpha | 4,923 | Sh≥1.25 613、Double-2 0；`alphaforge_v4_runs` 0 条 |
+
+**2) 高频 FULL 失败项（真实计数降序）**
+
+| 失败项 | 次数 |
+|---|---:|
+| `LOW_ROBUST_UNIVERSE_SHARPE.WITH_RATIO` | 35 |
+| `LOW_ROBUST_UNIVERSE_RETURNS` | 19 |
+| `LOW_ASI_JPN_SHARPE` | 6 |
+| `IS_LADDER_SHARPE` | 1 |
+| `LOW_FITNESS` | 1 |
+| `LOW_SHARPE` | 1 |
+
+**3) 已验证有效 / 无效杠杆**
+
+| 判定 | 机制与反例 | 案例 |
+|---|---|---|
+| 有效 | `fundamental44` × `imbalance5` 跨集融合：imb5 支路先 `ts_zscore(ts_backfill(imb5_score,21),126/252)` 再 `min(rank,rank)`；omRgx305 双过 Robust、PC 0.50–0.55、READY=1（2.0x Tower） | EFF-61、EFF-62 |
+| QUICK 线索 | `top_candidates` 前 20 中 19 条含 `fundamental44`（14 条单集 + 5 条与 imbalance5 组合）：Sh 2.62–3.17、Fit 1.77–2.12、TO 7.1%–12.9%、Margin 7.8–15.7bp，均待 FULL 复验 | top_candidates 快照 |
+| 无效 | S3-R4-ASI-FND44IMB5 16/16 FULL RA_PASS=0/16：Robust 比值天花板（pwxKzQWb 2.71/2.80、RobRet 0.0509/0.0521；9q876RQ1 2.69/2.74；O0RxmjGY 2.68/2.71；j2orwgQo 2.57/2.58）；Ladder VkZ3lKMG 0.89、YP8gkAdv 0.77 | INEFF-63 |
+| 无效 | 对 fnd44+imb5 母本 j2orQwbE、xAVdaz8n、blJd3PZZ 单轴截断 0.06→0.04、decay 0→3 未修复 Robust；risk 单集 pwxKO2ao 的 RobSh 1.40/1.58 仍 FAIL | INEFF-62 |
+
+**4) 配置分布观察（经验倾向，需复验）**
+
+- 9,020 条样本中 `decay=0` 占 8,578（95.1%），其余 4=157、2=90、5=67、6=42、8=20、10=17、3=25；中性化 `SUBINDUSTRY` 5,646（62.6%）、`COUNTRY` 2,075（23.0%）、`REVERSION_AND_MOMENTUM` 790（8.8%）、`CROWDING` 489（5.4%）。
+- `truncation` 0.06/0.04/0.08 = 4,339/4,228/453；`nanHandling` OFF 4,792 / ON 4,228；`testPeriod=P0Y0M` 4,364；`maxTrade=ON`、`pasteurization=ON`、`maxPosition=UNKNOWN` 均 100%。
+- 经验倾向，需复验：`top_axes` 66 对中含 decay 组合 41 对、多为大幅负向（d5YlQbmv→E5NrexOJ 4.52→−0.61）；高频集中在 decay=0、SUBINDUSTRY/COUNTRY、0.04/0.06 截断，只说明历史投入偏好而非最优。

@@ -76,3 +76,30 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+> 口径：聚合 `.scratch/region_evidence/EUR.json`（全局覆盖 CSV、`OPTIMIZATION_LEDGER.json`、`synced_guangzhou/screen_*.csv`、`alphaforge_v4_runs/*.jsonl`）；快照边界：台账截至 2026-12-14、落盘 2026-12-22。历史指标非现行终检。
+
+### 1. 去重后的历史实测规模
+- 证据包 news 桶：2,128 条记录（QUICK 1,819 / FULL 309）；Sh≥0.80 306、Sh≥1.25 173、Double-2 0；覆盖 TOP1200/TOP2500。
+- 全局口径：`synced_guangzhou` 去重 Alpha 27,411（Sh≥1.25 3,506、Double-2 55）；台账 EFF 37 / INEFF 40；单轴父子 1,251 对（+108 / −1,069）。
+
+### 2. 高频 FULL 失败项分布（真实计数降序）
+| 失败项 | 次数 |
+|---|---:|
+| LOW_FITNESS | 237 |
+| LOW_SHARPE | 194 |
+| IS_LADDER_SHARPE | 193 |
+| LOW_SUB_UNIVERSE_SHARPE | 64 |
+| LOW_2Y_SHARPE | 59 |
+| CONCENTRATED_WEIGHT | 5 |
+
+### 3. 已验证有效/无效杠杆（台账机制，已剥离运维噪声）
+- 有效：news59（2Y 2.20–2.33）作为第 3 支高 2Y 分支融入 imb5×earn 打穿 Ladder → LL8zo9o1（Sh 2.28、SC 0.2708、PC 0.4637，EFF-54）；COUNTRY 对 news59 提效，高 2Y 高换手 ATOM 苗子 kq8GmZGd（Sh 1.50、2Y 2.20）可配 `maxTrade=ON`+tvr decay（EFF-53）。
+- 无效：news84 单字段 64 QUICK 最高 Sh 0.36（INEFF-19）；news85 72 QUICK 最高 0.55（INEFF-43）；news20/17/23/7 与 sentiment21/other553/socialmedia15 408 条 Alphas=0 初筛最高仅 0.52–0.66（INEFF-51）；news85/84/76 在 W5 0 条≥1.25（INEFF-52）；news59+risk70 簇 PC 0.8031–0.8381 拥挤（INEFF-68）；A-19/A-25 R4/4 无改善且 PC 0.80（INEFF-79）；`mws59_event_time_value` 纯 2 类融合仅 1.04/0.45（INEFF-85）。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 全局设置（证据包未给类别切片）：中性化 SUBINDUSTRY 12,308、COUNTRY 4,282、RAM 4,052、CROWDING 2,000、FAST 1,469、STATISTICAL 1,054；Decay 0 占 25,064（已记录 28,262）；Truncation 0.04/0.06/0.08 为 17,227/7,081/3,804；Universe 以 TOP1200/TOP2500 为主、TOP800 仅 8 条。
+- 类别经验倾向：news 类在 TOP1200 多以 `vec_avg`/`ts_backfill` 构第一腿并作跨集高 2Y 辅支；单字段直出命中率低；news59 需避开 risk70 拥挤簇并重核 SC/PC 碰撞。
+
+> 返回：[EUR README](README.md) · 关联：[earnings](earnings.md)、[imbalance](imbalance.md)

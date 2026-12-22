@@ -79,3 +79,25 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 独立快照补充，不改写上文。快照边界：证据包无统一 `generated_at`，以包内最新时间戳 `2026-12-15T08:40:04Z` 为参考上界；口径为 `category_stats`/优化台账聚合，失败项多标签计数，台账含跨区或跨组合条目。
+
+### 1. 去重后的历史实测规模
+- **全局覆盖与台账**：主表 TOP3000 32,273 任务（QUICK 27,055/FULL 4,120）；16 类解析 30,573；EFF 21/INEFF 28；单轴父子 263 对（14 改善/219 恶化）；`synced_guangzhou` 去重 19,118 Alpha（Sh≥1.25 582、Double-2 3）；`alphaforge_v4_runs` 0。
+- **other 本类**：解析 2,693（QUICK 2,431 / FULL 262；Sh≥0.80 161、Sh≥1.25 53；Double-2 0）。
+
+### 2. 高频 FULL 失败项分布（真实计数排序）
+- `LOW_FITNESS` 233 → `LOW_SHARPE` 233 → `LOW_2Y_SHARPE` 216 → `LOW_SUB_UNIVERSE_SHARPE` 111 → `HIGH_TURNOVER` 32 → `CONCENTRATED_WEIGHT` 16。
+
+### 3. 已验证有效/无效杠杆
+- **EFF 双类融合**：`other545` 作为 0-OS 第二类腿，与期权偏度做 `min(rank,rank)`，外接 `quantile(cauchy)` + `RAM`/`STATISTICAL`；TOP2000 RAM 的 `78vOeL8L` 为 Sh 1.78/Fit 1.75/Margin 19.3bp/SC 0.1739/PC 0.6504，TOP3000 STAT 的 `1YlvrNqW` 为 1.91/1.71/16.0bp/SC 0.2546/PC 0.6910，PC≥0.70 均为 0（EFF-82）。
+- **EFF 跨类组合线索**：台账 `EFF-90` 将 `oth566`、`close_return_quantile_1_1day`、`market_relevance_score_16`、`us_short_sale`、`mfrp` 等 0-FAIL 非期权腿做跨类融合，配 `STATISTICAL`/`RAM` + `quantile(gaussian)`；但该条指标与结论字段为空，只能作候选方向，不能视为已验证增益。
+- **INEFF 单集文本/嵌入**：`earningscall_embed` 0/48 达 0.80（maxSh 0.40、maxMgn 1.32bp），`ai_news_scores` 0/64（maxSh 0.48），`other496` 0/64（maxSh 0.56）；单集文本嵌入在默认模板下无独立 Alpha（INEFF-32）。
+- **INEFF 低命中与弱单支**：`other596` 64 条 QUICK 0 条 ≥0.80、最高 0.37（INEFF-43）；盲扫约 80 条文本/维基/治理/新入库集仅少量弱信号，`other545` 单独 Sh 0.78，但作为第二类腿可融合成功（INEFF-89 → EFF-82）。
+- **通用反例**：`tail(newval=0)` 后外包 `hump`（INEFF-01）、多轴同改（INEFF-02）、≤30d 高换手重衰减（INEFF-10）、同参 QUICK→FULL 不改数值（INEFF-33/35）均不因换类而失效。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 案例可见：`other545` 更依赖严格双类融合 + `quantile(cauchy)` + `RAM`/`STATISTICAL`；跨类组合线索用 `STATISTICAL`/`RAM` + `quantile(gaussian)`；单集嵌入/情绪类在默认模板下命中低。
+- **经验倾向，需复验**：全局队列以 `decay=0`（29,718）、`SUBINDUSTRY`（22,838）、`maxTrade=ON`（19,309）、`truncation=0.06`（19,580）、`nanHandling=OFF`（19,669）为主，属历史搜索偏好，不能外推为本类最优配置。

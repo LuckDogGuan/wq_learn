@@ -73,3 +73,22 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 口径：本页 `model` 类含 `global_seasonal_model` 等；证据包 `GLB.json`（文件快照 2026-12-22，台账最新 2026-12-15），历史观测含旧库/ARC，非平台全量；FULL 失败项为条次计数。RAM=`REVERSION_AND_MOMENTUM`；配置分布为经验倾向，需复验。
+
+### 去重后的历史实测规模
+- 本类：已解析 8,200 条（QUICK 7,863 / FULL 337）；Sh≥0.80 1,787、Sh≥1.25 844、Double-2 13；覆盖 TOP3000/TOPDIV3000。
+- 全局口径详见 [README 历史实证补充](README.md#历史回测与优化实证补充)：GLB 全局 12,257 条（QUICK 11,538 / FULL 719）；台账 EFF 23 / INEFF 21；单轴父子对照 643 对（改善 78 / 恶化 328）；`synced_guangzhou` 去重 3,730 条（Sh≥1.25 129、Double-2 1）。
+
+### 高频 FULL 失败项分布（真实计数，降序；证据包列示前 6）
+- `LOW_GLB_EMEA_SHARPE` 67 · `LOW_SHARPE` 61 · `LOW_FITNESS` 48 · `LOW_GLB_AMER_SHARPE` 42 · `LOW_SUB_UNIVERSE_SHARPE` 37 · `LOW_GLB_APAC_SHARPE` 33。
+
+### 已验证有效/无效杠杆（台账 EFF/INEFF，已剥离运维噪声）
+- 有效：单集 `global_seasonal_model` 基线 EMEA 仅 0.24（INEFF-56）；GSM 双塔（内层 subindustry、外层 COUNTRY）可达 PC 0.693（EFF-63），COUNTRY 与内层 `group_zscore(..., country)` 抬 EMEA 的跨类机制见 EFF-59/60。双塔 `min(rank,rank)` 应先剥离冗余内层 `group_zscore(subindustry/country)`（EFF-65），并以极简 2–3 算子模板替代 4 层嵌套（EFF-67）。
+- 正交与调参：`TIGER-04 group_rank(ts_regression(rank(A),rank(B),66,lag=0,rettype=0),country)` 把父相关 0.774 压至 0.1868，保持 Sh>2.0/EMEA 1.22–1.25；单轴 decay 5→10→15 呈 Sh 2.28→2.05→1.96、Fit 1.29→1.33→1.38（EFF-66）。De Morgan + RAM d=12 把 SC 0.757 压至 0.6288（EFF-72）；`signed_power(...,2.0)` + COUNTRY d=12 t=0.08 达双 2/F 2.02（EFF-77）；`tail(-0.25,0.25,0)` + RAM d=10 破 PC<0.70（EFF-78）；低 SC 骨架 RAM d=18 抬 Margin 至 10.43bp（EFF-80）。
+- 反例：同集 min/reverse-min 融合反降 Sh 1.11–1.27、EMEA 0.06–0.24（INEFF-56）；`ts_regression` `rettype=6` 残差标准差仅 Sh -0.14、EMEA 0.04、6-FAIL（INEFF-69）；`group_zscore(country*sector)` 过细使 EMEA -0.32/-0.41（INEFF-60）；COUNTRY 抬 Fitness/Margin 但 PC 0.7203–0.7321 高于 RAM 0.6860（INEFF-82）；`ts_mean(5)`/RAM d≥22 伤 EMEA（INEFF-83）。冷启动盲组合 `model239+other327`、`model170+news36`、`gsm60+other436` 缺指标，仅列低优先线索（INEFF-95）。
+
+### 配置分布观察（经验倾向，需复验）
+- 本类无单独设置分布；GLB 全局 95.9% decay=0、95.8% SUBINDUSTRY、96.7% truncation=0.06。台账有效案例多落在正 decay 5–15、COUNTRY/RAM；属稀疏探索经验倾向，需按 Universe 复验。

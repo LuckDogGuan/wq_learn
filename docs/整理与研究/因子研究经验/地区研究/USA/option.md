@@ -71,3 +71,24 @@
 - [字段历史使用](../../全局覆盖/全历史字段使用.csv)
 - [算子与骨架](../../全局覆盖/地区类别算子.csv) · [骨架](../../全局覆盖/地区类别骨架.csv)
 - [成败经验与反例](../../成败经验与反例库.md) · [实验清单](../../待验证实验清单.md)
+
+## 历史回测与优化实证补充
+
+> 独立快照补充，不改写上文。快照边界：证据包无统一 `generated_at`，以包内最新时间戳 `2026-12-15T08:40:04Z` 为参考上界；口径为 `category_stats`/优化台账聚合，失败项多标签计数，台账含跨区或跨组合条目。
+
+### 1. 去重后的历史实测规模
+- **全局覆盖与台账**：主表 TOP3000 32,273 任务（QUICK 27,055/FULL 4,120）；16 类解析 30,573；EFF 21/INEFF 28；单轴父子 263 对（14 改善/219 恶化）；`synced_guangzhou` 去重 19,118 Alpha（Sh≥1.25 582、Double-2 3）；`alphaforge_v4_runs` 0。
+- **option 本类**：解析 1,077（QUICK 1,044 / FULL 33；Sh≥0.80 171、Sh≥1.25 62；Double-2 0）。
+
+### 2. 高频 FULL 失败项分布（真实计数排序）
+- `LOW_FITNESS` 16 → `LOW_SHARPE` 16 → `LOW_2Y_SHARPE` 12 → `IS_LADDER_SHARPE` 4 → `LOW_SUB_UNIVERSE_SHARPE` 1。
+
+### 3. 已验证有效/无效杠杆
+- **EFF 双类融合**：期权偏度 `iv_call_60 - iv_put_60` 与 0-OS `other545` 严格双类融合，配 `quantile(cauchy)` + `RAM`/`STATISTICAL`；`78vOeL8L`（TOP2000 RAM）Sh 1.78/Fit 1.75/Margin 19.3bp/SC 0.1739/PC 0.6504，`1YlvrNqW`（TOP3000 STAT）Sh 1.91/Fit 1.71/Margin 16.0bp/SC 0.2546/PC 0.6910，PC≥0.70 均为 0（EFF-82）。
+- **EFF 动态分桶**：期权偏度改用动态波动率分桶 `densify(bucket(rank(ts_std_dev(returns,22)),0,1,0.2))` + `STATISTICAL` + `signed_power(2)`，PC≥0.70 从 770 压至 2、PC 0.7271、PC≥0.80 为 0、SC 0.250、Sh 1.71/Fit 1.58/Margin 17.1bp；单用尚未破 PC<0.70，需再叠加双类融合或 `quantile`（EFF-84）。
+- **INEFF 无方向/高换手**：`expected_move` 0/64（max 0.76），纯期权绝对预期振幅无方向性，不宜作独立主信号（INEFF-05）；`option_chart_model` 虽 maxSh 1.41，但换手 89%–105%、2Y 0.99–1.17，不宜单打（INEFF-10）。
+- **旁证与通用反例**：`other545` 单支 Sh 仅 0.78，作为第二类腿才转有效（INEFF-89 → EFF-82）；`tail(newval=0)` 后外包 `hump`（INEFF-01）、多轴同改（INEFF-02）、外层 TVR/hump（INEFF-97）与同参 FULL 数值不变（INEFF-33/35）均需规避。
+
+### 4. 配置分布观察（经验倾向，需复验）
+- 案例可见：有效路径集中于 `quantile(cauchy)`/`RAM`/`STATISTICAL`、动态波动率分桶、`signed_power(2)` 与严格双类融合；原始期权单集易在 `LOW_FITNESS`/`LOW_SHARPE`/`LOW_2Y_SHARPE` 失败。
+- **经验倾向，需复验**：全局队列以 `decay=0`（29,718）、`SUBINDUSTRY`（22,838）、`maxTrade=ON`（19,309）、`truncation=0.06`（19,580）、`nanHandling=OFF`（19,669）为主，属历史搜索偏好，不代表期权类最优。
