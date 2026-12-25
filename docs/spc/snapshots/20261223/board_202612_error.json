@@ -1,0 +1,5 @@
+{
+  "observed_at_bjt": "2026-12-23T09:50:51.818236+08:00",
+  "board": "202612",
+  "error": "GET https://api.worldquantbrain.com/consultant/boards/spc failed with HTTP 504 at offset=0"
+}
