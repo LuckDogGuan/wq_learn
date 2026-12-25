@@ -1,0 +1,300 @@
+{
+  "schema_version": "underutilized_curated_templates_v1",
+  "updated_at": "2026-12-23",
+  "allowed_regions": [
+    "EUR",
+    "USA",
+    "GBR",
+    "GLB",
+    "ASI"
+  ],
+  "daily_benchmark_sims": 5000,
+  "daily_hard_cap": null,
+  "unlimited_daily_run": true,
+  "counts_against_daily_quota": false,
+  "priority_tier": "LOW",
+  "default_templates_per_field": 8,
+  "backfill_policy": {
+    "fast_categories": {
+      "categories": [
+        "model",
+        "pv",
+        "news",
+        "sentiment",
+        "socialmedia",
+        "option",
+        "imbalance",
+        "risk",
+        "other",
+        "shortinterest"
+      ],
+      "backfill_days": 21
+    },
+    "slow_categories": {
+      "categories": [
+        "fundamental",
+        "earnings",
+        "analyst",
+        "insiders",
+        "institutions",
+        "macro",
+        "broker"
+      ],
+      "backfill_days": 66
+    },
+    "vector_wrapper": "vec_avg({fid})",
+    "matrix_wrapper": "{fid}"
+  },
+  "regions": {
+    "EUR": [
+      {
+        "id": "UU-EUR-01",
+        "family": "smooth_level",
+        "fmt": "group_zscore(ts_decay_linear({x}, 10), country)",
+        "rationale": "EUR 纯国别 10 日线性衰减标准化（REG-EUR-05 基因），去双平滑与稀疏网格噪声"
+      },
+      {
+        "id": "UU-EUR-02",
+        "family": "smooth_level",
+        "fmt": "group_zscore(ts_mean({x}, 22), subindustry)",
+        "rationale": "EUR Stage-1/2 GOOD 榜首骨架（R1-671ffc575acd），月度平滑细分行业标准化"
+      },
+      {
+        "id": "UU-EUR-03",
+        "family": "ts_norm",
+        "fmt": "group_zscore(ts_rank({x}, 126), group_cartesian_product(country, industry))",
+        "rationale": "EUR A/B 实测修正骨架（REG-EUR-06），保留 126 日时序分位与国别×行业幅值优势"
+      },
+      {
+        "id": "UU-EUR-04",
+        "family": "ts_norm",
+        "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)",
+        "rationale": "EUR GOOD 池中期均值偏离细分行业排序（R1-7de0cbb25b20），稳健捕捉截面漂移"
+      },
+      {
+        "id": "UU-EUR-05",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_decay_linear({x}, 10), group_cartesian_product(country, industry)), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加国别×行业 10 日衰减排序，兼顾低 PC 与高 Margin"
+      },
+      {
+        "id": "UU-EUR-06",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_zscore({x}, 66), country), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加纯国别 66 日标准化排序，隔离欧洲多国宏观偏移并压低 PC"
+      },
+      {
+        "id": "UU-EUR-07",
+        "family": "nonlinear_scale",
+        "fmt": "signed_power(group_zscore(ts_zscore({x}, 66), group_cartesian_product(country, industry)), 0.5)",
+        "rationale": "REG-EUR-04 零中心对称凹变换，压缩国别×行业 66 日标准化极端尾部"
+      },
+      {
+        "id": "UU-EUR-08",
+        "family": "momentum_reversion",
+        "fmt": "reverse(group_zscore(ts_delta({x}, 22), subindustry))",
+        "rationale": "EUR 细分行业 22 日月度变化反转探针，与水平/趋势类骨架互补检验方向性"
+      }
+    ],
+    "USA": [
+      {
+        "id": "UU-USA-01",
+        "family": "smooth_level",
+        "fmt": "group_neutralize(ts_decay_linear({x}, 10), subindustry)",
+        "rationale": "USA 深度 3000 股细分行业 10 日线性衰减中性化（GOOD 池 R1-7b66bd1fc394）"
+      },
+      {
+        "id": "UU-USA-02",
+        "family": "smooth_level",
+        "fmt": "group_zscore(ts_mean({x}, 5), subindustry)",
+        "rationale": "USA 5 日短窗均值细分行业标准化（GOOD 池 R1-unv-tsm5-gz-sub），响应快且无冗余 country 开销"
+      },
+      {
+        "id": "UU-USA-03",
+        "family": "ts_norm",
+        "fmt": "group_scale(ts_zscore({x}, 66), subindustry)",
+        "rationale": "USA 细分行业 66 日 zscore 缩放（GOOD 池 R1-unv-gscale-z66-sub），保留强信号幅值"
+      },
+      {
+        "id": "UU-USA-04",
+        "family": "ts_norm",
+        "fmt": "group_rank(ts_av_diff({x}, 66), subindustry)",
+        "rationale": "USA 细分行业 66 日均值偏离排序，捕捉中期基本面与预期漂移"
+      },
+      {
+        "id": "UU-USA-05",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_decay_linear({x}, 10), subindustry), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加细分行业 10 日衰减排序，降低美股拥挤 PC 并提升 Margin"
+      },
+      {
+        "id": "UU-USA-06",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_zscore({x}, 66), industry), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加行业 66 日标准化排序，提供中频稳健高斯权重"
+      },
+      {
+        "id": "UU-USA-07",
+        "family": "nonlinear_scale",
+        "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), subindustry), 0.5)",
+        "rationale": "GOOD 池 R1-unv-sp05-dec10-sub 凹幂变换，抑制美股细分行业单股肥尾"
+      },
+      {
+        "id": "UU-USA-08",
+        "family": "momentum_reversion",
+        "fmt": "reverse(group_scale(ts_zscore(ts_delta({x}, 5), 20), subindustry))",
+        "rationale": "适配 SPC-NEW-USA-01 的 5 日速度 20 日波动归一化反转探针，覆盖短窗均值回归"
+      }
+    ],
+    "GBR": [
+      {
+        "id": "UU-GBR-01",
+        "family": "smooth_level",
+        "fmt": "group_zscore(ts_decay_linear({x}, 10), industry)",
+        "rationale": "GBR 700 股紧凑单国市场行业 10 日衰减标准化，避开窄 subindustry 桶与冗余 country"
+      },
+      {
+        "id": "UU-GBR-02",
+        "family": "smooth_level",
+        "fmt": "group_zscore(winsorize(ts_mean({x}, 10), std=3), sector)",
+        "rationale": "SPC-IMP-06 实测优胜骨架，大类 sector + 3std 截尾适配英国集中股息/金融结构"
+      },
+      {
+        "id": "UU-GBR-03",
+        "family": "ts_norm",
+        "fmt": "group_neutralize(ts_zscore({x}, 66), industry)",
+        "rationale": "GOOD 池 R1-unv-gneut-z66-ind 行业中性化 66 日 zscore，保持英国行业截面稳定性"
+      },
+      {
+        "id": "UU-GBR-04",
+        "family": "ts_norm",
+        "fmt": "group_neutralize(ts_rank({x}, 126), sector)",
+        "rationale": "REG-GBR-03 半年时序分位大类行业中性化，稳定 700 股截面宽度"
+      },
+      {
+        "id": "UU-GBR-05",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_decay_linear({x}, 10), industry), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加行业 10 日衰减排序，改善 GBR PC 与 Margin 表现"
+      },
+      {
+        "id": "UU-GBR-06",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_zscore({x}, 66), sector), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加 sector 66 日标准化排序，提供广口径平滑尾部权重"
+      },
+      {
+        "id": "UU-GBR-07",
+        "family": "nonlinear_scale",
+        "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), industry), 0.5)",
+        "rationale": "REG-GBR-02 行业 10 日衰减凹幂压缩尾部，降低英国大市值权重偏斜"
+      },
+      {
+        "id": "UU-GBR-08",
+        "family": "momentum_reversion",
+        "fmt": "reverse(group_neutralize(ts_zscore(ts_delta({x}, 5), 20), sector))",
+        "rationale": "适配 SPC-IMP-02 的 5 日速度 sector 反转探针，检验短窗反转与方向性"
+      }
+    ],
+    "GLB": [
+      {
+        "id": "UU-GLB-01",
+        "family": "smooth_level",
+        "fmt": "group_zscore(ts_decay_linear({x}, 10), sector)",
+        "rationale": "GLB 实测冠军骨架（REG-GLB-03，21.5% >=1.25），轻量 sector 10 日衰减零网格超时"
+      },
+      {
+        "id": "UU-GLB-02",
+        "family": "smooth_level",
+        "fmt": "group_zscore(winsorize(ts_mean({x}, 10), std=3), sector)",
+        "rationale": "GLB 实测优胜骨架（SPC-IMP-06，19.0% >=1.25），前置 3std 截尾抑跨国极值"
+      },
+      {
+        "id": "UU-GLB-03",
+        "family": "ts_norm",
+        "fmt": "group_neutralize(ts_zscore({x}, 66), country)",
+        "rationale": "REG-GLB-05 纯国别 66 日标准化剥离 40+ 国别宏观与汇率偏移，括号深度 <= 4"
+      },
+      {
+        "id": "UU-GLB-04",
+        "family": "ts_norm",
+        "fmt": "group_rank(ts_av_diff({x}, 66), sector)",
+        "rationale": "REG-GLB-02 轻量全球大类行业 66 日均值偏离排序，低负载捕捉中期漂移"
+      },
+      {
+        "id": "UU-GLB-05",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_decay_linear({x}, 10), sector), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加全球 sector 10 日衰减排序，括号深度 3 满足 GLB 轻量化硬约束"
+      },
+      {
+        "id": "UU-GLB-06",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_zscore({x}, 66), country), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加国别内 66 日标准化排序，括号深度 3 兼顾汇率隔离与低 PC"
+      },
+      {
+        "id": "UU-GLB-07",
+        "family": "nonlinear_scale",
+        "fmt": "group_scale(ts_decay_linear({x}, 10), sector)",
+        "rationale": "GLB 极简 10 日衰减 sector 缩放，保留强信号幅值且无 country*industry 算力爆炸"
+      },
+      {
+        "id": "UU-GLB-08",
+        "family": "momentum_reversion",
+        "fmt": "reverse(group_neutralize(ts_zscore(ts_delta({x}, 5), 20), sector))",
+        "rationale": "GLB 5 日速度 20 日归一化 sector 反转探针（括号深度恰好 4），检验短窗反转效应"
+      }
+    ],
+    "ASI": [
+      {
+        "id": "UU-ASI-01",
+        "family": "smooth_level",
+        "fmt": "group_neutralize(ts_decay_linear({x}, 10), country)",
+        "rationale": "REG-ASI-01 亚太纯国别 10 日衰减剥离，消除日韩台港澳汇率与市场制度差"
+      },
+      {
+        "id": "UU-ASI-02",
+        "family": "smooth_level",
+        "fmt": "winsorize(group_zscore(ts_decay_linear({x}, 10), country), std=3)",
+        "rationale": "REG-ASI-03 亚太实测优胜骨架（14.3% 命中），国别内 10 日衰减 3std 截尾且零 hump"
+      },
+      {
+        "id": "UU-ASI-03",
+        "family": "ts_norm",
+        "fmt": "group_rank(ts_zscore({x}, 66), group_cartesian_product(country, sector))",
+        "rationale": "REG-ASI-02 亚太实测优胜骨架（11.8% 命中），国别×sector 兼顾汇率隔离与桶容量"
+      },
+      {
+        "id": "UU-ASI-04",
+        "family": "ts_norm",
+        "fmt": "group_rank(ts_av_diff({x}, 66), group_cartesian_product(country, sector))",
+        "rationale": "REG-ASI-04 国别×sector 66 日均值偏离排序，稳健捕捉亚太跨市场漂移"
+      },
+      {
+        "id": "UU-ASI-05",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_decay_linear({x}, 10), country), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加国别内 10 日衰减排序，低 PC 高 Margin 且严格不含 hump"
+      },
+      {
+        "id": "UU-ASI-06",
+        "family": "gaussian_quantile",
+        "fmt": "quantile(group_rank(ts_zscore({x}, 66), group_cartesian_product(country, sector)), driver=\"gaussian\")",
+        "rationale": "EFF-113 高斯分位映射叠加国别×sector 66 日标准化排序，隔离汇率与行业双暴露"
+      },
+      {
+        "id": "UU-ASI-07",
+        "family": "nonlinear_scale",
+        "fmt": "signed_power(group_zscore(ts_decay_linear({x}, 10), sector), 0.5)",
+        "rationale": "亚太 sector 10 日衰减凹幂变换，抑制散户肥尾且零 hump、零稀疏 country*subindustry"
+      },
+      {
+        "id": "UU-ASI-08",
+        "family": "momentum_reversion",
+        "fmt": "reverse(group_scale(ts_zscore(ts_delta({x}, 5), 20), sector))",
+        "rationale": "适配 SPC-NEW-ASI-01 的 5 日速度 sector 反转探针，严格不含 hump"
+      }
+    ]
+  }
+}

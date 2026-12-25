@@ -819,7 +819,7 @@ def build_startup_handoff() -> dict[str, Any]:
         ],
         "latest_cases": {
             kind: [
-                {"case_id": case["case_id"], "verdict": _compact_case_verdict(case.get("verdict"))}
+                {"case_id": case.get("case_id") or case.get("id", ""), "verdict": _compact_case_verdict(case.get("verdict") or case.get("lesson"))}
                 for case in ledger[kind][-3:]
             ]
             for kind in ("effective_cases", "ineffective_cases")

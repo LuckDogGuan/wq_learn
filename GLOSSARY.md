@@ -7,6 +7,7 @@ Domain terms for this WorldQuant BRAIN D1 research repo (`AGENTS.md` is authorit
 - **Stage 1–4**: Wide screen -> light tuning -> single-axis refinement -> correlation & delivery.
 - **Dual-branch**: `min(rank(A), rank(B))` / `reverse(min(...))`.
 - **SC / PC**: Self-correlation (`< 0.65`) and production correlation (`< 0.70`).
+- **Unlit / Lit Pyramid Tower（未点亮塔口径铁律）**: A pyramid cell `(region, delay, category)` is **lit ONLY when `alphaCount >= 3`**. Counts `0`, `1`, and `2` (`count < 3`) are ALL **unlit** (`未点亮塔`) and eligible for tower-lighting priority (`2/3` = 1 away, `1/3` = 2 away, `0/3` = 3 away). Never treat `1/3` or `2/3` as lit!
 - **Margin (bp)**: Delivery tie-breaker when all gates pass.
 - **`Useful` / `SC_PASS` / `PPA_Useful`**: Delivery tags (`Useful` = all pass + highest Margin; `SC_PASS` = RA 0-FAIL + SC pass, PC >= 0.70 or cluster runner-up).
 - **`PENDING_RECONCILE` / `RESULTS_UNOBSERVED`**: Unconfirmed platform answer after transient error / 1 read-only check.

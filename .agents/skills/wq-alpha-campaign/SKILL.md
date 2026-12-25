@@ -59,7 +59,8 @@ description: 编排 WorldQuant BRAIN D1 Alpha 整轮作战：库存扫查、盲�
 | `1-FAIL` | 仅 1 项 check 失败且其余指标有余量 | 走下方 1-FIX 单轴菜单，每因子只改 1 个杠杆 | 换 2 个杠杆仍失败或触发新失败 |
 | `0-FAIL` 提质 | 0-FAIL 且 0-BLOCK_WARN（阻塞 Warning 视同 FAIL） | 向 Double-2/高 Margin/未点亮金字塔/更低相关提质，仍走先减后加 | 提质导致 0-FAIL 丢失则回退母本 |
 
-- 优先级：**高收益近线**（高 Margin、仅差一项）与**未点亮金字塔**（按平台当前金字塔分布实时读取，不写死名单）优先分配精修轮次与预算。
+- 优先级：**高收益近线**（高 Margin、仅差一项）与**未点亮金字塔**（**铁律：未点亮塔 = 当前已提交数量 `< 3`，即 `0 / 1 / 2` 条均不算点亮，仅 `>= 3` 条才算点亮**；按平台 `/users/self/activities/pyramid-alphas` 实时读取，优先冲刺 `2/3` 仅差 1 条点亮与高倍率 `1/3`、`0/3` 塔格，不写死名单）优先分配精修轮次与预算。
+- **各地区双档 Margin 纪律**（SSOT 见 `AGENTS.md` 与 `goal/run_config.json` 的 `regional_margin_two_tier_policy`，**不阻断自动化回测**）：优化与交付排序优先追求各地区常规主力 Margin（`USA>=10bp`、`EUR>=12bp`、`GLB/GBR/DEU/HKG/JPN/KOR/TWN>=12–15bp`、`ASI/IND>=15bp` 且 `IND` 控低换手，换手优先 `5%–20%`），并按本地已验单轴杠杆（`signed_power(quantile(gaussian))`、有界外层 `ts_target_tvr_decay/hump`、`tail`、非 ASI 温和 `hump`、`FAST/COUNTRY`、粗网格 `decay`）提 Margin；但凡 `FULL 0-FAIL + SC<=0.60 + PC<0.70` 命中未点亮塔而 Margin 低于成本底线（`USA 6bp / EUR·GLB·GBR·小国 10bp / ASI 12bp / IND 15bp`）者**一律保留不弃**，标明 `LOW_MARGIN_TOWER_ONLY` 作点塔专用并可视预算做单轴提 Margin 精修。
 - **硬门槛门禁纪律**：硬门槛（Sharpe/Fitness/TVR/Sub-universe/2Y/SC/PC）只作分档门禁而非加权评分项；新字段/新结构探针必须内置 1 条阳性对照（阳性对照正常时零通过才判假设弱）；小样本停跑仅作临时降级，停用须绑定精确作用域（Region/Universe/Delay/Field/Method）。
 - **ASI 三项独立稳健检查**：Robust Sharpe、Robust Returns 与 Japan Sub-market Sharpe 须按具体失败项分流，不得笼统归为 Robust 失败。
 - FULL 0-FAIL 是终检口径；QUICK 在严格同参时可作无偏预筛，不得当交付依据；近线门槛一律用平台原始浮点精度判定。

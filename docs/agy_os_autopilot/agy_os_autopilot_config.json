@@ -33,14 +33,15 @@
       "trigger": "当 dsh-opencode-go 额度不足/限流或需要大批量并发核验时，先探测 127.0.0.1:7863/v1 存活后动态切换至该本地端点，绝不将密钥写入仓库。"
     }
   },
-  "updated_at": "2026-12-08T16:25:00+08:00",
+  "updated_at": "2026-12-23T17:05:00+08:00",
   "controller": {
     "runtime": "agy_exe_cli_only",
     "desktop_app_allowed": false,
     "desktop_app_block_message": "【无法在 Antigravity 桌面版启动】路线 ⑦ 仅支持通过 agy.exe CLI / Windows 计划任务运行，桌面版不支持全自动压缩与无头换代，已禁止桌面版直接启动。",
     "cli_launcher": "scripts/ops/launch_agy_autopilot.py",
     "windows_scheduler_script": "scripts/ops/run_agy_autopilot_scheduled.ps1",
-    "windows_scheduled_tasks": ["WQ_AGY_Autopilot_0810", "WQ_AGY_Autopilot_1310", "WQ_AGY_Autopilot_1910"],
+    "windows_scheduled_tasks": ["WQ_AGY_Autopilot_1200"],
+    "disabled_scheduled_tasks": ["WQ_AGY_Autopilot_0810", "WQ_AGY_Autopilot_1910"],
     "default_model": "gemini-4-neon-high",
     "verify_model": "gemini-4-neon-low",
     "agent_mode": "auto",
@@ -67,8 +68,11 @@
   "job_os_integration": {
     "control_cli": "scripts/ops/wq_os_ctl.py",
     "multi_region_mix": true,
-    "region_pool": ["EUR", "USA", "GLB", "ASI"],
-    "suspended_small_regions_until_combine_positive": ["IND", "GBR"],
+    "region_pool": ["EUR", "USA", "GBR", "GLB", "ASI"],
+    "no_new_region_without_user_instruction": true,
+    "screening_recent_2m_only": true,
+    "backtest_all_qualifying_not_top1_only": true,
+    "suspended_small_regions_until_combine_positive": ["IND"],
     "daily_hard_cap": 4800,
     "max_slots": 4,
     "glb_mix_thread_cap": 1,
@@ -76,11 +80,25 @@
     "theme_share": {
       "active_theme_id": "GLB_TOPDIV3000_20261207",
       "daily_ratio": 0.55,
-      "min_runway_days": 2.0,
-      "refill_trigger_days": 2.5
+      "min_runway_days": 7.0,
+      "refill_trigger_days": 7.0
     },
-    "daily_inspect_cron_cst": "10 8,13,19 * * *",
-    "rationale": "遵循 BRAIN Tips 007（Combine 未达标前先打牢 USA/GLB/EUR/ASI 四大主地区底盘，暂停小地区 IND/GBR 的 S12 扩容）：在 4 槽内按 GLB/TOPDIV3000（3x 主题）+ EUR/TOP1200 + USA/TOP3000 混跑打满 4,800 日额，兼顾当期主题与大区底盘厚度。"
+    "daily_inspect_cron_cst": "0 12 * * *",
+    "underutilized_policy": {
+      "reference_catalog": "docs/data大师-游戏王版-1220.xlsx",
+      "screener_module": "wq_research_v2/src/wq_research_v2/underutilized_screener.py",
+      "template_pack": "wq_research_v2/config/underutilized_templates.json",
+      "curated_quality_screening_required": true,
+      "counts_against_daily_quota": false,
+      "daily_benchmark_sims": 5000,
+      "daily_hard_cap": null,
+      "unlimited_daily_run": true,
+      "priority_tier": "LOW",
+      "default_priority": 90,
+      "templates_per_field": 8,
+      "rule": "underutilized 字段经高质量精选（不盲跑全量），不在常规日常回测额度内，以每日约 5,000 条为规划基准但不限制每日实际运行上限，统一低优先级排班（priority=90, ROLL-99-UNDER-*），严禁挤占常规 S34/S12 队列。"
+    },
+    "rationale": "严格锁定 EUR/USA/GBR/GLB/ASI 五区（未经用户明确说明严禁开启其他新区域），4 槽多区混跑兼顾 GLB/TOPDIV3000 主题与五区未亮塔全类别底盘；underutilized 经精选后按 ~5,000/日基准、无日上限低优运行。"
   },
   "closed_loop_sources": {
     "huazige_wds": "WebDataScope-1.0.6/data",
