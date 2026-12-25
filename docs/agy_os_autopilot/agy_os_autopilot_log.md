@@ -387,3 +387,22 @@
     - **Job ID**：`S3-R27-USA-RSK65-ATOM-20261216` | **地区**：`USA / TOP3000` | **类型**：`S34 / FULL` | **条数**：`8` | **优先级**：`priority=1 / handoff=AUTO` | **状态**：`PENDING`（`2026-12-16T04:17:26Z`）
     - **Spec 与计划**：`docs/agy_os_autopilot/specs/20261216_usa_rsk65_atom/PLAN.md`、`S3-R27-USA-RSK65-ATOM-20261216-001.json`、`receipt.json`（SHA256 `a92223afe5b7b07f88f9b00267c93986a2ee24f8eaea172944708dee0a573335`）。
   - 严守边界：未执行任何 `pause-all`/`resume-all`/`run-pc`/`EXCLUSIVE_PC` 或线上调度改动；收到回执后立即收尾不轮询，下轮读回 `S3-R27` 8 条实测及日终终检结果。
+
+
+## 2026-12-24 12:16 CST · 常规巡检 + `ASI/MINVOL1M/other335` 未亮塔纯 ATOM 提 Margin≥15bp 冲双2入队 (`S3-R28-ASI-OTH335-MGN15-20261224`)
+
+- `[TRACK:agy_os_autopilot_v1]` **广州 JobOS 实况与分口径额度（`STANDARD_AUTONOMOUS_OPTIMIZATION`，距上次模板轮动 `23.29h`）**：
+  - **快照时间与运行态**：首检 `2026-12-24T11:59:39+08:00` → 入队前复核 `2026-12-24T12:13:57+08:00`，服务 `RUNNING`（`paused=false, max_slots=4, GLB=3×6, 其他区=4×8, multi_region_mix=true, daily_final_enabled=true`）；
+  - **分口径余额与活动**：派发余额 `dispatch_remaining = 538 → 504`（`daily_used = 4,262 → 4,296 / 4,800`, `daily_reserve = 200`, `quota_source = platform_daily_remaining`）、平台请求头当日最低余额 `api_remaining = 738 → 706`、官方活动计数 `official_activity = 6,373 → 6,439`（`fresh=true`，观测于 `2026-12-24T04:13:57Z`；本地 `stage12=7,414, stage34=188, total=7,602`）；距 `13:00 CST` 纽约换日约 `44min`；
+  - **队列深度**：总余量 `35,402` 条（`runway_days = 7.38d`, `remaining_days = 7.40d`, `refill_needed = false`），五区 S12 队列充足（USA `10,713` / GLB `10,656` [TOPDIV3000 `7,704` + TOP3000 `2,952`] / EUR `7,072` [TOP2500 `5,792` + TOP1200 `1,280`] / ASI `5,504` / GBR `1,456`），此前 `PENDING S34 = 0`；远端自动补库仍见历史报错 `refill.blocked = "list indices must be integers or slices, not str"`（严守边界未改线上调度）；`submission-plan` `2026-12-24` 为空。
+- `[TRACK:agy_os_autopilot_v1]` **终检状态与库存（正式 `READY` 与 `Useful` 预检分开汇报，双2置顶）**：
+  - **日终终检与独占 PC 状态**：`progress.daily_final = {}`（本纽约日尚未启动；账本最近记录为 `ny_day=2026-12-21`: `QUEUED=659, READY=1`）；`exclusive_pc` 挂起 `AUTO-PC-B-TOWER-W8-USA-2RXP-DZPC-20261223-000`（`WAITING_FOR_PLATFORM_DRAIN`，`platform_drain_blocker_count=11` 条历史 `ROLL-5-USA-* RESULTS_UNOBSERVED`）；
+  - **【双2 置顶 · `PC_REVIEW` / 近期 FULL】**：`npm57d9d`（GLB `2.42/2.14/21.77bp, PC=0.8184 STALE`）、`MPd1216k`（GLB `2.35/2.18/17.23bp, PC=0.8385 STALE`）；12-23 新增 ASI `le5wJ8M2`（`dl_riskfree_returns`, `4.66/3.25/9.72bp, 2Y=3.63`, 失败 `ROBUST_UNIVERSE`）与 EUR `d53Pooow`（`3.47/2.72/25.45bp`, 失败 `SUB_UNIVERSE`）；
+  - **正式 `READY = 3`（`inventory --category ready`，均 `pc.status=STALE`）**：`omRxR3d6`（GLB `2.22/1.62/14.43bp, SC=0.459, PC=0.6688`）、`XgVA7bQz`（GLB 同簇 `2.29/1.70/12.41bp, SC=0.433, PC=0.6655`）、`omRgx305`（ASI 历史已失效 `SC=0.8725`）；
+  - **`Useful` 预检标签单独汇报**：`2026-12-23` 台账 `EFF-113` 已核验 `zq2EMgG1`（`GBR/TOP700`, `imbalance5+earnings`, `Sh=1.84/Fit=1.17/Mgn=13.30bp PRIMARY/SC=0.1425/PC=0.6860`, 双 `0/3` 未亮塔 `GBR/earnings+imbalance`）打标 `Useful`；`screen_tag_sync` 近期无新自动同步；`pc-review = 32`（`READY=3, PC_REVIEW=29, HOLD=52`），`improve = 8,796`，`tower = 2,076`。
+- `[TRACK:agy_os_autopilot_v1]` **单一主卡点决策与标准入口入队（`S3-R28-ASI-OTH335-MGN15-20261224`）**：
+  - 锁定近 24 小时新涌现的未亮塔纯 ATOM 新矿 **`ASI/MINVOL1M/other335`**（`lit_pyramids.json` 确认为未亮塔 `ASI/D1/OTHER < 3`，`pyramidMultiplier=1.3×`，广州库 0 历史 PC 拥挤）：`2026-12-24 01:25–01:30 UTC` 已产出 `j2P7b8kZ`（`oth335_combined_all_region_mind`, `Sh=3.03, Fit=1.82, 2Y=2.06`, FULL **0-FAIL**）与 `wp2d5Ndp`（低拥挤 `oth335_hc_combined_all_region_mind`, `a=5,115`, FULL **0-FAIL**），`country×industry` 结构 4/4 全过 JPN/Robust/2Y，唯一主卡点为 Margin 仅 `7.22–8.25bp`（< ASI 12bp 保底 / 15bp PRIMARY）且 Fitness `1.82` 临近双2；未晋级 QUICK 水平态 `mL0v3nr6` 已达 **`3.00/2.23 [双2]`**。
+  - 复用 `EFF-109`（`ts_target_tvr_decay(0.06/0.04)`）与 `EFF-113`（`quantile(gaussian)` + 外层死区 `abs(q)>0.6` 前置防高 PC）设计 8 条纯 ATOM（`category_count=1`）单轴控制变量 FULL，经本地与广州 `ExprValidator` `8/8 ERRS=0` + `ASI.json` 元数据校验 `missing=[]` + 广州 `sim_tasks` 指纹去重 `DUPS=0` + SHA-256 一致（`d49f18a3a60dff0118cfa7d8690aa67da2edc9d1237310537ab562cc1e773f07`）四重校验后通过标准入口入队：
+    - **Job ID**：`S3-R28-ASI-OTH335-MGN15-20261224` | **地区**：`ASI / MINVOL1M` | **类型**：`S34 / FULL` | **条数**：`8` | **优先级**：`priority=1 / handoff=AUTO` | **状态**：`PENDING`（`2026-12-24T04:16:09Z`）
+    - **Spec 与计划**：`docs/agy_os_autopilot/specs/20261224_asi_oth335_mgn15/PLAN.md`、`S3-R28-ASI-OTH335-MGN15-20261224-001.json`、`receipt.json`。
+  - 严守边界：未执行 `pause-all`/`resume-all`/`run-pc`/`EXCLUSIVE_PC` 或线上调度改动；收到回执后立即结束本轮不轮询，下次巡检读回 `S3-R28` 实测结果与广州日终终检。

@@ -1,0 +1,173 @@
+{
+  "batch_id": "S3-R28-ASI-OTH335-MGN15-20261224-001",
+  "queue_type": "NORMAL",
+  "source_side": "ADMIN_ORIGINAL",
+  "simulation_mode": "FULL",
+  "region": "ASI",
+  "universe": "MINVOL1M",
+  "delay": 1,
+  "dataset_id": "other335",
+  "settings": {
+    "instrumentType": "EQUITY",
+    "region": "ASI",
+    "universe": "MINVOL1M",
+    "delay": 1,
+    "decay": 0,
+    "neutralization": "SUBINDUSTRY",
+    "truncation": 0.08,
+    "pasteurization": "ON",
+    "unitHandling": "VERIFY",
+    "nanHandling": "OFF",
+    "maxTrade": "ON",
+    "language": "FASTEXPR",
+    "visualization": false,
+    "testPeriod": "P0Y0M",
+    "simulationMode": "FULL"
+  },
+  "items": [
+    {
+      "template_id": "R28_MIND_J2P7_TVR06_SUB",
+      "expression": "ts_target_tvr_decay(winsorize(group_zscore(ts_zscore(ts_backfill(oth335_combined_all_region_mind, 21), 66), group_cartesian_product(country, industry)), std=3), lambda_min=0, lambda_max=1, target_tvr=0.06)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "j2P7b8kZ",
+      "single_changed_axis": "outer_ts_target_tvr_decay_0.06",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R28_MIND_J2P7_TVR04_SUB",
+      "expression": "ts_target_tvr_decay(winsorize(group_zscore(ts_zscore(ts_backfill(oth335_combined_all_region_mind, 21), 66), group_cartesian_product(country, industry)), std=3), lambda_min=0, lambda_max=1, target_tvr=0.04)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "j2P7b8kZ",
+      "single_changed_axis": "outer_ts_target_tvr_decay_0.04",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R28_MIND_J2P7_QDZ06_TVR06",
+      "expression": "ts_target_tvr_decay(if_else(greater(abs(quantile(winsorize(group_zscore(ts_zscore(ts_backfill(oth335_combined_all_region_mind, 21), 66), group_cartesian_product(country, industry)), std=3), driver=\"gaussian\")), 0.6), quantile(winsorize(group_zscore(ts_zscore(ts_backfill(oth335_combined_all_region_mind, 21), 66), group_cartesian_product(country, industry)), std=3), driver=\"gaussian\"), 0), lambda_min=0, lambda_max=0.95, target_tvr=0.06)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "j2P7b8kZ",
+      "single_changed_axis": "quantile_deadzone_0.6_plus_tvr_0.06",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R28_MIND_J2P7_FAST_TVR06",
+      "expression": "ts_target_tvr_decay(winsorize(group_zscore(ts_zscore(ts_backfill(oth335_combined_all_region_mind, 21), 66), group_cartesian_product(country, industry)), std=3), lambda_min=0, lambda_max=1, target_tvr=0.06)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "j2P7b8kZ",
+      "single_changed_axis": "neut_SUBINDUSTRY_to_FAST_with_tvr_0.06",
+      "settings_override": {
+        "neutralization": "FAST",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R28_MIND_J2P7_CTY_TVR06",
+      "expression": "ts_target_tvr_decay(winsorize(group_zscore(ts_zscore(ts_backfill(oth335_combined_all_region_mind, 21), 66), group_cartesian_product(country, industry)), std=3), lambda_min=0, lambda_max=1, target_tvr=0.06)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "j2P7b8kZ",
+      "single_changed_axis": "neut_SUBINDUSTRY_to_COUNTRY_with_tvr_0.06",
+      "settings_override": {
+        "neutralization": "COUNTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R28_MIND_LEVEL_CI_TVR06",
+      "expression": "ts_target_tvr_decay(winsorize(group_zscore(ts_backfill(oth335_combined_all_region_mind, 21), group_cartesian_product(country, industry)), std=3), lambda_min=0, lambda_max=1, target_tvr=0.06)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "mL0v3nr6",
+      "single_changed_axis": "level_signal_country_industry_winsorize_tvr_0.06",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R28_HCMIND_WP2D_TVR06",
+      "expression": "ts_target_tvr_decay(winsorize(group_zscore(ts_zscore(ts_backfill(oth335_hc_combined_all_region_mind, 21), 66), group_cartesian_product(country, industry)), std=3), lambda_min=0, lambda_max=1, target_tvr=0.06)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_hc_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "wp2d5Ndp",
+      "single_changed_axis": "low_crowding_hc_mind_tvr_0.06",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    },
+    {
+      "template_id": "R28_HCMIND_LEVEL_QDZ06_TVR06",
+      "expression": "ts_target_tvr_decay(if_else(greater(abs(quantile(winsorize(group_zscore(ts_backfill(oth335_hc_combined_all_region_mind, 21), group_cartesian_product(country, industry)), std=3), driver=\"gaussian\")), 0.6), quantile(winsorize(group_zscore(ts_backfill(oth335_hc_combined_all_region_mind, 21), group_cartesian_product(country, industry)), std=3), driver=\"gaussian\"), 0), lambda_min=0, lambda_max=0.95, target_tvr=0.06)",
+      "dataset_id": "other335",
+      "primary_field_id": "oth335_hc_combined_all_region_mind",
+      "source_side": "ADMIN_ORIGINAL",
+      "parent_baseline_alpha_id": "wp2d5Ndp",
+      "single_changed_axis": "low_crowding_hc_mind_level_qdz0.6_tvr_0.06",
+      "settings_override": {
+        "neutralization": "SUBINDUSTRY",
+        "decay": 0,
+        "truncation": 0.08
+      },
+      "categories": [
+        "other"
+      ],
+      "category_count": 1
+    }
+  ]
+}

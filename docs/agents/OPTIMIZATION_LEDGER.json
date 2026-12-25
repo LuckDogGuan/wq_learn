@@ -863,6 +863,189 @@
       "verdict": "EFFECTIVE（全维升级 · 两大家族同步实现 Margin 大涨 + Fitness 提升 + PC 更低！）",
       "metric_delta": "1) 家族 2 新王 6Xoqo3KJ: EUR j2PwPWr9 S=2.46/F=1.44/M=6.8bp/PC=0.5422 PASS, GLB LLmXmqdv S=1.97/F=1.04/M=5.6bp/PC=0.6321 PASS（双区 PC 全过，全面超越 mL0Amp8X 的 6.5/4.9bp 与 GLB PC=0.6629）; 2) 家族 1 新王 d537o02X: EUR d537oxo2 S=1.99/F=1.12/M=6.3bp, GLB Xgvlepex S=2.19/F=1.31/M=7.2bp/PC=0.6713 PASS（较初代 N1J6jL2p Margin +1.7/+2.4bp、GLB Fit +0.19、PC -0.015）。",
       "reusable_rule": "在 STATISTICAL 双腿 ARC 骨架中，将 vector_neut(returns, 22)（而非 66d 过慢窗口）与 tail(-0.20..-0.30, 0) + signed_power(2.5) + d=16 组合，是同时抬升 Margin（+0.7~+2.4bp）与压降 PC（-0.015~-0.031）的最稳定多算子公式。"
+    },
+    {
+      "case_id": "EFF-101",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "MPdLmQO8",
+        "qMYVOYYZ",
+        "gJgLGrOM"
+      ],
+      "verdict": "[有效]",
+      "region_dataset": "GBR/TOP700 imbalance5 + earnings (GBR/D1/EARNINGS 1.3x + GBR/D1/IMBALANCE 1.0x unlit dual-tower)",
+      "controlled_change": "1-FIX 单轴切换中性化 SECTOR -> STATISTICAL (保持 decay=0, maxTrade=ON, trunc=0.06, 表达式完全不变)",
+      "metric_delta": "MPdLmQO8 (SECTOR d=0, S=1.58/F=1.10/M=12.63bp, IS_LADDER=1.46/1.58 FAIL, SC_4Y=0.4279) -> qMYVOYYZ (STATISTICAL d=0, S=1.85/F=1.11/T=11.77%/M=7.66bp, IS_LADDER=1.67/1.61 yr8 PASS, FULL 0-FAIL & 0-BLOCK_WARN, 135-OS SC_4Y=0.1703/SC_FULL=0.1302)。 【12:21 CST 独占 PC 实测】：qMYVOYYZ PC=0.7576 FAIL (hist={'buckets': [{'min': -1.0, 'max': -0.9, 'alphas': 0}, {'min': -0.9, 'max': -0.8, 'alphas': 0}, {'min': -0.8, 'max': -0.7, 'alphas': 0}, {'min': -0.7, 'max': -0.6, 'alphas': 0}, {'min': -0.6, 'max': -0.5, 'alphas': 0}, {'min': -0.5, 'max': -0.4, 'alphas': 0}, {'min': -0.4, 'max': -0.3, 'alphas': 0}, {'min': -0.3, 'max': -0.2, 'alphas': 3}, {'min': -0.2, 'max': -0.1, 'alphas': 403}, {'min': -0.1, 'max': 0.0, 'alphas': 19318}, {'min': 0.0, 'max': 0.1, 'alphas': 87886}, {'min': 0.1, 'max': 0.2, 'alphas': 22660}, {'min': 0.2, 'max': 0.3, 'alphas': 1362}, {'min': 0.3, 'max': 0.4, 'alphas': 185}, {'min': 0.4, 'max': 0.5, 'alphas': 43}, {'min': 0.5, 'max': 0.6, 'alphas': 10}, {'min': 0.6, 'max': 0.7, 'alphas': 2}, {'min': 0.7, 'max': 0.8, 'alphas': 1}, {'min': 0.8, 'max': 0.9, 'alphas': 0}, {'min': 0.9, 'max': 1.0, 'alphas': 0}], 'non_empty_buckets': [{'min': -0.3, 'max': -0.2, 'alphas': 3}, {'min': -0.2, 'max': -0.1, 'alphas': 403}, {'min': -0.1, 'max': 0.0, 'alphas': 19318}, {'min': 0.0, 'max': 0.1, 'alphas': 87886}, {'min': 0.1, 'max': 0.2, 'alphas': 22660}, {'min': 0.2, 'max': 0.3, 'alphas': 1362}, {'min': 0.3, 'max': 0.4, 'alphas': 185}, {'min': 0.4, 'max': 0.5, 'alphas': 43}, {'min': 0.5, 'max': 0.6, 'alphas': 10}, {'min': 0.6, 'max': 0.7, 'alphas': 2}, {'min': 0.7, 'max': 0.8, 'alphas': 1}], 'alphas_ge_070': 1, 'alphas_in_070_080': 1, 'alphas_ge_080': 0, 'alphas_in_060_070': 2, 'decision': 'PC_RESCUE_NEAR_SPARSE'})，已打标 SC_PASS，需 R3 换腿去拥挤。",
+      "reusable_rule": "GBR/TOP700 上当双腿骨架仅差 IS_LADDER_SHARPE 且 SECTOR 下 SC 偏高时，优先单轴切换 STATISTICAL (d=0)——可同步拉升夏普(+0.27)、修复 8 年阶梯并大幅压低 SC(-0.26)；但该簇对 decay>0 或外层非线性敏感(d=3/5、gaussian、sp1.5 均使阶梯回落至 1.56-1.57)。"
+    },
+    {
+      "case_id": "EFF-102",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "P0YeROLq",
+        "E58xzbeJ",
+        "MPeVzXG6",
+        "78vlM5q2",
+        "QPN6gxqX",
+        "P0YK8R6M",
+        "78vlM5Xb"
+      ],
+      "verdict": "[有效]",
+      "region_dataset": "EUR/TOP2500 sentiment27 + risk60 (EUR/D1/SENTIMENT 1.4x unlit tower)",
+      "controlled_change": "先减后加两轮单轴推进：R1 剥离过度平滑与非对称 scale(1.5,0.5) (d=10->3 + quantile gaussian -> +signed_power 1.5)；R2 单轴提幂 sp=1.5->2.0/2.5 并对照切换 neut=FAST",
+      "metric_delta": "P0YeROLq (S=1.32/F=0.58/T=4.8%/M=10.06bp, SC_4Y=0.2687) -> R1 E58xzbeJ (S=1.60/F=0.79) -> MPeVzXG6 (sp1.5 STAT, S=1.74/F=0.93/M=11.38bp) -> R2 产出 4 条 FULL 0-FAIL：78vlM5Xb (sp2.0 FAST, S=1.74/F=1.17/T=6.18%/M=18.35bp, SC_4Y=0.4087) 与 78vlM5q2 (sp2.0 STAT, S=1.80/F=1.01/M=12.06bp, SC_4Y=0.1988)、QPN6gxqX (sp2.5 STAT, SC_4Y=0.1666)。 【12:21 CST 独占 PC 实测】：78vlM5Xb PC=0.6773 PASS (0-FAIL, SC_4Y=0.4087, M=18.35bp)，已打标 Useful，成功点亮 EUR/D1/SENTIMENT (1.4x)！",
+      "reusable_rule": "EUR/TOP2500 低换手(<7%，远低于 Fitness 12.5% 拐点)双腿慢信号若因 |Returns| 偏低卡 LOW_FITNESS，先剥离冗余平滑与非对称 scale，再用 signed_power(quantile(..., 'gaussian'), 2.0) 放大尾部收益，配合 FAST 可把 Margin 推升至 18bp+、配合 STATISTICAL 可将 SC 压至 <0.20。"
+    },
+    {
+      "case_id": "EFF-103",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "gJgLGVgJ"
+      ],
+      "region_dataset": "USA/TOP3000 earnings_chart_dl + us_short_sale (d53eZgNJ -> gJgLGVgJ, USA/D1/EARNINGS 1.3x)",
+      "controlled_change": "固定 0-FAIL 临界 PC 母本 d53eZgNJ (S=1.84, F=1.08, PC=0.719, SC_4Y=0.4229, STAT d=3)，单轴外加 signed_power(quantile(..., 'gaussian'), 1.5)",
+      "verdict": "[有效]",
+      "metric_delta": "保留 FULL 0-FAIL (S=1.76, F=1.04, T=12.72%, M=7.00bp)，SC_4Y 0.4229 -> 0.4080，【12:21 CST 独占 PC 实测】PC 0.719 -> 0.6960 PASS (-0.023)，已打标 Useful，成功点亮 USA/D1/EARNINGS (1.3x)！",
+      "reusable_rule": "当 USA/TOP3000 STATISTICAL 0-FAIL 候选 PC 处于 0.70-0.73 临界区时，在 quantile(..., 'gaussian') 外单轴叠加 signed_power(..., 1.5) 是最低损的精准 PC 救援杠杆（可降约 -0.020~-0.025 PC 且保住 Fitness>=1.0）。"
+    },
+    {
+      "case_id": "EFF-104",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "qMYVOYYZ",
+        "mL0l9KXp"
+      ],
+      "verdict": "[有效-指标提升/PC上行]",
+      "region_dataset": "GBR/TOP700 imb5_score + sentiment_weighting_method2 (dual unlit EARNINGS+IMBALANCE)",
+      "controlled_change": "单轴将内层 group_zscore 分组粒度从 industry 放宽至 sector (保持 STATISTICAL d=0 t=0.06)",
+      "metric_delta": "mL0l9KXp 较母本 qMYVOYYZ: Sharpe 1.85 -> 2.05 (+0.20), Fitness 1.11 -> 1.30 (+0.19), Margin 7.66bp -> 8.90bp (+1.24bp), TVR 11.77% -> 11.25%, 保持 FULL 0-FAIL 且 135-OS SC_4Y=0.1711；但独占 PC 从 0.7576 (ge70=1) 升至 0.7842 (ge70=3)。",
+      "reusable_rule": "GBR/TOP700 双腿信号放宽内层 group_zscore 至 sector 可显著抬升 Sharpe/Fitness/Margin，但会略增生产相关性；需在 mL0l9KXp 强指标余量基础上进一步叠加外层 signed_power(quantile(gaussian), 2.0..2.5) + decay/FAST/RAM 以同时压 PC<0.70 并把 Margin 抬过 GBR 12bp 主力线。"
+    },
+    {
+      "id": "EFF-105",
+      "date": "2026-12-23",
+      "region": "GBR",
+      "universe": "TOP700",
+      "parent_alpha_id": "mL0l9KXp",
+      "result_alpha_id": "XgvOaAb5",
+      "change": "Wrap bounded quantile(mL0l9KXp, driver='gaussian') with ts_target_tvr_decay(lambda_min=0, lambda_max=1, target_tvr=0.08), STAT d=0 t=0.08 mt=ON",
+      "before": "S=2.05 F=1.30 T=11.25% M=8.90bp SC=0.171 PC=0.784",
+      "after": "S=1.96 F=1.25 T=8.88% M=11.42bp (FULL 0-FAIL) SC_4Y=0.1621 SC_FULL=0.1314 (PC queued >=16:00 CST)",
+      "lesson": "ts_target_tvr_decay(0.08) outside gaussian quantile on GBR dual-branch lifted Margin +2.52bp (8.90->11.42bp, clearing GBR 10bp floor) while preserving FULL 0-FAIL & ultra-low SC=0.162 on dual 0/3 towers GBR/earnings+imbalance.",
+      "case_id": "EFF-105",
+      "verdict": "ts_target_tvr_decay(0.08) outside gaussian quantile on GBR dual-branch lifted Margin +2.52bp (8.90->11.42bp, clearing GBR 10bp floor) while preserving FULL 0-FAIL & ultra-low SC=0.162 on dual 0/3 towers GBR/earnings+imbalance."
+    },
+    {
+      "id": "EFF-106",
+      "date": "2026-12-23",
+      "region": "ASI",
+      "universe": "MINVOL1M",
+      "parent_alpha_id": "A1e7XjYW",
+      "result_alpha_id": "XgvOVrem",
+      "change": "Switch neut COUNTRY->FAST with adv20>0.50 liquidity gate on lending_fee_bid_rate (risk+pv, 2 cat), d=0 t=0.06 mt=ON",
+      "before": "A1e7XjYW COUNTRY S=1.92 F=1.78 M=59.59bp (LOW_ROBUST_UNIVERSE)",
+      "after": "XgvOVrem FAST S=2.15 F=1.87 T=9.19% M=20.52bp (ASI PRIMARY) SC_4Y=0.1744, JPN PASS, ROBUST_RET=0.0845/0.0849 (gap 0.0004), ROBUST_SHARPE=1.89/1.94",
+      "lesson": "FAST neut + adv20>0.50 on ASI lending_fee_bid_rate keeps 20.5bp PRIMARY Margin, ultra-low SC=0.174, passes JPN_SHARPE, and shrinks ROBUST_UNIVERSE gap to 0.0004 — Wave-5 tests adv20>0.55/0.60/0.65.",
+      "case_id": "EFF-106",
+      "verdict": "FAST neut + adv20>0.50 on ASI lending_fee_bid_rate keeps 20.5bp PRIMARY Margin, ultra-low SC=0.174, passes JPN_SHARPE, and shrinks ROBUST_UNIVERSE gap to 0.0004 — Wave-5 tests adv20>0.55/0.60/0.65."
+    },
+    {
+      "id": "EFF-107",
+      "date": "2026-12-23",
+      "region": "ASI",
+      "universe": "MINVOL1M",
+      "parent_alpha_id": "XgvOVrem",
+      "result_alpha_id": "1Yl2K0lQ",
+      "change": "Tighten liquidity gate adv20 > 0.50 -> 0.60 on FAST d=0 t=0.06 mt=ON lending_fee_bid_rate (risk+pv, 2 cat)",
+      "before": "XgvOVrem S=2.15 F=1.87 T=9.19% M=20.52bp (FAIL ROBUST_SHARPE 1.89/1.94 & ROBUST_RET 0.0845/0.0849)",
+      "after": "1Yl2K0lQ FULL 0-FAIL S=1.98 F=1.71 T=9.89% M=18.87bp (ASI PRIMARY) SC_4Y=0.1508 SC_FULL=0.2218 (PC queued >=16:00 CST)",
+      "lesson": "Single-axis adv20 0.50->0.60 on ASI FAST risk60 cleanly cleared BOTH ROBUST_UNIVERSE_SHARPE and ROBUST_UNIVERSE_RETURNS while preserving 18.87bp PRIMARY Margin & SC=0.151 on dual <3 towers ASI/risk+pv.",
+      "case_id": "EFF-107",
+      "verdict": "Single-axis adv20 0.50->0.60 on ASI FAST risk60 cleanly cleared BOTH ROBUST_UNIVERSE_SHARPE and ROBUST_UNIVERSE_RETURNS while preserving 18.87bp PRIMARY Margin & SC=0.151 on dual <3 towers ASI/risk+pv."
+    },
+    {
+      "id": "EFF-108",
+      "date": "2026-12-23",
+      "region": "EUR",
+      "universe": "TOP2500",
+      "parent_alpha_id": "O0rmbVZ7",
+      "result_alpha_id": "88E2YYNW",
+      "change": "Add adv20 > 0.40 liquidity gate (risk70 + pv = 2 cat) + maxTrade=ON, MARKET d=5 t=0.06 on O0rmbVZ7",
+      "before": "O0rmbVZ7 S=3.74 F=3.24 T=6.19% M=30.34bp (FAIL LOW_SUB_UNIVERSE_SHARPE 1.76/1.94)",
+      "after": "88E2YYNW FULL 0-FAIL S=2.42 F=1.81 T=4.65% M=29.98bp (EUR PRIMARY 2.5x) SC_4Y=0.4206 SC_FULL=0.3834 (PC queued >=16:00 CST)",
+      "lesson": "Adding if_else(rank(adv20)>0.40, ..., 0) to 1-category risk70 alpha cleanly resolved EUR TOP2500 SUB_UNIVERSE_SHARPE while retaining 29.98bp Margin & SC=0.421, targeting EUR/risk (2/3->3/3).",
+      "case_id": "EFF-108",
+      "verdict": "Adding if_else(rank(adv20)>0.40, ..., 0) to 1-category risk70 alpha cleanly resolved EUR TOP2500 SUB_UNIVERSE_SHARPE while retaining 29.98bp Margin & SC=0.421, targeting EUR/risk (2/3->3/3)."
+    },
+    {
+      "id": "EFF-109",
+      "date": "2026-12-23",
+      "region": "GBR",
+      "universe": "TOP700",
+      "parent_alpha_id": "XgvOaAb5",
+      "result_alpha_id": "kqWYOQn6",
+      "change": "Tighten ts_target_tvr_decay target_tvr 0.08 -> 0.06 outside gaussian quantile on mL0l9KXp, STAT d=0 t=0.08",
+      "before": "XgvOaAb5 S=1.96 F=1.25 T=8.88% M=11.42bp (GBR FLOOR) SC=0.1621",
+      "after": "kqWYOQn6 FULL 0-FAIL S=1.90 F=1.20 T=7.57% M=13.15bp (GBR PRIMARY >=12bp!) SC_4Y=0.1595 SC_FULL=0.1324",
+      "lesson": "Tightening target_tvr 0.08->0.06 lifted Margin +1.73bp into GBR PRIMARY (>=12bp) while preserving FULL 0-FAIL & SC=0.160 on dual 0/3 towers GBR/earnings+imbalance.",
+      "case_id": "EFF-109",
+      "verdict": "Tightening target_tvr 0.08->0.06 lifted Margin +1.73bp into GBR PRIMARY (>=12bp) while preserving FULL 0-FAIL & SC=0.160 on dual 0/3 towers GBR/earnings+imbalance."
+    },
+    {
+      "id": "EFF-110",
+      "date": "2026-12-23",
+      "region": "USA",
+      "universe": "TOP3000",
+      "parent_alpha_id": "WjoK9eRj",
+      "result_alpha_id": "O0M2VA6Y",
+      "change": "Switch neutralization REVERSION_AND_MOMENTUM -> STATISTICAL (d=10 t=0.08 mt=ON) on WjoK9eRj (earnings+other)",
+      "before": "WjoK9eRj S=1.78 F=1.49 T=12.38% M=14.20bp SC_4Y=0.6414 (above 0.60 SC cap)",
+      "after": "O0M2VA6Y FULL 0-FAIL S=2.16 (+0.38) F=1.41 T=11.80% M=9.03bp (USA FLOOR) SC_4Y=0.4948 (-0.147!) SC_FULL=0.4128",
+      "lesson": "RAM->STATISTICAL neut switch on USA earnings+other slashed SC_4Y by -0.147 (0.641->0.495) and boosted Sharpe +0.38 to 2.16 while preserving FULL 0-FAIL & 9.03bp Margin.",
+      "case_id": "EFF-110",
+      "verdict": "RAM->STATISTICAL neut switch on USA earnings+other slashed SC_4Y by -0.147 (0.641->0.495) and boosted Sharpe +0.38 to 2.16 while preserving FULL 0-FAIL & 9.03bp Margin."
+    },
+    {
+      "id": "EFF-111",
+      "date": "2026-12-23",
+      "region": "EUR",
+      "universe": "TOP2500",
+      "parent_alpha_id": "vRpo66G3",
+      "result_alpha_id": "O0M2jdjY",
+      "change": "Add if_else(rank(adv20) > 0.25, ..., 0) liquidity gate on vRpo66G3 (rsk70 + short_interest_europe, FAST d=5 t=0.08 mt=ON; risk+pv 2 cat)",
+      "before": "vRpo66G3 S=3.44 F=2.59 T=4.85% M=29.33bp (FAIL LOW_SUB_UNIVERSE_SHARPE=1.74/1.79)",
+      "after": "O0M2jdjY FULL 0-FAIL [DOUBLE-2] S=3.07 F=2.30 T=5.13% M=27.30bp (EUR PRIMARY) SC_4Y=0.3992 SC_FULL=0.3898 (vs 78vlM5Xb +0.1143; PC queued >=16:01 CST); backup j2PMJkJo adv20>0.30 S=2.85 F=2.08 M=25.40bp SC_4Y=0.4024",
+      "lesson": "Minimal adv20>0.25 gate on EUR FAST risk70+short_interest resolved narrow SUB_UNIVERSE_SHARPE miss (1.74->PASS) while preserving DOUBLE-2 (3.07/2.30), 27.30bp PRIMARY Margin, and SC_4Y=0.399 to light EUR/risk (2/3->3/3).",
+      "case_id": "EFF-111",
+      "verdict": "Minimal adv20>0.25 gate on EUR FAST risk70+short_interest resolved narrow SUB_UNIVERSE_SHARPE miss (1.74->PASS) while preserving DOUBLE-2 (3.07/2.30), 27.30bp PRIMARY Margin, and SC_4Y=0.399 to light EUR/risk (2/3->3/3)."
+    },
+    {
+      "id": "EFF-112",
+      "date": "2026-12-23",
+      "region": "ASI",
+      "universe": "MINVOL1M",
+      "parent_alpha_id": "1Yl2K0lQ",
+      "result_alpha_id": "VkmRLdvY",
+      "change": "Slightly relax liquidity gate adv20 > 0.60 -> 0.58 (FAST d=0 t=0.06 mt=ON) on lending_fee_bid_rate (ASI/risk 0/3 + pv 1/3)",
+      "before": "1Yl2K0lQ FULL 0-FAIL S=1.98 F=1.71 T=9.89% M=18.87bp SC_4Y=0.1508",
+      "after": "VkmRLdvY FULL 0-FAIL S=2.08 F=1.83 T=9.74% M=19.87bp (ASI PRIMARY) SC_4Y=0.1562 SC_FULL=0.2248 (PC queued >=16:01 CST); gJg05W6e t=0.08 identical S=2.08 F=1.83 M=19.81bp",
+      "lesson": "Fine-tuning adv20 0.60->0.58 on ASI FAST risk60 lifted Sharpe +0.10 (1.98->2.08), Fitness +0.12 (1.71->1.83), and Margin +1.00bp (18.87->19.87bp) while keeping FULL 0-FAIL and SC_4Y=0.156 on dual <3 towers ASI/risk+pv.",
+      "case_id": "EFF-112",
+      "verdict": "Fine-tuning adv20 0.60->0.58 on ASI FAST risk60 lifted Sharpe +0.10 (1.98->2.08), Fitness +0.12 (1.71->1.83), and Margin +1.00bp (18.87->19.87bp) while keeping FULL 0-FAIL and SC_4Y=0.156 on dual <3 towers ASI/risk+pv."
+    },
+    {
+      "case_id": "EFF-113",
+      "id": "EFF-113",
+      "date": "2026-12-23",
+      "region": "GBR",
+      "universe": "TOP700",
+      "parent_alpha_id": "kqWYOQn6",
+      "result_alpha_id": "zq2EMgG1",
+      "change": "Add outer dead-zone gate if_else(greater(abs(q), 0.6), q, 0) on gaussian quantile output of dual-leg min(rank(imb5_score), rank(reverse(sentiment_weighting_method2))) with ts_target_tvr_decay(0.06)",
+      "before": "S=1.84 F=1.17 TVR=7.52% M=13.15bp SC=0.160 PC=0.7314 (ge70=1, ge80=0)",
+      "after": "S=1.84 F=1.17 TVR=7.55% M=13.30bp (GBR PRIMARY) SC=0.1425 PC=0.6860 (ge70=0, ge80=0) -> PATCH Useful; double 0/3 unlit GBR/earnings(1.3x)+GBR/imbalance(1.0x)",
+      "verdict": "[有效] On PC_RESCUE_NEAR_SPARSE (ge70=1), keeping gaussian quantile intact and adding an outer dead-zone gate abs(q)>0.6 dropped PC by -0.0454 (0.7314->0.6860) while lifting Margin (13.15->13.30bp) and preserving 0-FAIL & IS_LADDER PASS, whereas stripping quantile to signed_power(x-0.5, 1.6/1.8) kept PC at 0.7277/0.7367.",
+      "lesson": "On ge70=1 near-sparse seeds, outer dead-zone abs(quantile)>0.6 breaks PC < 0.70 far more effectively than replacing quantile with signed_power."
     }
   ],
   "ineffective_cases": [
@@ -1781,6 +1964,149 @@
       "verdict": "INEFFECTIVE_FOR_SHARPE（治愈 EUR Sub-Universe 但大幅稀释 EUR 夏普至 1.32-1.66，跌破 Fitness>=1.0）",
       "metric_delta": "EUR Sharpe 2.40 -> 1.66 (adv20>0.25, Fit=0.79) -> 1.32 (adv20>0.35, Fit=0.60)，而 GLB 保持 2.21-2.26 (M=6.5-7.7bp OK)。",
       "reusable_rule": "基本面 ROE 信号在 EUR 中小盘弹性显著，强加 adv20 门控虽解 Sub-Universe 但会损毁 EUR Fitness；应改配大盘强动量腿（如 model39 -> rKNz9wod 11.4bp 2R 0-FAIL）。"
+    },
+    {
+      "case_id": "INEFF-107",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "58rGvEM5",
+        "xA2528Og",
+        "RRlPlQMd",
+        "LLm3rbPe",
+        "wp2WPw8v",
+        "omJZrwm5"
+      ],
+      "verdict": "[无效]",
+      "region_dataset": "USA/TOP3000 sentiment22 + earnings_chart_dl (58rGvEM5 2-round stop-loss)",
+      "controlled_change": "R1 对 crq1/snt22 加内层平滑(44d/10d)+外层 ts_target_tvr_decay/hump；R2 保留原始快腿仅调外层 decay=3、STAT d=5、RAM d=5",
+      "metric_delta": "母本 58rGvEM5 (S=1.64/F=0.46/T=56.4%/M=1.8bp) 经 R1 内层平滑 Sharpe 跌至 1.22-1.28 (F 最高 0.88)；R2 保留快腿加 decay=3/STAT/RAM 后 Sharpe 仍跌至 1.48/1.34/0.92，Margin 仅 1.6-2.2bp、Fitness 0.23-0.49。",
+      "reusable_rule": "USA 高换手超薄 Margin (<2bp, TVR>50%) 短周期信号若加 decay=3 即掉破 1.58 且 RAM 下崩跌至 <1.0，属纯短线反转噪音，两轮内果断止损，勿继续耗费 S34 FULL 预算。"
+    },
+    {
+      "case_id": "INEFF-108",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "vRpPGXGA",
+        "E58xzPx9",
+        "88EXJxY7",
+        "d53vzrv2"
+      ],
+      "verdict": "[无效]",
+      "region_dataset": "USA/TOP3000 earnings_chart_dl (d53eZgNJ / ZYdkbezZ PC_RESCUE Wave-1)",
+      "controlled_change": "将外层 quantile(..., driver='gaussian') 替换为 driver='cauchy'，或在 crq1 上做 SW-02 换层 / 切 neut=FAST",
+      "metric_delta": "quantile(cauchy) 使 d53eZgNJ/ZYdkbezZ Sharpe 由 1.84/1.74 崩跌至 0.32/0.62；SW-02 换层使 TVR 飙升至 30.46%、Fitness 跌至 0.60；FAST 使 Sharpe 跌至 1.43。仅 signed_power(gaussian, 1.5) (gJgLGVgJ) 保持 FULL 0-FAIL (S=1.76/F=1.04/SC=0.4080)。",
+      "reusable_rule": "对 min(rank, rank) 双腿骨架慎用 quantile(cauchy)（极易被极端值摧毁夏普）；轻度 PC_RESCUE 应优先测试 signed_power(quantile(..., 'gaussian'), 1.5) 或直接进入 R3 换腿/残差化。"
+    },
+    {
+      "case_id": "INEFF-109",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "58AN9ab6",
+        "rKN8nYnm",
+        "3qk2LErO",
+        "KP52an01",
+        "kqWYln2k",
+        "xA2EgegJ"
+      ],
+      "verdict": "[无效-满3轮止损]",
+      "region_dataset": "ASI/MINVOL1M other335 + analyst39 (58AN9ab6 R1-R3 stop-loss)",
+      "controlled_change": "R3 在 rKN8nYnm 基础上单轴扫描 tail(0.18/0.20/0.22/0.25) × decay(0/2)、trunc=0.10、neut=SLOW 与 signed_power(gaussian, 1.2)",
+      "metric_delta": "tail(0.18..0.20) (3qk2LErO/KP52an01/kqWYln2k) 虽过 RobSh/RobRet 但仍卡 LOW_ASI_JPN_SHARPE=0.81-0.85/1.00 且 Margin 仅 6.55-7.09bp；sp1.2 (xA2EgegJ) 虽提至 S=2.34/F=1.40/M=9.21bp 仍卡 JPN=0.77/1.00 与 RobSh=2.08/2.11。",
+      "reusable_rule": "ASI/MINVOL1M 信号若连续 3 轮精修仍无法同时过 JPN>=1.00 与 RobSh 且 Margin 长期卡在 6-9bp（远低于 ASI 15bp 成本线），应果断止损，转向天然高 Margin (>=15-60bp) 且已过 JPN 的 ASI 种子。"
+    },
+    {
+      "case_id": "INEFF-110",
+      "date": "2026-12-23",
+      "alpha_ids": [
+        "1Yl2EEgz",
+        "YPE9qq0q",
+        "LLm2Jxp2",
+        "9qd2L3ox",
+        "VkmRgLKV"
+      ],
+      "verdict": "[无效]",
+      "region_dataset": "EUR/TOP1200 news+inst, GBR/TOP700 anl47+news20/insiders, USA/TOP3000 option3+news81/fhp (Wave-3 cold-start FULL probes)",
+      "controlled_change": "在未经过 Stage 1-2 单腿验证的情况下直接将低拥挤蓝海字段组对送入 S34 FULL 回测（3 批共 24 条）",
+      "metric_delta": "全部 24 条 Sharpe 仅 0.09-0.93、Fitness 0.01-0.35、Margin 0.21-6.64bp，0 条过线。",
+      "reusable_rule": "S34 FULL 预算严禁直接用于未经单腿/Stage 1-2 验证的冷启动字段配对；点塔冲刺应优先挖掘平台存量中已证实 Sharpe>=1.45 且高 Margin (>=区域成本底线) 的未点亮塔强种子做单轴精修。"
+    },
+    {
+      "id": "INEFF-111",
+      "date": "2026-12-23",
+      "region": "GBR",
+      "universe": "TOP700",
+      "parent_alpha_id": "mL0l9KXp",
+      "result_alpha_id": "O0M2WXNJ / akQga976 / QPNo0p3W",
+      "change": "Outer hump(0.008) or signed_power(quantile(gaussian), 2.0/2.5) + d=3..5 on mL0l9KXp",
+      "result": "hump(0.008) crushed Sharpe 2.05->0.81; sp=2.0/2.5 lifted Margin up to 13.33bp (RAM) but broke IS_LADDER_SHARPE (1.24-1.51/1.58)",
+      "lesson": "On GBR/TOP700 dual-branch imbalance+earnings, outer hump(0.008) destroys signal and sp>=2.0 hurts recent ladder Sharpe; prefer ts_target_tvr_decay/hump(0.06-0.08) instead.",
+      "case_id": "INEFF-111",
+      "verdict": "On GBR/TOP700 dual-branch imbalance+earnings, outer hump(0.008) destroys signal and sp>=2.0 hurts recent ladder Sharpe; prefer ts_target_tvr_decay/hump(0.06-0.08) instead."
+    },
+    {
+      "id": "INEFF-112",
+      "date": "2026-12-23",
+      "region": "IND",
+      "universe": "TOP500",
+      "parent_alpha_id": "d5Y9djEg / YP8lP5Gv",
+      "result_alpha_id": "LLm2KKgL / YPE9aaNv / rKNn77Ao",
+      "change": "Neut sweep (STAT/FAST/MARKET/sector) on d5Y9djEg (imbalance+shortinterest) and adv20>0.40..0.55 on YP8lP5Gv (imbalance+pv)",
+      "result": "High Margin (19-32bp, T=5.98-7.67%) across all 8 variants, but 8/8 failed LOW_ROBUST_UNIVERSE_SHARPE=0.51-0.70/1.00",
+      "lesson": "IND/TOP500 imb5_score + max_price_increase_ratio lacks liquid-cap edge (robust Sharpe 0.51-0.70 vs 1.00 floor); stop-loss this family on IND and require inherently liquid-subset signals for IND.",
+      "case_id": "INEFF-112",
+      "verdict": "IND/TOP500 imb5_score + max_price_increase_ratio lacks liquid-cap edge (robust Sharpe 0.51-0.70 vs 1.00 floor); stop-loss this family on IND and require inherently liquid-subset signals for IND."
+    },
+    {
+      "id": "INEFF-113",
+      "date": "2026-12-23",
+      "region": "GBR",
+      "universe": "TOP700",
+      "parent_alpha_id": "omJ2NG3n / KP5eGznl",
+      "result_alpha_id": "rKNnVArm / GrK7xkMZ / ZYd1Mrjn",
+      "change": "Neut switches (STAT/FAST/RAM) and ts_zscore 66->126 on GBR model77+pv/imbalance seeds",
+      "result": "6/6 failed IS_LADDER_SHARPE (0.72-1.26/1.58)",
+      "lesson": "GBR model77 (mdl177_rvm_tw_ep_alt) has weak recent-years ladder Sharpe across all tested neutralizations; stop-loss.",
+      "case_id": "INEFF-113",
+      "verdict": "GBR model77 (mdl177_rvm_tw_ep_alt) has weak recent-years ladder Sharpe across all tested neutralizations; stop-loss."
+    },
+    {
+      "id": "INEFF-114",
+      "date": "2026-12-23",
+      "region": "EUR",
+      "universe": "TOP1200",
+      "parent_alpha_id": "58ANzxJn / d53Pooow / A1r2mmEW",
+      "result_alpha_id": "xA2EpRNm / wp2vkLZ6 / gJg0VxWO / RRlvwd7a",
+      "change": "Migrate 58ANzxJn (mdl39_d1_val_mo_sector_rank + imb5_score, EUR/imbalance 1/3) from TOP2500 to TOP1200 across FAST/COUNTRY/SECTOR/STAT d=3/5, group_backfill, and sp=1.5",
+      "result": "0/8 usable: S=0.98-1.30, F=0.39-0.73, IS_LADDER_SHARPE=-0.08..0.31/1.58 (PPA-shaped ops masked LOW_SHARPE/LOW_FITNESS/LADDER as WARNING on 6/8; gJg0VxWO with sp1.5 turned all 3 into FAIL)",
+      "lesson": "EUR mdl39+imb5 relies on TOP2500 breadth (TOP1200 collapsed recent Ladder to <=0.31); always inspect raw WARNING check values on PPA-shaped EUR alphas so masked Sharpe/Fitness/Ladder misses are never misread as 0-FAIL.",
+      "case_id": "INEFF-114",
+      "verdict": "EUR mdl39+imb5 relies on TOP2500 breadth (TOP1200 collapsed recent Ladder to <=0.31); always inspect raw WARNING check values on PPA-shaped EUR alphas so masked Sharpe/Fitness/Ladder misses are never misread as 0-FAIL."
+    },
+    {
+      "id": "INEFF-115",
+      "date": "2026-12-23",
+      "region": "MULTI (EUR/ASI/USA)",
+      "universe": "TOP2500/MINVOL1M/TOP3000",
+      "parent_alpha_id": "O0M2jdjY / VkmRLdvY / omJ2dJWE / omJAbAlm / O0M2VA6Y",
+      "result_alpha_id": "14 alphas exclusive PC observed 2026-12-23 16:02-16:04 CST",
+      "change": "Drained serial single-slot (max_slots=1) exclusive PC on Wave-5/6 adv20-gated risk/option/model/earnings champions",
+      "result": "5/7 families PC_ABANDON_CROWDED (EUR O0M2jdjY 0.8763 ge70=53, XgvOxZZx 0.8225 ge70=20; ASI VkmRLdvY 0.7694 ge70=14, 1Yl2K0lQ 0.7661 ge70=11; USA omJ2dJWE 0.8439 ge70=62, 1YlvMljR 0.8099 ge70=3, e7VAjVQJ 0.7754 ge70=67, omJAbAlm 0.7989 ge70=186, O0M2VA6Y 0.7895 ge70=2, qMYw3L5V 0.7959 ge70=869). Only 2 families hit PC_RESCUE_NEAR_SPARSE with ge70=1, ge80=0: USA E58oodWG (PC=0.7110, 7.32bp) and GBR kqWYOQn6 (PC=0.7314, 13.15bp PRIMARY; E582LkkG 0.7512 ge70=2). All 14 patched SC_PASS.",
+      "lesson": "Adding adv20 liquidity gating fixes Sub-Universe/Robust Sharpe and preserves high Margin/Double-2, but does NOT break Prod Correlation on single-leg crowded factors (EUR risk70, ASI risk60, USA IV skew). Genuine PC<0.70 requires two orthogonal alpha legs or surgical rescue on sparse ge70=1 families (E58oodWG & kqWYOQn6).",
+      "case_id": "INEFF-115",
+      "verdict": "Adding adv20 liquidity gating fixes Sub-Universe/Robust Sharpe and preserves high Margin/Double-2, but does NOT break Prod Correlation on single-leg crowded factors (EUR risk70, ASI risk60, USA IV skew). Genuine PC<0.70 requires two orthogonal alpha legs or surgical rescue on sparse ge70=1 families (E58oodWG & kqWYOQn6)."
+    },
+    {
+      "case_id": "INEFF-116",
+      "id": "INEFF-116",
+      "date": "2026-12-23",
+      "region": "MULTI_5REG",
+      "universe": "TOP3000/TOPDIV3000/TOP2500/MINVOL1M",
+      "parent_alpha_id": "E58oodWG/MPe9o9wM/5REG_SCREEN",
+      "result_alpha_id": "W7-USA(0/8)/W7-GLB(0/6)/W3-GLB(0/6)/5REG-PC",
+      "change": "Wave-7 stripping quantile to signed_power(x-0.5, 1.6..2.0) on USA E58oodWG & GLB MPe9o9wM; W3-GLB news36 on TOPDIV3000; 5-region exclusive PC on qMYbWkLK/E583d8pm/6XZ5QzvO/kqWYMp6g/gJg05W6e/d53eeG52",
+      "result": "W7-USA 0/8 (Fitness 0.65-0.95); W7-GLB MPe9 0/6 (all failed ONLY LOW_GLB_EMEA_SHARPE=0.92-0.99); W3-GLB news36 0/6 (S=0.11-0.87); PC crowded stops: qMYbWkLK=0.8822(ge70=789), E583d8pm=0.7927(ge70=2), 6XZ5QzvO=0.8576(ge70=12), kqWYMp6g=0.8659(ge70=37), gJg05W6e=0.7694(ge70=14); d53eeG52=0.7129(ge70=1 near-sparse)",
+      "verdict": "[无效] Stripping gaussian quantile hurts Fitness/EMEA on E58oodWG & MPe9o9wM (keep quantile + apply dead-zone abs(q)>0.6 per EFF-113); USA IV60/IV120, EUR risk70, ASI lending_fee, USA soc16+earn are production-crowded (PC 0.77-0.88) and stopped.",
+      "lesson": "Do not strip quantile on seeds that rely on it for Fitness/EMEA; stop crowded single-leg IV/risk70/lending_fee families and push Route 7 multi-category exploration in EUR/USA/GBR/GLB/ASI."
     }
   ]
 }
