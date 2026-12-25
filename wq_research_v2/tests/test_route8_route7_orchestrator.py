@@ -299,3 +299,28 @@ def test_systemd_templates_and_orchestrator_guardrails():
         if isinstance(node, ast.Call):
             name = getattr(node.func, "id", getattr(node.func, "attr", ""))
             assert name not in {"patch", "submit_alpha", "_post_planned_alpha_once"}
+
+
+def test_inspect_route7_drain_ignores_stale_historical_submitted_rows(tmp_path: Path):
+    db_path = tmp_path / "wq_v2_stale.db"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("CREATE TABLE sim_tasks (task_id TEXT PRIMARY KEY, status TEXT, submitted_at_utc TEXT)")
+        # 2 ancient orphaned rows (19 days old) + 1 fresh row (5 min old)
+        conn.execute("INSERT INTO sim_tasks VALUES ('old_1', 'SUBMITTED', '2026-12-03T06:51:57+00:00')")
+        conn.execute("INSERT INTO sim_tasks VALUES ('old_2', 'PENDING_RECONCILE', '2026-12-04T06:51:57+00:00')")
+        conn.execute("INSERT INTO sim_tasks VALUES ('fresh_1', 'SUBMITTED', '2026-12-22T04:55:00+00:00')")
+        conn.commit()
+    now_ref = datetime(2026, 12, 22, 5, 0, 0, tzinfo=timezone.utc)
+    r1 = orch.inspect_route7_drain(db_path, now_utc=now_ref, stale_in_flight_sec=7200)
+    assert r1["ok"] is False
+    assert r1["in_flight"] == 1
+    assert r1["stale_in_flight"] == 2
+
+    # Once the fresh row completes, ancient rows do NOT block drain
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("UPDATE sim_tasks SET status='COMPLETED_FULL' WHERE task_id='fresh_1'")
+        conn.commit()
+    r2 = orch.inspect_route7_drain(db_path, now_utc=now_ref, stale_in_flight_sec=7200)
+    assert r2["ok"] is True
+    assert r2["in_flight"] == 0
+    assert r2["stale_in_flight"] == 2

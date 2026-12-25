@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import shutil
@@ -191,24 +191,58 @@ def inspect_route8_ready(
     return {"ok": True, "reason": "OK", "control": ctrl, "heartbeat_status": hb_status, "ledger": led}
 
 
-def inspect_route7_drain(db_path: Path, progress_path: Path | None = None) -> dict[str, Any]:
-    """Read-only inspection of Route 7 in-flight simulations and open submission plans."""
+def inspect_route7_drain(
+    db_path: Path,
+    progress_path: Path | None = None,
+    *,
+    now_utc: datetime | None = None,
+    stale_in_flight_sec: float = 7200.0,
+) -> dict[str, Any]:
+    """Read-only inspection of Route 7 in-flight simulations and open submission plans.
+
+    Historical orphaned SUBMITTED/PENDING_RECONCILE rows older than ``stale_in_flight_sec``
+    (default 2h) are reported separately as ``stale_in_flight`` so dead rows from prior days
+    cannot permanently block the daily 13:00 CST switch back to Route 8.
+    """
     if not Path(db_path).is_file():
         return {"ok": False, "reason": "ROUTE7_DB_MISSING", "in_flight": None, "open_plans": None}
+    ref_now = now_utc or _utc_now()
+    cutoff_dt = ref_now - timedelta(seconds=float(stale_in_flight_sec))
     with closing(_ro_connect(Path(db_path))) as conn:
         tables = {
             str(r[0])
             for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         }
         in_flight = 0
+        stale_in_flight = 0
         unobserved = 0
         if "sim_tasks" in tables:
-            in_flight = int(
-                conn.execute(
-                    "SELECT COUNT(*) FROM sim_tasks WHERE status IN ('SUBMITTED', 'PENDING_RECONCILE')"
-                ).fetchone()[0]
-                or 0
-            )
+            cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(sim_tasks)").fetchall()}
+            if "submitted_at_utc" in cols and stale_in_flight_sec > 0:
+                rows = conn.execute(
+                    "SELECT submitted_at_utc FROM sim_tasks WHERE status IN ('SUBMITTED', 'PENDING_RECONCILE')"
+                ).fetchall()
+                for (sub_ts,) in rows:
+                    if not sub_ts:
+                        in_flight += 1
+                        continue
+                    try:
+                        ts = datetime.fromisoformat(str(sub_ts).replace("Z", "+00:00"))
+                        if ts.tzinfo is None:
+                            ts = ts.replace(tzinfo=timezone.utc)
+                        if ts >= cutoff_dt:
+                            in_flight += 1
+                        else:
+                            stale_in_flight += 1
+                    except Exception:
+                        in_flight += 1
+            else:
+                in_flight = int(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM sim_tasks WHERE status IN ('SUBMITTED', 'PENDING_RECONCILE')"
+                    ).fetchone()[0]
+                    or 0
+                )
             unobserved = int(
                 conn.execute(
                     "SELECT COUNT(*) FROM sim_tasks WHERE status = 'RESULTS_UNOBSERVED'"
@@ -230,6 +264,7 @@ def inspect_route7_drain(db_path: Path, progress_path: Path | None = None) -> di
         "ok": drained,
         "reason": "DRAINED" if drained else "DRAINING",
         "in_flight": in_flight,
+        "stale_in_flight": stale_in_flight,
         "open_plans": open_plans,
         "unobserved_count": unobserved,
         "startup_reconciliation_pending": startup_pending,
