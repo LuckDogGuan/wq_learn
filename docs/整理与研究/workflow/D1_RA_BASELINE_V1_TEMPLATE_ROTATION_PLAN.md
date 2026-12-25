@@ -55,3 +55,12 @@
 2. **正式轮动和字段诊断各有入口。** 正式轮动继续执行同坐标 4+4。已通过双侧覆盖、类型、经济假设和历史指纹核查的字段，如缺少同坐标模板对照，就启动已有六步诊断，在 2 小时试点窗口内积累真实覆盖和更新频率。诊断单独留账，不计入 5:5 或模板 100 次。诊断有了结果再设计同字段、同设置对照。两类都没有合规候选时，逐项写清短缺及正在补证的 dataset，不能只留下“待运行”。
 3. **按实际回执交接。** 记录本地清单通过、远端 SHA-256 相符、服务 PID、首个 HTTP 200/201 和首条可读结果的时间。SFTP 交互审批卡住时，可用已授权且登录的腾讯云文件管理上传，之后仍逐份回读校验。服务只接收经核验的当前批次，避免混入旧 Universe 或历史内置队列。没有接收或发单回执时，轮动断点留在原位。
 4. **巡检先判断在等什么。** 用 SQLite 和服务状态同时看远端待运行量、已发、已完成、待对账、最近发单与额度时间。服务停了且可发队列为空，就补队并只启动当前坐标。服务停了但清单已验收，就核对既有任务状态并启动。服务还在跑且已有发单回执，按近期批次耗时查平台进度。遇 429、5xx、超时或缺子 ID，沿用冷却后只读对账一次的规则。平台日切换时重新读当日计数和新额度头。
+
+## 2026-12-23 更新：五区范围与 underutilized 精选模板包
+
+1. **五区范围硬锁（`EUR / USA / GBR / GLB / ASI`）**：日常 D1 RA 轮动、补队与精选字段筛选严格限定在这 5 个核心地区内，未经用户明确指示不外溢至其他地区；同步修正 `route1_dual_ring_state.json`（及 `docs/agy_os_autopilot/cloned_sources/route1_dual_ring_state.json` 镜像）中 `REG-EUR-06` 的漂移，与 `region_template_adapter.py` 保持一致。
+2. **精选高质量 `underutilized` 字段筛选（禁止盲目全字段回测）**：针对高质量、低拥挤的 `underutilized` 字段先做覆盖率、类型、语义与经济假设精选，再进入独立低优先级队列验证，严禁无筛选全量扫库。
+3. **专属精选模板包（`wq_research_v2/config/underutilized_templates.json`）**：
+   - 每个允许地区配置 **8 条**物理适配、单数据集 ATOM 纯净、非黑名单模板，覆盖平滑水平（`ts_decay_linear` 窗口严格限定 `5/10/20`）、时序标准化、`EFF-113` 高斯分位（`quantile(..., driver="gaussian")`）、非线性/缩放及短中窗反转探针；零 `+` / `*` / `trade_when` / `pv1` 混入，且在 `templates_50_50.json` 中登记 `underutilized_templates_ref` 与 `pc_gaussian_deadzone_eff113` 精修轴。
+   - 统一快/慢回填策略：快更类别（`model/pv/news/sentiment/socialmedia/option/imbalance/risk/other/shortinterest`）默认 `ts_backfill(..., 21)`，慢更类别（`fundamental/earnings/analyst/insiders/institutions/macro/broker`）默认 `ts_backfill(..., 66)`，VECTOR 统一 `vec_avg({fid})`。
+4. **产能规划基准与无日硬顶**：`underutilized` 精选筛选按 **`5,000` sims/day** 作为排产规划基准，但**不设每日硬上限（`daily_hard_cap: null`, `unlimited_daily_run: true`, `counts_against_daily_quota: false`, `priority_tier: "LOW"`）**，仅在常规高优队列空闲时填缝持续推进。

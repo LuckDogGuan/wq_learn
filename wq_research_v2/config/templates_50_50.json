@@ -2,6 +2,7 @@
   "schema_version": "templates_50_50_v1",
   "delay_locked": 1,
   "decision_3_compliant": true,
+  "underutilized_templates_ref": "wq_research_v2/config/underutilized_templates.json",
   "stage0_probe_4_4": [
     {
       "id": "S0-A1",
@@ -161,6 +162,7 @@
     "tvr_target": "ts_target_tvr_decay({base}, lambda_min=0, lambda_max=1, target_tvr=0.15)",
     "tail_ranked": "tail(rank({base}), lower=0.2, upper=0.8, newval=0.5)",
     "subtract_pure_min_rank": "min(rank({raw_a}), rank({raw_b}))",
-    "subtract_add_gz_country": "min(rank(group_zscore({raw_a}, country)), rank(group_zscore({raw_b}, country)))"
+    "subtract_add_gz_country": "min(rank(group_zscore({raw_a}, country)), rank(group_zscore({raw_b}, country)))",
+    "pc_gaussian_deadzone_eff113": "if_else(greater(abs(quantile({base}, driver='gaussian')), 0.55), quantile({base}, driver='gaussian'), 0)"
   }
 }

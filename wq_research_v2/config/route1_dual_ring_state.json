@@ -1,6 +1,6 @@
 {
   "schema_version": "route1_dual_ring_8x4_v1",
-  "updated_at": "2026-12-14T23:30:11.894651+08:00",
+  "updated_at": "2026-12-23",
   "format": "8x4 = 32 per group (1G01+2G02 = 16 verified GOOD first, 3U01+4U02 = 16 UNVERIFIED second)",
   "stage3_separation_rule": "Stage-3 secondary-refinement templates NEVER count into blind Stage-1/2 stats or GOOD ring.",
   "blacklist_rule": "Blind Stage-1/2 >= 100 samples with 0 >= 1.25 and <= 1.5% >= 0.80 -> permanently BLACKLISTED.",
@@ -340,8 +340,8 @@
       "regions": [
         "EUR"
       ],
-      "fmt": "group_rank(ts_rank({x}, 66), country)",
-      "rationale": "2026-12-14减法替换REG-EUR-03(0/220)：去掉对有界ts_rank冗余的winsorize，极简国别分位排序"
+      "fmt": "group_zscore(ts_rank({x}, 126), group_cartesian_product(country, industry))",
+      "rationale": "2026-12-15经A/B实测修正：保留126日ts_rank与ci组内zscore幅值优势，仅剥离冗余winsorize(std=3)"
     },
     {
       "id": "REG-EUR-04",

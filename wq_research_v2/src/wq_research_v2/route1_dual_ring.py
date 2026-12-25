@@ -377,7 +377,7 @@ GOOD_STAGE12_RING: list[dict[str, str]] = [
     {"id": "R1-cf85c9c0a40e", "side": "ADMIN_ORIGINAL", "fmt": "group_zscore(ts_av_diff({x}, 66), subindustry)"},
 ]
 
-# Unverified Stage-1/2 skeletons (2 retained + 6 new 2026-12-09 low-lag rotation + 26 regional + 15 SPC = 49)
+# Unverified Stage-1/2 skeletons (2 retained + 6 new 2026-12-09 low-lag rotation + 2 new 2026-12-14 subtract + 26 regional + 15 SPC = 51)
 UNVERIFIED_STAGE12_RING: list[dict[str, Any]] = [
     {"id": "R1-rot261209-glb-dec5-sec", "side": "ROTATION_20261209", "regions": ["GLB", "EUR", "GBR", "IND", "ASI"], "fmt": "group_zscore(ts_decay_linear({x}, 5), sector)"},
     {"id": "R1-rot261209-glb-winz-dec10-sec", "side": "ROTATION_20261209", "regions": ["GLB", "GBR", "IND", "ASI"], "fmt": "group_zscore(winsorize(ts_decay_linear({x}, 10), std=3), sector)"},
